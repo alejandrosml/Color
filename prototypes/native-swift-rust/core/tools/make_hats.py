@@ -8,8 +8,9 @@ clothes (step 4 of Color 1.2, the end, 16 November 2026).
 The mock-ups dressed the whole character for each universe (`m-….svg`,
 58 kB each); in the application only the hat is kept, drawn here over the
 head of `art/interface/logo.svg` (the companion seated, 512 × 512, that the
-pebble « Mon dessin » shows): the head is a circle about (256, 142), the top
-of its hair at y = 54. Each hat is written as `chapeau.svg` in the folder of
+pebble « Mon dessin » shows): drawn for the head of 1.2, a circle about
+(256, 142) and the top of its hair at y = 54, then carried onto the official
+logo of Color 1.3 (ONTO_THE_OFFICIAL_LOGO). Each hat is written as `chapeau.svg` in the folder of
 its universe, which names it (`"hat": "chapeau"` in its decor).
 """
 import sys
@@ -71,10 +72,17 @@ HATS = {
 }
 
 
+# Color 1.3: the official logo of 9 December 2026 draws the same head 0.96
+# times as large, its centre at (250, 142.8) instead of (256.5, 158.5): each
+# hat, drawn for the head of 1.2, is carried onto the new one.
+ONTO_THE_OFFICIAL_LOGO = 'translate(3.76 -9.36) scale(0.96)'
+
+
 def main():
     for key, body in HATS.items():
         out = HERE / key / 'chapeau.svg'
-        out.write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">%s</svg>\n' % body,
+        out.write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">'
+                       '<g transform="%s">%s</g></svg>\n' % (ONTO_THE_OFFICIAL_LOGO, body),
                        encoding='utf-8')
         print('%-28s %6d' % (out.relative_to(HERE), out.stat().st_size))
 

@@ -17,11 +17,11 @@ fn text(pointer: *mut c_char) -> String {
 
 #[test]
 fn every_core_serves_the_pictures_and_the_pages() {
-    assert_eq!(ep_art_count(), 43);
+    assert_eq!(ep_art_count(), 44);
     let art = text(ep_art_catalog());
     assert_eq!(
         art.lines().filter(|line| line.starts_with("P ")).count(),
-        43
+        44
     );
     assert!(art.is_ascii() && art.ends_with("X\n"));
     let count = ep_page_count();
@@ -155,6 +155,7 @@ fn packed_catalogue(raw: &[u8]) -> Vec<u8> {
 /// `univers.txt`, the text that is read and reviewed, and `pages.bin`,
 /// whatever this core carries.
 const UNIVERSES_TEXT: &str = include_str!("univers.txt");
+const INTERFACE_TEXT: &str = include_str!("interface.txt");
 const PAGE_PROJECTS_FILE: &[u8] = include_bytes!("pages.bin");
 
 #[cfg(any(feature = "svg", feature = "deflate"))]
@@ -181,6 +182,11 @@ fn the_catalogues_are_those_that_the_files_make() {
                 packed_catalogue(&projects),
             )
             .unwrap();
+            std::fs::write(
+                "src/catalogues/interface.txt.packed",
+                packed_catalogue(interface.as_bytes()),
+            )
+            .unwrap();
         }
         std::fs::write("src/catalogues/interface.txt", &interface).unwrap();
         std::fs::write("src/catalogues/pages.txt", &pages).unwrap();
@@ -189,7 +195,7 @@ fn the_catalogues_are_those_that_the_files_make() {
     }
     let again = WRITTEN_AGAIN;
     assert!(
-        INTERFACE == interface,
+        INTERFACE_TEXT == interface,
         "interface.txt is not what the files make: {again}"
     );
     assert!(
@@ -615,4 +621,31 @@ fn a_page_opens_as_the_document_that_its_file_makes() {
             }
         }
     }
+}
+
+/// What the core hands over of the pictures is `interface.txt` to the byte,
+/// whether it carries the text or unpacks it, read once.
+#[test]
+fn the_pictures_are_the_text_to_the_byte() {
+    assert!(text(ep_art_catalog()) == INTERFACE_TEXT);
+    let read = interface().expect("the pictures are read");
+    assert!(std::ptr::eq(read, interface().unwrap()));
+}
+
+/// `interface.txt.packed` is `interface.txt`, as `univers.txt.packed` is
+/// `univers.txt`.
+#[cfg(feature = "deflate")]
+#[test]
+fn the_packed_pictures_are_the_text() {
+    let again = WRITTEN_AGAIN;
+    let raw = unpacked(PACKED_INTERFACE).expect("interface.txt.packed unpacks");
+    assert!(
+        raw == INTERFACE_TEXT.as_bytes(),
+        "interface.txt.packed is not interface.txt: {again}"
+    );
+    assert!(
+        packed_catalogue(INTERFACE_TEXT.as_bytes()) == PACKED_INTERFACE,
+        "interface.txt.packed is not interface.txt as it is packed today: {again}"
+    );
+    assert!(PACKED_INTERFACE.len() * 3 < INTERFACE_TEXT.len());
 }

@@ -1027,8 +1027,10 @@ class _ChevronPainter extends CustomPainter {
   bool shouldRepaint(_ChevronPainter old) => old.up != up || old.color != color;
 }
 
-/// The portrait of the companion in the pebble of the drawing: the logo
-/// « De face ». When [cue] changes and the options let the companion
+/// The portrait of the companion in the pebble of the drawing (Color 1.3):
+/// a card standing up in a golden frame, the top of the bust of the official
+/// logo — a shape no tool has, so the button of the drawing is told from the
+/// tools at a glance. When [cue] changes and the options let the companion
 /// answer, it gives a little jump.
 class GaletPortrait extends StatefulWidget {
   const GaletPortrait({super.key, this.size = 42, this.cue});
@@ -1079,9 +1081,10 @@ class _GaletPortraitState extends State<GaletPortrait>
 
   @override
   Widget build(BuildContext context) {
-    final picture = VectorArtCatalog.instance?['logo'];
+    final picture = VectorArtCatalog.instance?['profil'];
     // The hat of the universe the studio wears, over the head of the
-    // companion (step 4 of Color 1.2).
+    // companion (step 4 of Color 1.2): drawn for the grid of the logo, it is
+    // carried onto the card, and may rise above its frame.
     final hat = wornUniverse?.decor?.hat;
     final portrait = picture == null
         ? EduIllustration(art: EduArt.mascot, size: widget.size)
@@ -1089,7 +1092,9 @@ class _GaletPortraitState extends State<GaletPortrait>
             dimension: widget.size,
             child: CustomPaint(
               painter: _PicturePainter(picture),
-              foregroundPainter: hat == null ? null : _PicturePainter(hat),
+              foregroundPainter: hat == null
+                  ? null
+                  : _PicturePainter(hat, place: portraitHatPlace),
             ),
           );
     return ExcludeSemantics(
@@ -1106,16 +1111,41 @@ class _GaletPortraitState extends State<GaletPortrait>
   }
 }
 
+/// Where a hat, drawn on the grid of 512 of the official logo, lies on the
+/// card of the portrait, in units of its grid of 64: the card shows the logo
+/// from (170, 38), 0.2140 times, inside its frame at (13.6, 5.6), and the
+/// logo itself draws the character 0.96 times, moved by (4.24, 8.57).
+const portraitHatPlace = Rect.fromLTWH(-23.716, -4.44, 114.108, 114.108);
+
 class _PicturePainter extends CustomPainter {
-  const _PicturePainter(this.picture);
+  const _PicturePainter(this.picture, {this.place});
   final VectorPicture picture;
 
-  @override
-  void paint(Canvas canvas, Size size) =>
-      picture.paint(canvas, Offset.zero & size);
+  /// Where the picture lies on a grid of 64 units; the whole box if null.
+  final Rect? place;
 
   @override
-  bool shouldRepaint(_PicturePainter old) => !identical(old.picture, picture);
+  void paint(Canvas canvas, Size size) {
+    final where = place;
+    if (where == null) {
+      picture.paint(canvas, Offset.zero & size);
+      return;
+    }
+    final unit = size.width / 64;
+    picture.paint(
+      canvas,
+      Rect.fromLTWH(
+        where.left * unit,
+        where.top * unit,
+        where.width * unit,
+        where.height * unit,
+      ),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_PicturePainter old) =>
+      !identical(old.picture, picture) || old.place != place;
 }
 
 /// Whether [rgb] is so light that it would be lost on the surface of a

@@ -5,6 +5,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:edupaint_flutter_study/child_art.dart';
 import 'package:edupaint_flutter_study/drawing_gesture.dart';
 import 'package:edupaint_flutter_study/galets.dart';
 import 'package:edupaint_flutter_study/rust_document.dart';
@@ -92,12 +93,13 @@ void main() {
     'ellipse': 'Clique maintenant plus loin, en biais : ton ovale se placera entre tes deux clics. Échap enlève le petit cercle.',
   };
 
-  // The little circles take the colours of the picture of each tool: yellow
-  // then coral for the line and the rectangle, mint then yellow for the oval.
-  const startMark = {
-    'line': [0xff, 0xcd, 0x62],
-    'rectangle': [0xff, 0xcd, 0x62],
-    'ellipse': [0xb7, 0xe6, 0xd2],
+  // The little circles take the colours of the picture of each tool (Color
+  // 1.3): green then dark green for the line, yellow then deep orange for
+  // the rectangle and the oval.
+  final startMark = {
+    'line': _rgb(ShapeMarkColours.line.start),
+    'rectangle': _rgb(ShapeMarkColours.rectangle.start),
+    'ellipse': _rgb(ShapeMarkColours.oval.start),
   };
 
   for (final (tool, kind) in [
@@ -330,7 +332,10 @@ void main() {
       expect(await painted(studio, 500, 200), [0x33, 0x70, 0xd1]);
       // And a second little circle follows the pointer, in the other colour
       // of the pictures of the tools.
-      expect(await painted(studio, 700, 400), [0xed, 0x8c, 0x88]);
+      expect(
+        await painted(studio, 700, 400),
+        _rgb(ShapeMarkColours.rectangle.end),
+      );
       studio.expectCount(0);
 
       // Maj makes it a square at once, without waiting for a move.
@@ -754,4 +759,10 @@ void main() {
     expect(madeOfTwoClicks(VectorKind.text), isFalse);
     expect(madeOfTwoClicks(VectorKind.stamp), isFalse);
   });
+}
+
+/// The red, green and blue of [colour], as `painted` gives them.
+List<int> _rgb(Color colour) {
+  final argb = colour.toARGB32();
+  return [(argb >> 16) & 0xff, (argb >> 8) & 0xff, argb & 0xff];
 }

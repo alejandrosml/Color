@@ -277,9 +277,11 @@ class DocumentPainter extends CustomPainter {
     if (waiting != null) {
       // The little circle of the first click, and the one that follows the
       // pointer, in the colours of the picture of the tool.
-      final colours = waiting.kind == VectorKind.ellipse
-          ? ShapeMarkColours.oval
-          : ShapeMarkColours.line;
+      final colours = switch (waiting.kind) {
+        VectorKind.ellipse => ShapeMarkColours.oval,
+        VectorKind.rectangle => ShapeMarkColours.rectangle,
+        _ => ShapeMarkColours.line,
+      };
       final end = anchorDrawn
           ? (draft.points.length == 2 ? draft.points.last : null)
           : hovered;

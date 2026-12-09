@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Draws every icon of Color from its logo, the study n° 8 « De face » that
-the owner chose on 7 October 2026: the little character on his power
-wheelchair, seen from the front, lifting his pencil.
+"""Draws every icon of Color from its logo: the official logo of Color 1.3
+(8 and 9 December 2026), the little character on his power wheelchair, seen
+from the front, lifting his pencil — the study n° 8 « De face » that the
+owner chose on 7 October 2026, drawn again. Each icon centres what the
+character really paints (measured on a rendering), its margins equal.
 
     fabriquer-les-icones.py COLOR_FOLDER
 
@@ -22,6 +24,9 @@ writes, replacing them:
   prototypes/flutter-rust/android/app/src/main/res/mipmap-*/ — the tile for
       the older launchers, and the two layers of the adaptive icon of
       Android: the character alone, and the yellow behind it;
+  prototypes/flutter-rust/windows/msix/Square150x150Logo.png,
+      Square44x44Logo.png, StoreLogo.png — the pictures of the package of the
+      Microsoft Store;
   docs/publication/icone-google-play-512.png, icone-app-store-1024.png and
       image-google-play-1024x500.png — the pictures of the stores.
 
@@ -53,15 +58,34 @@ def squircle(x, y, w, h, n=5.0, steps=240):
 
 
 def character(logo):
-    """The drawing of the tight crop without its sun, and its viewBox."""
+    """The drawing of the tight crop without its sun, and the box of what it
+    really paints (Color 1.3): measured on a rendering, not read from the
+    viewBox, so that the character is centred whatever its frame — the icon
+    of 1.2 was centred on the frame and looked pushed aside."""
     text = logo.read_text()
-    box = [float(v) for v in re.search(r'viewBox="([^"]+)"', text).group(1).split()]
     inner = text[text.index('>', text.index('<svg')) + 1:text.rindex('</svg>')]
     inner = re.sub(r'<title>.*?</title>|<desc>.*?</desc>', '', inner, flags=re.S)
-    sun = re.search(r'<circle cx="256" cy="226" r="210" fill="#ffe9ad"/>', inner)
+    sun = (re.search(r'<circle id="soleil"[^>]*/>', inner)
+           or re.search(r'<circle cx="256" cy="226" r="210" fill="#ffe9ad"/>', inner))
     if not sun:
         sys.exit('The sun of the logo was not found: has the logo changed?')
-    return inner.replace(sun.group(0), '', 1), box
+    drawing = inner.replace(sun.group(0), '', 1)
+    return drawing, drawn_box(drawing)
+
+
+def drawn_box(drawing, side=2048, frame=(-64.0, -64.0, 640.0)):
+    """The box (x, y, width, height) of what `drawing` paints, in the units
+    of the logo, measured to a third of a unit on a rendering of `side`
+    pixels of the square `frame` (x, y, side)."""
+    from io import BytesIO
+    from PIL import Image
+    fx, fy, fs = frame
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{side}" height="{side}" '
+           f'viewBox="{fx} {fy} {fs} {fs}">{drawing}</svg>')
+    alpha = Image.open(BytesIO(png(svg, side))).getchannel('A')
+    left, top, right, bottom = alpha.point(lambda v: 255 if v > 24 else 0).getbbox()
+    unit = fs / side
+    return (fx + left * unit, fy + top * unit, (right - left) * unit, (bottom - top) * unit)
 
 
 def tile(logo, body, shadow):
@@ -72,7 +96,7 @@ def tile(logo, body, shadow):
     inner = side * 0.80
     scale = inner / max(bw, bh)
     tx = x + (side - bw * scale) / 2 - bx * scale
-    ty = y + (side - bh * scale) / 2 - by * scale + side * 0.015
+    ty = y + (side - bh * scale) / 2 - by * scale
     path = squircle(x, y, side, side)
     defs = (f'<linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">'
             f'<stop offset="0" stop-color="{TOP}"/><stop offset="1" stop-color="{BOTTOM}"/></linearGradient>')
@@ -96,7 +120,7 @@ def square(logo, fill, ratio):
     inner = 1024 * ratio
     scale = inner / max(bw, bh)
     tx = (1024 - bw * scale) / 2 - bx * scale
-    ty = (1024 - bh * scale) / 2 - by * scale + 1024 * 0.012
+    ty = (1024 - bh * scale) / 2 - by * scale
     defs = (f'<linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">'
             f'<stop offset="0" stop-color="{TOP}"/><stop offset="1" stop-color="{BOTTOM}"/></linearGradient>')
     back = '<rect width="1024" height="1024" fill="url(#tile)"/>' if fill else ''
@@ -202,6 +226,11 @@ def main():
         '    <background android:drawable="@mipmap/ic_launcher_background"/>\n'
         '    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>\n'
         '</adaptive-icon>\n')
+    # The package of the Microsoft Store: its three pictures, the tile and the
+    # character as on the other stores.
+    msix = app / 'windows/msix'
+    for name, size in (('Square150x150Logo.png', 150), ('Square44x44Logo.png', 44), ('StoreLogo.png', 50)):
+        (msix / name).write_bytes(png(square(logo, True, 0.80), size))
     store = color / 'docs/publication'
     store.mkdir(parents=True, exist_ok=True)
     (store / 'icone-google-play-512.png').write_bytes(opaque(png(square(logo, True, 0.80), 512)))
@@ -209,9 +238,9 @@ def main():
     picture = subprocess.run(['rsvg-convert', '-w', '1024', '-h', '500', '-f', 'png'],
                              input=banner(logo).encode(), check=True, capture_output=True).stdout
     (store / 'image-google-play-1024x500.png').write_bytes(opaque(picture))
-    print('macOS: 7 images; Linux: 7 images; Windows: 1 icon of 7 sizes; '
-          'iOS: 1 image; Android: 3 images in 5 densities and the adaptive icon; '
-          'stores: 2 images')
+    print('macOS: 7 images; Linux: 7 images; Windows: 1 icon of 7 sizes and the 3 pictures of its '
+          'package; iOS: 1 image; Android: 3 images in 5 densities and the adaptive icon; '
+          'stores: 3 images')
 
 
 if __name__ == '__main__':

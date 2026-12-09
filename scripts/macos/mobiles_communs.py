@@ -61,7 +61,7 @@ BUILD_TOOLS = '36.0.0'
 SYSTEM_IMAGE = 'system-images;android-36;google_apis;arm64-v8a'
 CMDLINE_TOOLS = ('https://dl.google.com/android/repository/'
                  'commandlinetools-mac_arm64-16111833_latest.zip')
-IOS_DEPLOYMENT_TARGET = '18.0'
+IOS_DEPLOYMENT_TARGET = '16.0'
 BUNDLE_ID = 'fr.aisml.color'
 
 

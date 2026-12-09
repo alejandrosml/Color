@@ -15,13 +15,15 @@
 //! - `univers.txt`: the universes of the studio (Color 1.2), one after the
 //!   other, as universes.rs describes them; `ep_universe` hands over one;
 //!
-//! A core with the `deflate` feature — those of the stores — carries the two
-//! large ones packed, and the two small ones as they are:
+//! A core with the `deflate` feature — those of the stores — carries the
+//! three large ones packed, and the small one as it is:
 //!
 //! - `univers.txt.packed` for `univers.txt`, a megabyte brought to a
-//!   quarter, and `pages.bin.packed` for `pages.bin`, brought to two
-//!   fifths: the length of the file as four bytes, little-endian, then the
-//!   file in raw DEFLATE (RFC 1951).
+//!   quarter, `pages.bin.packed` for `pages.bin`, brought to two fifths,
+//!   and `interface.txt.packed` for `interface.txt` (Color 1.3: the hands
+//!   of the logo and of the companion made it twice as large): the length
+//!   of the file as four bytes, little-endian, then the file in raw DEFLATE
+//!   (RFC 1951).
 //!
 //! That core unpacks each one once, at the first demand, and keeps it; a
 //! core without the feature, which has no dependency, carries the files as
@@ -40,7 +42,10 @@ use std::sync::OnceLock;
 /// Largest SVG text accepted from a caller.
 pub const MAX_SVG_BYTES: usize = 1024 * 1024;
 
+#[cfg(not(feature = "deflate"))]
 const INTERFACE: &str = include_str!("catalogues/interface.txt");
+#[cfg(feature = "deflate")]
+const PACKED_INTERFACE: &[u8] = include_bytes!("catalogues/interface.txt.packed");
 const PAGE_CATALOGUE: &str = include_str!("catalogues/pages.txt");
 #[cfg(not(feature = "deflate"))]
 const PAGE_PROJECTS: &[u8] = include_bytes!("catalogues/pages.bin");
@@ -120,6 +125,25 @@ fn universe_text(index: u32) -> Option<&'static str> {
     universes.text.get(start..end)
 }
 
+/// The text of `interface.txt`. A core with the `deflate` feature unpacks
+/// it at the first demand and keeps it for the life of the process; None
+/// only when the memory for it is missing, and the next demand tries again.
+fn interface() -> Option<&'static str> {
+    #[cfg(not(feature = "deflate"))]
+    {
+        Some(INTERFACE)
+    }
+    #[cfg(feature = "deflate")]
+    {
+        static READ: OnceLock<String> = OnceLock::new();
+        if let Some(text) = READ.get() {
+            return Some(text);
+        }
+        let text = String::from_utf8(unpacked(PACKED_INTERFACE)?).ok()?;
+        Some(READ.get_or_init(|| text))
+    }
+}
+
 /// The bytes of `pages.bin`. A core with the `deflate` feature unpacks them
 /// at the first demand and keeps them for the life of the process; None
 /// only when the memory for them is missing, and the next demand tries
@@ -170,13 +194,13 @@ pub(crate) fn owned_text(text: &str) -> *mut c_char {
     CString::from_vec_with_nul(bytes).map_or(ptr::null_mut(), CString::into_raw)
 }
 
-/// Number of pictures of the interface compiled into this core.
+/// Number of pictures of the interface compiled into this core; 0 when the
+/// memory to read them is missing.
 #[no_mangle]
 pub extern "C" fn ep_art_count() -> u32 {
-    INTERFACE
-        .lines()
-        .filter(|line| line.starts_with("P "))
-        .count() as u32
+    interface().map_or(0, |text| {
+        text.lines().filter(|line| line.starts_with("P ")).count() as u32
+    })
 }
 
 /// Returns the pictures of the interface as owned, NUL-terminated ASCII text,
@@ -185,7 +209,7 @@ pub extern "C" fn ep_art_count() -> u32 {
 /// ep_string_free only.
 #[no_mangle]
 pub extern "C" fn ep_art_catalog() -> *mut c_char {
-    owned_text(INTERFACE)
+    interface().map_or(ptr::null_mut(), owned_text)
 }
 
 /// Reads SVG text and returns its description, as ep_art_catalog does for
