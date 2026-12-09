@@ -409,7 +409,7 @@ En anglais, pour le relecteur d'Apple ; sur la page du Mac, « the device » dev
 
 ## Les captures d'écran
 
-**Celles de la 1.2** (16 novembre 2026), faites par Color elle-même, avec son cœur et ses polices, aux tailles qu'App Store Connect exige (`prototypes/flutter-rust/test/store_pictures_test.dart`), puis converties **sans canal alpha**. En français dans `docs/publication/captures/`, en anglais dans `docs/publication/captures/en/` ; en ligne sous [alejandrosml.github.io/Color/captures/](https://alejandrosml.github.io/Color/captures/iphone-01-dessin.png).
+**Celles de la 1.3** (9 décembre 2026 ; elles remplacent celles de la 1.2, du 16 novembre, avec les outils redessinés et la carte « Mon dessin »), faites par Color elle-même, avec son cœur et ses polices, aux tailles qu'App Store Connect exige (`prototypes/flutter-rust/test/store_pictures_test.dart`), puis converties **sans canal alpha**. En français dans `docs/publication/captures/`, en anglais dans `docs/publication/captures/en/` ; en ligne sous [alejandrosml.github.io/Color/captures/](https://alejandrosml.github.io/Color/captures/iphone-01-dessin.png).
 
 | Appareil | Taille | Captures |
 |---|---|---|
@@ -419,7 +419,7 @@ En anglais, pour le relecteur d'Apple ; sur la page du Mac, « the device » dev
 
 Dans l'ordre : « Mon jardin », un dessin avec des tampons et un titre, dans l'atelier des galets (sur le Mac, le décor du bureau autour de la feuille) ; **la savane regardée en plein écran, la fiche de la girafe ouverte** (« Regarder ») ; le film du dessin, « Revoir ton dessin » ; une page à colorier, le dinosaure, coloriée au pot ; l'interface très simplifiée des tout-petits, avec un arc-en-ciel au pinceau. Sur l'iPhone, les rails ; sur l'iPad, la ligne des galets ; sur le Mac, la fenêtre.
 
-**Pour les charger** : `scripts/macos/app_store_connect.py captures --plateforme IOS --version 1.2.0 --dossier docs/publication/captures --langue fr-FR` (puis `--dossier …/captures/en` pour `en-US` et `en-GB`, et `--plateforme MAC_OS` pour le Mac) ; `--essai` dit ce qui serait fait. Si Apple refusait le chargement par la clé, la Bibliothèque de ressources d'App Store Connect reste le chemin de la 1.0 : sur la page de la version iOS, la section des captures est derrière le menu « En‑tête et résultats de recherche » → « **Aperçus d'app et captures d'écran** » → « **Parcourir les ressources** » ; les images y arrivent par `docs/captures/relais.html` (GitHub Pages).
+**Pour les charger** : `scripts/macos/app_store_connect.py captures --plateforme IOS --version 1.3.0 --dossier docs/publication/captures --langue fr-FR` (puis `--dossier …/captures/en` pour `en-US` et `en-GB`, et `--plateforme MAC_OS` pour le Mac) ; `--essai` dit ce qui serait fait. Une version déjà envoyée à la vérification ne prend plus d'images : `retirer --plateforme … --version … --accord-du-proprietaire` la reprend tant qu'Apple ne l'a pas commencée, puis `envoyer` la renvoie. Si Apple refusait le chargement par la clé, la Bibliothèque de ressources d'App Store Connect reste le chemin de la 1.0 : sur la page de la version iOS, la section des captures est derrière le menu « En‑tête et résultats de recherche » → « **Aperçus d'app et captures d'écran** » → « **Parcourir les ressources** » ; les images y arrivent par `docs/captures/relais.html` (GitHub Pages).
 
 Pour les refaire, dans `prototypes/flutter-rust` :
 

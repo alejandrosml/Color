@@ -2,17 +2,17 @@
 
 ![Le logo de Color : un enfant dans son fauteuil roulant électrique lève son crayon.](docs/icone-app-store-1024.png)
 
-**Color** est un petit atelier de dessin vectoriel pour les enfants, inspiré de Tux Paint mais écrit entièrement de zéro. Il fonctionne sur Mac, iPhone et iPad, et, en version expérimentale, sur Windows. La version Linux est expérimentale aussi. Sans publicité, sans compte, sans Internet : Color ne collecte aucune donnée ([confidentialité](docs/confidentialite.html)).
+**Color** est un petit atelier de dessin vectoriel pour les enfants, inspiré de Tux Paint mais écrit entièrement de zéro. Il fonctionne sur Mac, iPhone et iPad (App Store) et sur Windows (Microsoft Store). La version Linux est expérimentale. Sans publicité, sans compte, sans Internet : Color ne collecte aucune donnée ([confidentialité](docs/confidentialite.html)).
 
 Créé par **Alejandro San Martin Lamas** ([github.com/alejandrosml](https://github.com/alejandrosml)). Logiciel libre sous [licence MIT](LICENSE) : chacun peut l’utiliser, le copier, le modifier et le redistribuer, en gardant la mention de son auteur.
 
-## Color pour Windows (version expérimentale)
+## Color pour Windows
 
-Elle se télécharge sur [la page des versions](https://github.com/alejandrosml/Color/releases) : un dossier à dézipper, sans installation, pour Windows 10 et 11 (x64) et Windows 11 sur ARM.
+**Dans le Microsoft Store**, signée par Microsoft : [Color Atelier de Dessin](https://apps.microsoft.com/detail/9NR2ST3K3N59). Elle s’installe d’un clic et se met à jour toute seule, sur Windows 10 et 11 (x64) et Windows 11 sur ARM.
 
-**Elle n’est pas encore signée.** Au premier lancement, Windows peut afficher « Windows a protégé votre ordinateur », comme pour tout programme qu’il ne connaît pas encore : « Informations complémentaires », puis « Exécuter quand même ». Les empreintes SHA-256 des fichiers sont écrites sur la page de chaque version.
+Il existe aussi une version à dézipper, sans installation, sur [la page des versions](https://github.com/alejandrosml/Color/releases). **Celle-là n’est pas signée.** Au premier lancement, Windows peut afficher « Windows a protégé votre ordinateur », comme pour tout programme qu’il ne connaît pas encore : « Informations complémentaires », puis « Exécuter quand même ». Les empreintes SHA-256 des fichiers sont écrites sur la page de chaque version.
 
-Elle est construite et essayée automatiquement sur de vrais Windows, les machines de GitHub. Pas encore essayé : le stylet et l’écran tactile, les sons, les affichages agrandis à 150 et 200 %, une vraie imprimante.
+Les deux sont construites et essayées automatiquement sur de vrais Windows, les machines de GitHub. Pas encore essayé : le stylet et l’écran tactile, les sons, les affichages agrandis à 150 et 200 %, une vraie imprimante.
 
 ## Ce qu’il sait faire
 

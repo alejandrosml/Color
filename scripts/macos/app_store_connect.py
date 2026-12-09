@@ -13,6 +13,7 @@ prepared, a version sent for review. No password and no web session.
   app_store_connect.py captures --plateforme IOS --version 1.2.0
                                 --dossier CAPTURES/fr --langue fr-FR [--essai]
   app_store_connect.py envoyer --plateforme IOS --version 1.2.0 --accord-du-proprietaire
+  app_store_connect.py retirer --plateforme IOS --version 1.3.0 --accord-du-proprietaire
 
 « preparer --fiche » takes every text of the version from the App Store
 fiche of the sources — the parts « Description de la 1.2 (fr-FR) »,
@@ -39,8 +40,12 @@ leave, to api.appstoreconnect.apple.com.
 
 « envoyer » sends a version to Apple's review: it refuses to run without
 --accord-du-proprietaire, which is given only once the owner has said yes to
-that very version. Everything else reads, or prepares a version that is not
-sent.
+that very version. « retirer » takes a version back from the review while it
+is still waiting for Apple, to change it (its pictures, its texts): the
+review submission that holds it is cancelled, and the version, « retirée par
+le développeur », takes pictures again until « envoyer » sends it anew; it
+asks for the owner's word too. Everything else reads, or prepares a version
+that is not sent.
 
 Needs Python 3 with PyJWT and cryptography (present in the Linux machine of
 the Claude application).
@@ -83,6 +88,9 @@ DISPLAY_TYPES = {
     (2880, 1800): ('mac', 'APP_DESKTOP'),
 }
 DEVICES_OF = {'IOS': ('iphone', 'ipad'), 'MAC_OS': ('mac',)}
+# The states in which the pictures of a version may be changed: being
+# prepared, or taken back from the review by its developer.
+EDITABLE = {'PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED'}
 # What Apple calls each state, in the words of the French App Store Connect.
 STATES = {
     'PREPARE_FOR_SUBMISSION': 'à finaliser avant soumission',
@@ -475,10 +483,11 @@ def put_screenshots(apple, arguments):
         raise SystemExit('La version %s n’existe pas pour %s.'
                          % (arguments.version, arguments.plateforme))
     # The pictures it had are deleted first: only for a version that every
-    # state Apple gives says is being prepared — one state that says
-    # otherwise, or no state at all, and nothing is touched.
+    # state Apple gives says is being prepared, or taken back from the
+    # review by « retirer » — one state that says otherwise, or no state at
+    # all, and nothing is touched.
     states = {version['attributes'].get(name) for name in ('appStoreState', 'appVersionState')}
-    if states - {None} != {'PREPARE_FOR_SUBMISSION'}:
+    if not states - {None} or not states - {None} <= EDITABLE:
         raise SystemExit('La version %s n’est plus modifiable (%s).'
                          % (arguments.version, state_of(version['attributes'])))
     pages = {item['attributes'].get('locale'): item for item in apple.call(
@@ -554,6 +563,49 @@ def send(apple, arguments):
     show_states(apple)
 
 
+def withdraw(apple, arguments):
+    """Takes a version back from the review while it still waits for Apple:
+    the review submission that holds it is cancelled. Behind the owner's
+    word, like « send »; nothing is ever submitted here."""
+    if not arguments.accord_du_proprietaire:
+        raise SystemExit('Retirer une version de la vérification demande l’accord du propriétaire'
+                         ' (--accord-du-proprietaire).')
+    version = apple.version(arguments.plateforme, arguments.version)
+    if not version:
+        raise SystemExit('La version %s n’existe pas pour %s.' % (arguments.version, arguments.plateforme))
+    if 'WAITING_FOR_REVIEW' not in {version['attributes'].get(name)
+                                    for name in ('appStoreState', 'appVersionState')}:
+        raise SystemExit('La version %s n’attend pas la vérification (%s) : rien à retirer.'
+                         % (arguments.version, state_of(version['attributes'])))
+    waiting = apple.call('GET', '/v1/reviewSubmissions', query={
+        'filter[app]': apple.app_id, 'filter[platform]': arguments.plateforme,
+        'filter[state]': 'WAITING_FOR_REVIEW', 'limit': '20'}).get('data', [])
+    holding = None
+    for submission in waiting:
+        items = apple.call('GET', '/v1/reviewSubmissions/%s/items' % submission['id'],
+                           query={'include': 'appStoreVersion'}).get('data', [])
+        for item in items:
+            link = ((item.get('relationships') or {}).get('appStoreVersion') or {}).get('data')
+            if link and link.get('id') == version['id']:
+                holding = submission
+    if holding is None:
+        raise SystemExit('Aucune demande de vérification en attente ne porte la version %s.'
+                         % arguments.version)
+    apple.call('PATCH', '/v1/reviewSubmissions/%s' % holding['id'], body={'data': {
+        'type': 'reviewSubmissions', 'id': holding['id'], 'attributes': {'canceled': True}}})
+    # Apple takes a moment to give the version back.
+    for _ in range(36):
+        attributes = apple.version(arguments.plateforme, arguments.version)['attributes']
+        if 'WAITING_FOR_REVIEW' not in {attributes.get(name)
+                                        for name in ('appStoreState', 'appVersionState')}:
+            print('Retirée de la vérification : %s.' % state_of(attributes))
+            break
+        time.sleep(5)
+    else:
+        print('Demande de retrait envoyée ; Apple ne l’a pas encore faite.')
+    show_states(apple)
+
+
 def main():
     parser = argparse.ArgumentParser(description='Color et App Store Connect, par la clé d’API.')
     parser.add_argument('--cle', help='le dossier de la clé')
@@ -578,6 +630,10 @@ def main():
     sending.add_argument('--plateforme', choices=PLATFORMS, required=True)
     sending.add_argument('--version', required=True)
     sending.add_argument('--accord-du-proprietaire', action='store_true')
+    taking_back = commands.add_parser('retirer', help='retire une version de la vérification, pour la changer')
+    taking_back.add_argument('--plateforme', choices=PLATFORMS, required=True)
+    taking_back.add_argument('--version', required=True)
+    taking_back.add_argument('--accord-du-proprietaire', action='store_true')
     arguments = parser.parse_args()
     if arguments.commande == 'captures' and arguments.essai:
         return put_screenshots(None, arguments)
@@ -590,6 +646,8 @@ def main():
         prepare(apple, arguments)
     elif arguments.commande == 'captures':
         put_screenshots(apple, arguments)
+    elif arguments.commande == 'retirer':
+        withdraw(apple, arguments)
     else:
         send(apple, arguments)
 
