@@ -31,6 +31,10 @@ typedef TextProblem = String? Function(String text, ObjectSize size, int font);
 /// dialog stays open with that sentence and every typed word. A click beside
 /// the dialog does not close it either: only Annuler and Échap give up what
 /// was typed.
+///
+/// [onKeyStruck] is told of each change typed in the text, on a keyboard or
+/// on the keys to click: true for a space or a new line, false for anything
+/// else — the studio strikes a key of its typewriter.
 Future<TextEntry?> showTextEntryDialog(
   BuildContext context, {
   String initialText = '',
@@ -39,6 +43,7 @@ Future<TextEntry?> showTextEntryDialog(
   bool editing = false,
   TextProblem? problem,
   bool screenKeyboard = false,
+  ValueChanged<bool>? onKeyStruck,
 }) => showDialog<TextEntry>(
   context: context,
   barrierDismissible: false,
@@ -50,6 +55,7 @@ Future<TextEntry?> showTextEntryDialog(
       editing: editing,
       problem: problem,
       screenKeyboard: screenKeyboard,
+      onKeyStruck: onKeyStruck,
     ),
   ),
 );
@@ -63,6 +69,7 @@ class TextEntryDialog extends StatefulWidget {
     this.editing = false,
     this.problem,
     this.screenKeyboard = false,
+    this.onKeyStruck,
   });
   final String initialText;
   final ObjectSize initialSize;
@@ -74,6 +81,9 @@ class TextEntryDialog extends StatefulWidget {
 
   /// Keys to click under the field, for who writes with a pointer only.
   final bool screenKeyboard;
+
+  /// Told of each change typed in the text: true for a space or a new line.
+  final ValueChanged<bool>? onKeyStruck;
 
   /// What a child may type in a new text. A text that is already longer,
   /// from a project made elsewhere, is not held to it: it may be changed
@@ -130,6 +140,10 @@ class _TextEntryDialogState extends State<TextEntryDialog> {
   /// Why the last confirmation was not accepted; cleared by the next change.
   String? _problem;
 
+  // The text as the last change left it, to tell a typed change from a move
+  // of the cursor.
+  late String _typed = widget.initialText;
+
   String? get _text => normalizeTextInput(_controller.text);
 
   // A text that came longer than a child types is not stopped at that
@@ -143,9 +157,34 @@ class _TextEntryDialogState extends State<TextEntryDialog> {
       : TextEntryDialog.typedCharacters;
 
   @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_heardTyping);
+  }
+
+  @override
   void dispose() {
+    _controller.removeListener(_heardTyping);
     _controller.dispose();
     super.dispose();
+  }
+
+  // One key for each change of the characters: the space bar for a space or
+  // a new line just typed, a letter for anything else, a character taken
+  // back included. A move of the cursor changes nothing, and is not heard.
+  void _heardTyping() {
+    final text = _controller.text;
+    if (text == _typed) return;
+    final before = _typed;
+    _typed = text;
+    final struck = widget.onKeyStruck;
+    if (struck == null) return;
+    final caret = _controller.selection.baseOffset;
+    final grew = text.length > before.length;
+    final typed = grew && caret > 0 && caret <= text.length
+        ? text.substring(caret - 1, caret)
+        : '';
+    struck(typed == ' ' || typed == '\n');
   }
 
   void _confirm() {

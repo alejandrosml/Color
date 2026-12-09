@@ -42,13 +42,15 @@ fn the_recordings_come_last_in_the_shape_of_the_libraries() {
     assert!(RULE.bytes().all(|byte| byte == b'-'));
     assert!(through_c().ends_with(RECORDING_NOTICES));
     // Each entry is « Sons enregistrés », an empty line, then a credit that
-    // names the sound, the page it comes from and a licence that asks no
-    // attribution; sound/tests.rs checks them against the provenance.
+    // names the sounds cut from one recording, the page it comes from and a
+    // licence that asks no attribution; sound/tests.rs checks them against
+    // the provenance.
     let entries: Vec<&str> = RECORDING_NOTICES.split(&format!("\n{RULE}\n")).collect();
     assert!(!entries.is_empty());
     for entry in entries {
         let credit = entry
             .strip_prefix("Sons enregistrés\n\nSon « ")
+            .or_else(|| entry.strip_prefix("Sons enregistrés\n\nSons « "))
             .unwrap_or_else(|| panic!("{entry}"));
         assert!(credit.contains("\nhttps://"), "{entry}");
         assert!(

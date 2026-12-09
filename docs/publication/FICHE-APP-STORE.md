@@ -317,7 +317,7 @@ En anglais, pour le relecteur d'Apple ; sur la page du Mac, « the device » dev
 
 Version **1.3.0**, build **44**, pour le Mac et pour l'iPhone et l'iPad (iOS et iPadOS 16 au moins) ; publication automatique dès l'accord d'Apple, comme les précédentes ; copyright « 2026 Alejandro San Martin Lamas ». Les pages `fr-FR`, `en-US` et `en-GB`. Comme pour la 1.2, `app_store_connect.py preparer --fiche` lit chaque bloc par son titre : ne pas changer les titres.
 
-Ce que la 1.3 change dans la fiche : **la gomme efface là où elle passe, en trois tailles** ; les outils, le bouton « Mon dessin » et le personnage sont redessinés ; un dessin gommé s'enregistre dans un format que les versions précédentes n'ouvrent pas.
+Ce que la 1.3 change dans la fiche : **la gomme efface là où elle passe, en trois tailles** ; les outils, le bouton « Mon dessin » et le personnage sont redessinés ; **chaque outil a son vrai son**, qu'on entend tant que la main bouge ; un dessin gommé s'enregistre dans un format que les versions précédentes n'ouvrent pas.
 
 ### Description de la 1.3 (fr-FR)
 
@@ -342,8 +342,9 @@ Ce que la 1.3 change dans la fiche : **la gomme efface là où elle passe, en tr
 
 ### Nouveautés de la 1.3 (fr-FR)
 
-> Color 1.3 : une nouvelle gomme, et des outils redessinés.
+> Color 1.3 : une nouvelle gomme, des outils redessinés et de vrais sons.
 > • La gomme efface là où elle passe, comme une vraie gomme, en trois tailles : petite, moyenne et grande. Un seul « Annuler » reprend tout un coup de gomme.
+> • De nouveaux sons, enregistrés pour de vrai : chaque outil a le sien — le pinceau frotte, le feutre colorie, la craie gratte, la bombe souffle, la gomme frotte — et on l’entend tant que la main bouge, plus fort quand elle va vite. Les briques s’emboîtent, les confettis éclatent, et la machine à écrire tape chaque lettre.
 > • Les outils sont redessinés : chacun a sa couleur et son pointeur.
 > • Le bouton « Mon dessin » est une carte au cadre doré, avec le personnage de Color.
 > • Le personnage est redessiné : sur le logo, sa main tient la commande de son fauteuil avec de vrais doigts ; debout, son fauteuil est plus vrai, avec un appui-tête qui épouse sa tête.
@@ -376,8 +377,9 @@ Ce que la 1.3 change dans la fiche : **la gomme efface là où elle passe, en tr
 
 ### Nouveautés de la 1.3 (en)
 
-> Color 1.3: a new eraser, and redrawn tools.
+> Color 1.3: a new eraser, redrawn tools and real sounds.
 > • The eraser rubs out where it passes, like a real eraser, in three sizes: small, medium and large. One “Undo” takes back a whole stroke of the eraser.
+> • New sounds, really recorded: each tool has its own — the brush swishes, the felt-tip colours, the chalk scratches, the spray hisses, the eraser rubs — heard as long as the hand moves, louder when it goes fast. The bricks click together, the confetti pop, and the typewriter strikes every letter.
 > • The tools have been redrawn: each one has its own colour and its own pointer.
 > • The “My drawing” button is a card with a golden frame, showing Color’s companion.
 > • The companion has been redrawn: on the logo, his hand holds the joystick of his wheelchair with real fingers; standing, his wheelchair looks more real, with a headrest shaped to his head.
@@ -393,7 +395,7 @@ En anglais, pour le relecteur d'Apple ; sur la page du Mac, « the device » dev
 
 > Color is a drawing app for children, in French and English: it follows the language of the device, or the one chosen in the options. It has no account, no in-app purchase, no advertising, no analytics and no network access: nothing leaves the device.
 >
-> Version 1.3 brings a new eraser, which rubs out only where it passes, in three sizes (the size button beside the tools), and redrawn tools. The tools and the colours are on a line at the bottom of the screen (on an iPhone, on two rails beside the sheet, the rest in a drawer). “My drawing”, the golden card at the top left, opens New, Open, My drawings, On a picture, Export, Print, Help, Options and About. “Worlds”, beside it, dresses the studio in one of ten worlds; on a computer, a scenery surrounds the sheet. On an iPhone or an iPad, a world is watched full screen with “Watch”, under each world in “Choose your world”; “← My drawing” brings the sheet back.
+> Version 1.3 brings a new eraser, which rubs out only where it passes, in three sizes (the size button beside the tools), redrawn tools, and new recorded sounds for every tool, heard while the hand moves (they can be turned off in the options). The tools and the colours are on a line at the bottom of the screen (on an iPhone, on two rails beside the sheet, the rest in a drawer). “My drawing”, the golden card at the top left, opens New, Open, My drawings, On a picture, Export, Print, Help, Options and About. “Worlds”, beside it, dresses the studio in one of ten worlds; on a computer, a scenery surrounds the sheet. On an iPhone or an iPad, a world is watched full screen with “Watch”, under each world in “Choose your world”; “← My drawing” brings the sheet back.
 >
 > To try it: choose a tool at the bottom (brush, shapes, stamps, text, eraser, paint pot), pick a colour and draw on the sheet. A long press on a colour opens its shades. A double click, or a long press, on a thing of the scenery shows a small card with its name and one or two lines; it has no link. “My drawing” → “New” offers colouring pages: choose one, then colour its zones with the paint pot (“Fill”). The film button at the top replays the drawing (“Watch your drawing again”). “Save” keeps it; “My drawings” lists saved drawings. “Print” opens the system’s print panel.
 >

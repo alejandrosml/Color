@@ -141,27 +141,11 @@ pub(crate) static UNIVERSES: &[Universe] = &[
     ),
     universe!(
         "ville",
-        [
-            "bateau",
-            "chapeau",
-            "droite",
-            "fond",
-            "gauche",
-            "nuage",
-            "pigeon",
-        ]
+        ["bateau", "chapeau", "droite", "fond", "gauche", "nuage", "pigeon",]
     ),
     universe!(
         "montagne",
-        [
-            "aigle",
-            "cabine",
-            "chapeau",
-            "droite",
-            "fond",
-            "gauche",
-            "nuage",
-        ]
+        ["aigle", "cabine", "chapeau", "droite", "fond", "gauche", "nuage",]
     ),
     universe!(
         "savane",

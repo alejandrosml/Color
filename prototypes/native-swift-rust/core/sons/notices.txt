@@ -1,6 +1,6 @@
 Sons enregistrés
 
-Son « trait » (Pinceau) : extrait de « Parchment - Draw & paint » de Vrymaa (Freesound)
+Sons « trait », « pinceau1 », « pinceau2 », « pinceau3 » et « pinceau4 » (Pinceau rond, et Miroir de la Magie) : extraits de « Parchment - Draw & paint » de Vrymaa (Freesound)
 https://freesound.org/people/Vrymaa/sounds/753281/
 Licence : CC0 1.0 universel (transfert dans le domaine public) — https://creativecommons.org/publicdomain/zero/1.0/deed.fr
 Aucune attribution n’est exigée ; Color cite ses sources.
@@ -8,40 +8,160 @@ Aucune attribution n’est exigée ; Color cite ses sources.
 --------------------------------------------------------------------------------
 Sons enregistrés
 
-Son « forme » (Ligne, rectangle, ovale) : extrait de « pencil_write » de NachtmahrTV, republié par AntumDeluge (« Pencil Sounds », OpenGameArt)
-https://opengameart.org/content/pencil-sounds
+Sons « feutre », « feutre1 », « feutre2 », « feutre3 » et « feutre4 » (Feutre) : extraits de « Coloriage au feutre » de Joseph SARDIN (LaSonothèque)
+https://lasonotheque.org/coloriage-au-feutre-s1426.html
 Licence : CC0 1.0 universel (transfert dans le domaine public) — https://creativecommons.org/publicdomain/zero/1.0/deed.fr
 Aucune attribution n’est exigée ; Color cite ses sources.
 
 --------------------------------------------------------------------------------
 Sons enregistrés
 
-Son « tampon » (Tampon) : extrait de « stamp post office mail » de frank_the_noise (Freesound)
-https://freesound.org/people/frank_the_noise/sounds/160879/
+Sons « plume », « plume1 », « plume2 », « plume3 » et « plume4 » (Plume) : extraits de « Fountainpen_Write_1_Texture » de hanasmusic (Freesound)
+https://freesound.org/people/hanasmusic/sounds/841413/
 Licence : CC0 1.0 universel (transfert dans le domaine public) — https://creativecommons.org/publicdomain/zero/1.0/deed.fr
 Aucune attribution n’est exigée ; Color cite ses sources.
 
 --------------------------------------------------------------------------------
 Sons enregistrés
 
-Son « pot » (Remplir) : extrait de « pouring bucket » de 13F_Panska_Koprivikova_Klara (Freesound)
-https://freesound.org/people/13F_Panska_Koprivikova_Klara/sounds/378317/
+Sons « craie », « craie1 », « craie2 », « craie3 » et « craie4 » (Craie) : extraits de « Craie sur tableau noir » de Joseph SARDIN (LaSonothèque)
+https://lasonotheque.org/craie-sur-tableau-noir-s0541.html
 Licence : CC0 1.0 universel (transfert dans le domaine public) — https://creativecommons.org/publicdomain/zero/1.0/deed.fr
 Aucune attribution n’est exigée ; Color cite ses sources.
 
 --------------------------------------------------------------------------------
 Sons enregistrés
 
-Son « gomme » (Gomme) : extrait de « eraser.aiff » de jc144940 (Freesound)
-https://freesound.org/people/jc144940/sounds/180943/
+Sons « aerographe », « aerographe1 », « aerographe2 », « aerographe3 » et « aerographe4 » (Aérographe) : extraits de « spray can » de richwise (Freesound)
+https://freesound.org/people/richwise/sounds/476839/
 Licence : CC0 1.0 universel (transfert dans le domaine public) — https://creativecommons.org/publicdomain/zero/1.0/deed.fr
 Aucune attribution n’est exigée ; Color cite ses sources.
 
 --------------------------------------------------------------------------------
 Sons enregistrés
 
-Son « texte » (Texte) : extrait de « typewriter8 » de Cassie-OrbitGames (« Typewriter sounds », OpenGameArt)
-https://opengameart.org/content/typewriter-sounds
+Sons « forme », « crayon1 », « crayon2 », « crayon3 » et « crayon4 » (Ligne, Rectangle, Ovale, Formes et Aimant) : extraits de « drawing fast lines with pencil on paper » de 123jorre456 (Freesound)
+https://freesound.org/people/123jorre456/sounds/46624/
+Licence : CC0 1.0 universel (transfert dans le domaine public) — https://creativecommons.org/publicdomain/zero/1.0/deed.fr
+Aucune attribution n’est exigée ; Color cite ses sources.
+
+--------------------------------------------------------------------------------
+Sons enregistrés
+
+Sons « gomme », « gomme1 », « gomme2 », « gomme3 » et « gomme4 » (Gomme) : extraits de « Paper - Eraser » de Vrymaa (Freesound)
+https://freesound.org/people/Vrymaa/sounds/753279/
+Licence : CC0 1.0 universel (transfert dans le domaine public) — https://creativecommons.org/publicdomain/zero/1.0/deed.fr
+Aucune attribution n’est exigée ; Color cite ses sources.
+
+--------------------------------------------------------------------------------
+Sons enregistrés
+
+Sons « arcenciel », « arcenciel1 », « arcenciel2 », « arcenciel3 » et « arcenciel4 » (Magie : arc-en-ciel) : extraits de « Chimes "papillon" #4 » de Joseph SARDIN (LaSonothèque)
+https://lasonotheque.org/chimes-papillon-4-s2090.html
+Licence : CC0 1.0 universel (transfert dans le domaine public) — https://creativecommons.org/publicdomain/zero/1.0/deed.fr
+Aucune attribution n’est exigée ; Color cite ses sources.
+
+--------------------------------------------------------------------------------
+Sons enregistrés
+
+Sons « herbe », « herbe1 », « herbe2 », « herbe3 » et « herbe4 » (Magie : herbe) : extraits de « Roseau de chine #5 » de Joseph SARDIN (LaSonothèque)
+https://lasonotheque.org/roseau-de-chine-5-s1815.html
+Licence : CC0 1.0 universel (transfert dans le domaine public) — https://creativecommons.org/publicdomain/zero/1.0/deed.fr
+Aucune attribution n’est exigée ; Color cite ses sources.
+
+--------------------------------------------------------------------------------
+Sons enregistrés
+
+Sons « briques », « briques1 », « briques2 » et « briques3 » (Magie : briques) : extraits de « Lego Bricks » de zq (OpenGameArt)
+https://opengameart.org/content/lego-bricks
+Licence : CC0 1.0 universel (transfert dans le domaine public) — https://creativecommons.org/publicdomain/zero/1.0/deed.fr
+Aucune attribution n’est exigée ; Color cite ses sources.
+
+--------------------------------------------------------------------------------
+Sons enregistrés
+
+Sons « confettis », « confettis1 », « confettis2 », « confettis3 » et « confettis4 » (Magie : confettis) : extraits de « Papier bulle : éclatements » de Joseph SARDIN (LaSonothèque)
+https://lasonotheque.org/papier-bulle-eclatements-s0462.html
+Licence : CC0 1.0 universel (transfert dans le domaine public) — https://creativecommons.org/publicdomain/zero/1.0/deed.fr
+Aucune attribution n’est exigée ; Color cite ses sources.
+
+--------------------------------------------------------------------------------
+Sons enregistrés
+
+Son « outil » (Choix d’un outil ou d’un bouton) : extrait de « Bouchon de stylo » de Joseph SARDIN (LaSonothèque)
+https://lasonotheque.org/bouchon-de-stylo-s0054.html
+Licence : CC0 1.0 universel (transfert dans le domaine public) — https://creativecommons.org/publicdomain/zero/1.0/deed.fr
+Aucune attribution n’est exigée ; Color cite ses sources.
+
+--------------------------------------------------------------------------------
+Sons enregistrés
+
+Son « couleur » (Choix d’une couleur) : extrait de « Single Water Drop » de paespedro (Freesound)
+https://freesound.org/people/paespedro/sounds/174718/
+Licence : CC0 1.0 universel (transfert dans le domaine public) — https://creativecommons.org/publicdomain/zero/1.0/deed.fr
+Aucune attribution n’est exigée ; Color cite ses sources.
+
+--------------------------------------------------------------------------------
+Sons enregistrés
+
+Son « annuler » (Annuler) : extrait de « Page qui tourne » de DavidGreck (LaSonothèque)
+https://lasonotheque.org/page-qui-tourne-s0164.html
+Licence : CC0 1.0 universel (transfert dans le domaine public) — https://creativecommons.org/publicdomain/zero/1.0/deed.fr
+Aucune attribution n’est exigée ; Color cite ses sources.
+
+--------------------------------------------------------------------------------
+Sons enregistrés
+
+Son « retablir » (Rétablir) : extrait de « book_flip.5 » de StarNinjas, opengameart.org/users/starninjas (« 10 Book Page Flips », OpenGameArt)
+https://opengameart.org/content/10-book-page-flips
+Licence : CC0 1.0 universel (transfert dans le domaine public) — https://creativecommons.org/publicdomain/zero/1.0/deed.fr
+Aucune attribution n’est exigée ; Color cite ses sources.
+
+--------------------------------------------------------------------------------
+Sons enregistrés
+
+Son « feuille » (Nouvelle feuille) : extrait de « Manipulation de papier » de Joseph SARDIN (LaSonothèque)
+https://lasonotheque.org/manipulation-de-papier-s0785.html
+Licence : CC0 1.0 universel (transfert dans le domaine public) — https://creativecommons.org/publicdomain/zero/1.0/deed.fr
+Aucune attribution n’est exigée ; Color cite ses sources.
+
+--------------------------------------------------------------------------------
+Sons enregistrés
+
+Son « enregistre » (Enregistrer) : extrait de « Idée #2 » de Joseph SARDIN (LaSonothèque)
+https://lasonotheque.org/idee-2-s1399.html
+Licence : CC0 1.0 universel (transfert dans le domaine public) — https://creativecommons.org/publicdomain/zero/1.0/deed.fr
+Aucune attribution n’est exigée ; Color cite ses sources.
+
+--------------------------------------------------------------------------------
+Sons enregistrés
+
+Son « oups » (Remarque : « ce n’est pas possible ici ») : extrait de « Boing cartoon #1 » de Joseph SARDIN (LaSonothèque)
+https://lasonotheque.org/boing-cartoon-1-s2277.html
+Licence : CC0 1.0 universel (transfert dans le domaine public) — https://creativecommons.org/publicdomain/zero/1.0/deed.fr
+Aucune attribution n’est exigée ; Color cite ses sources.
+
+--------------------------------------------------------------------------------
+Sons enregistrés
+
+Son « film » (Film du dessin, quand il commence) : extrait de « Projecteur 8mm, #1 » de Joseph SARDIN (LaSonothèque)
+https://lasonotheque.org/projecteur-8mm-1-s2823.html
+Licence : CC0 1.0 universel (transfert dans le domaine public) — https://creativecommons.org/publicdomain/zero/1.0/deed.fr
+Aucune attribution n’est exigée ; Color cite ses sources.
+
+--------------------------------------------------------------------------------
+Sons enregistrés
+
+Son « bravo » (Film du dessin, quand il finit) : extrait de « Applaudissements 25-50 pers. #2 » de Joseph SARDIN (LaSonothèque)
+https://lasonotheque.org/applaudissements-25-50-pers-2-s0813.html
+Licence : CC0 1.0 universel (transfert dans le domaine public) — https://creativecommons.org/publicdomain/zero/1.0/deed.fr
+Aucune attribution n’est exigée ; Color cite ses sources.
+
+--------------------------------------------------------------------------------
+Sons enregistrés
+
+Son « clic » (Premier clic d’un geste en deux clics) : extrait de « click_002 » de Kenney (« Interface Sounds », OpenGameArt)
+https://opengameart.org/content/interface-sounds
 Licence : CC0 1.0 universel (transfert dans le domaine public) — https://creativecommons.org/publicdomain/zero/1.0/deed.fr
 Aucune attribution n’est exigée ; Color cite ses sources.
 
@@ -50,5 +170,53 @@ Sons enregistrés
 
 Son « choisir » (Choisir) : extrait de « click2 » de Kenney (UI Audio, Kenney.nl)
 https://kenney.nl/assets/ui-audio
+Licence : CC0 1.0 universel (transfert dans le domaine public) — https://creativecommons.org/publicdomain/zero/1.0/deed.fr
+Aucune attribution n’est exigée ; Color cite ses sources.
+
+--------------------------------------------------------------------------------
+Sons enregistrés
+
+Son « imprime » (Imprimer) : extrait de « Imprimante jet d’encre » de Joseph SARDIN (LaSonothèque)
+https://lasonotheque.org/imprimante-jet-d-encre-s0169.html
+Licence : CC0 1.0 universel (transfert dans le domaine public) — https://creativecommons.org/publicdomain/zero/1.0/deed.fr
+Aucune attribution n’est exigée ; Color cite ses sources.
+
+--------------------------------------------------------------------------------
+Sons enregistrés
+
+Son « texte » (Texte, à chaque lettre) : extrait de « Machine à écrire, touche » de Joseph SARDIN (LaSonothèque)
+https://lasonotheque.org/machine-a-ecrire-touche-s2842.html
+Licence : CC0 1.0 universel (transfert dans le domaine public) — https://creativecommons.org/publicdomain/zero/1.0/deed.fr
+Aucune attribution n’est exigée ; Color cite ses sources.
+
+--------------------------------------------------------------------------------
+Sons enregistrés
+
+Son « espace » (Texte, à chaque espace) : extrait de « Machine à écrire, espace » de Joseph SARDIN (LaSonothèque)
+https://lasonotheque.org/machine-a-ecrire-espace-s2843.html
+Licence : CC0 1.0 universel (transfert dans le domaine public) — https://creativecommons.org/publicdomain/zero/1.0/deed.fr
+Aucune attribution n’est exigée ; Color cite ses sources.
+
+--------------------------------------------------------------------------------
+Sons enregistrés
+
+Son « sonnette » (Texte, quand il est posé) : extrait de « Machine à écrire, cloche #1 » de Joseph SARDIN (LaSonothèque)
+https://lasonotheque.org/machine-ecrire-cloche-s2844.html
+Licence : CC0 1.0 universel (transfert dans le domaine public) — https://creativecommons.org/publicdomain/zero/1.0/deed.fr
+Aucune attribution n’est exigée ; Color cite ses sources.
+
+--------------------------------------------------------------------------------
+Sons enregistrés
+
+Son « tampon » (Tampon) : extrait de « traditional stamp » de I.fekry (Freesound)
+https://freesound.org/people/I.fekry/sounds/470710/
+Licence : CC0 1.0 universel (transfert dans le domaine public) — https://creativecommons.org/publicdomain/zero/1.0/deed.fr
+Aucune attribution n’est exigée ; Color cite ses sources.
+
+--------------------------------------------------------------------------------
+Sons enregistrés
+
+Son « pot » (Remplir) : extrait de « pouring bucket » de 13F_Panska_Koprivikova_Klara (Freesound)
+https://freesound.org/people/13F_Panska_Koprivikova_Klara/sounds/378317/
 Licence : CC0 1.0 universel (transfert dans le domaine public) — https://creativecommons.org/publicdomain/zero/1.0/deed.fr
 Aucune attribution n’est exigée ; Color cite ses sources.

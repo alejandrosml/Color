@@ -42,8 +42,9 @@ final class ColorNative: NSObject, UIDocumentPickerDelegate, AVAudioPlayerDelega
   private var pendingCopy: FlutterResult?
   private var printing = false
 
-  /// More sounds, or longer ones, than Color has are not Color's.
-  private static let mostSounds = 64
+  /// More sounds, or longer ones, than Color has are not Color's: 71 since
+  /// Color 1.3, the grains of the gestures included.
+  private static let mostSounds = 128
   private static let mostBytes = 1 << 20
 
   init(registrar: FlutterPluginRegistrar) {

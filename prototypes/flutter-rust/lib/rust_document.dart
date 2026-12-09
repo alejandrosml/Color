@@ -4346,8 +4346,9 @@ void main(List<String> arguments) {
     final sounds = RustDocument.soundNames(libraryPath: libraryPath);
     final wav = RustDocument.soundWav(0, libraryPath: libraryPath);
     check(
-      sounds.length == 18 &&
+      sounds.length == 71 &&
           sounds.first == 'outil' &&
+          sounds.last == 'sonnette' &&
           wav != null &&
           wav.length > 44 &&
           String.fromCharCodes(wav.sublist(0, 4)) == 'RIFF',

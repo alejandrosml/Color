@@ -88,7 +88,8 @@ void main() {
     for (final entry in sounds) {
       expect(entry.packages, [recordings]);
       final text = _text(entry);
-      expect(text, startsWith('Son « '));
+      // The sounds cut from one recording, named together.
+      expect(text, matches(RegExp(r'^Sons? « ')));
       expect(text, contains('https://'));
       expect(
         RegExp(r'Licence : (CC0 1\.0 universel|domaine public)').hasMatch(text),

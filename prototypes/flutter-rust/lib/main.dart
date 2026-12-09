@@ -62,6 +62,7 @@ import 'studio_questions.dart';
 import 'studio_options.dart';
 import 'options_dialog.dart';
 import 'adult_gate.dart';
+import 'gesture_sounds.dart';
 import 'studio_sounds.dart';
 import 'replay_dialog.dart';
 import 'device_self_test.dart';
@@ -429,8 +430,6 @@ class _DrawingStudioState extends State<DrawingStudio>
   Offset? _eraserLast;
   // Whether this gesture already made its one step for Annuler.
   bool _eraserCommitted = false;
-  Duration? _eraserHeardAt;
-  final _eraserClock = Stopwatch()..start();
   // The size of the eraser, of three (Color 1.3).
   ObjectSize _eraserSize = ObjectSize.medium;
 
@@ -445,12 +444,12 @@ class _DrawingStudioState extends State<DrawingStudio>
   final _selectionOffset = ValueNotifier<Offset>(Offset.zero);
   VectorKind get _draftKind => _drafting.kind;
   set _draftKind(VectorKind kind) => _drafting.kind = kind;
-  // The brush is heard when it touches the sheet, then again while it
-  // travels: when it was last heard, and how far it went since.
-  static const _brushHeardEvery = Duration(milliseconds: 340);
-  Duration? _brushHeardAt;
-  double _brushTravel = 0;
-  Offset? _brushLastPosition;
+  // A tool that travels over the sheet is heard when it touches it, then
+  // while it moves (Color 1.3): gesture_sounds.dart.
+  late final _gesture = GestureSounds(_sound);
+  // The pencil of a shape is heard once the press has become a drag; a
+  // shape heard so is not heard again when it is made.
+  bool _shapeHeard = false;
   // Where the pointer went down with the text tool; the dialog opens on release.
   DocumentPoint? _textAnchor;
   ObjectSize _textSize = ObjectSize.medium;
@@ -863,6 +862,7 @@ class _DrawingStudioState extends State<DrawingStudio>
     appLanguage.removeListener(_sayStatusAgain);
     if (widget.options == null) _optionsStore.dispose();
     _bounceTimer?.cancel();
+    _gesture.dispose();
     _savedTimer?.cancel();
     _noticeTimer?.cancel();
     _nameTimer?.cancel();
@@ -1473,12 +1473,6 @@ class _DrawingStudioState extends State<DrawingStudio>
             ? _HistoryChange.amend
             : _HistoryChange.edit;
         setState(() => _refreshAfterMutation(change: change));
-        final now = _eraserClock.elapsed;
-        final heard = _eraserHeardAt;
-        if (heard == null || now - heard >= _brushHeardEvery) {
-          _sound(StudioSound.erase);
-          _eraserHeardAt = now;
-        }
       }
     } catch (error) {
       _error(error);
@@ -1490,6 +1484,7 @@ class _DrawingStudioState extends State<DrawingStudio>
   void _endRub() {
     final document = _document;
     final committed = _eraserCommitted;
+    _gesture.lift();
     _erasing = false;
     _eraserLast = null;
     _eraserCommitted = false;
@@ -2561,12 +2556,18 @@ class _DrawingStudioState extends State<DrawingStudio>
         _erasing = true;
         _eraserLast = event.localPosition;
         _eraserCommitted = false;
-        _eraserHeardAt = null;
         _pressPosition = event.localPosition;
         _pressByTouch = event.kind == PointerDeviceKind.touch;
       });
-      // A press erases a dot where it is.
+      // A press erases a dot where it is, and the eraser is heard as it
+      // touches the sheet.
       if (onSheet) {
+        _gesture.touch(
+          SoundVoice.eraser,
+          event.localPosition,
+          event.timeStamp,
+          pressure: _pressureOf(event),
+        );
         _rub([
           viewport.point(event.localPosition.dx, event.localPosition.dy),
         ], viewport.scale);
@@ -2656,6 +2657,7 @@ class _DrawingStudioState extends State<DrawingStudio>
       _pressTravel = 0;
       _pressByTouch = event.kind == PointerDeviceKind.touch;
       _draftFromAnchor = anchor != null;
+      _shapeHeard = false;
       if (anchor != null) {
         anchor
           ..end = null
@@ -2716,12 +2718,27 @@ class _DrawingStudioState extends State<DrawingStudio>
       _canvasRepaint.value++;
     }
     if (kind == VectorKind.stroke) {
-      _sound(StudioSound.stroke);
-      _brushHeardAt = event.timeStamp;
-      _brushTravel = 0;
-      _brushLastPosition = event.localPosition;
+      // The magnet draws its shapes with the pencil of the shapes.
+      final voice = _tool == StudioTool.magnet
+          ? SoundVoice.pencil
+          : SoundVoice.of(_drafting.tool);
+      _gesture.touch(
+        voice,
+        event.localPosition,
+        event.timeStamp,
+        pressure: _pressureOf(event),
+        step: _magicStep(voice, viewport.scale),
+      );
     }
   }
+
+  /// How far, in logical pixels, the bricks go from one brick heard to the
+  /// next — about a brick, two widths of the trait long — and the confetti
+  /// from one bubble to the next.
+  double _magicStep(SoundVoice voice, double scale) =>
+      voice == SoundVoice.confetti
+      ? (2.5 * _width * scale).clamp(36.0, 160.0)
+      : (2 * _width * scale).clamp(28.0, 140.0);
 
   // Where a shape that starts at [start] ends when the pointer is at [raw]:
   // Maj straightens a line and squares a rectangle or an oval.
@@ -2856,9 +2873,11 @@ class _DrawingStudioState extends State<DrawingStudio>
       final pressures = _drafting.pressures;
       if (pressures != null) pressures.add(pressure ?? pressures.last);
       _markDraft();
-      _hearBrush(position, at);
+      // The tool keeps sounding while it travels on the sheet.
+      _gesture.travel(position, at, pressure: pressure);
     } else {
       _draft[1] = _shapeEndFrom(_draft.first, raw, _draftKind);
+      _hearPencil(position, at);
     }
     _revision++;
     // Pointer samples repaint the page without rebuilding the toolbars.
@@ -2896,19 +2915,23 @@ class _DrawingStudioState extends State<DrawingStudio>
     }
   }
 
-  /// The brush keeps sounding while it travels on the sheet: once more each
-  /// time its sound is nearly over, as long as the pointer has really moved.
-  void _hearBrush(Offset position, Duration? at) {
-    final last = _brushLastPosition;
-    if (last != null) _brushTravel += (position - last).distance;
-    _brushLastPosition = position;
-    final heard = _brushHeardAt;
-    if (at == null || heard == null) return;
-    if (at - heard >= _brushHeardEvery && _brushTravel >= 8) {
-      _sound(StudioSound.stroke);
-      _brushHeardAt = at;
-      _brushTravel = 0;
+  /// The pencil of a line, a rectangle, an oval or a shape touches the sheet
+  /// once the press has become a drag, and is heard while it goes on. A
+  /// stamp that is sized by a drag makes no sound before it is posed.
+  void _hearPencil(Offset position, Duration? at) {
+    if (_draftKind == VectorKind.stamp) return;
+    if (_shapeHeard) {
+      _gesture.travel(position, at);
+      return;
     }
+    final pressed = _pressPosition;
+    if (pressed == null ||
+        at == null ||
+        (position - pressed).distance < clickTravel(touch: _pressByTouch)) {
+      return;
+    }
+    _shapeHeard = true;
+    _gesture.touch(SoundVoice.pencil, position, at);
   }
 
   void _pointerMove(PointerEvent event, DocumentViewport viewport) {
@@ -2942,6 +2965,20 @@ class _DrawingStudioState extends State<DrawingStudio>
       final to = event.localPosition;
       if (from == to) return;
       _eraserLast = to;
+      // It is heard while it rubs the sheet, from where it comes onto it,
+      // and falls silent beside it.
+      if (!viewport.contains(to.dx, to.dy)) {
+        _gesture.lift();
+      } else if (_gesture.voice == SoundVoice.eraser) {
+        _gesture.travel(to, event.timeStamp, pressure: _pressureOf(event));
+      } else {
+        _gesture.touch(
+          SoundVoice.eraser,
+          to,
+          event.timeStamp,
+          pressure: _pressureOf(event),
+        );
+      }
       _rub([
         viewport.pointBeyond(from.dx, from.dy),
         viewport.pointBeyond(to.dx, to.dy),
@@ -3067,6 +3104,8 @@ class _DrawingStudioState extends State<DrawingStudio>
   /// text dialog under its own.
   void _finishStroke({bool released = false}) {
     if (released && _beginLatch()) return;
+    // The tool leaves the sheet: what it plays ends by itself.
+    _gesture.lift();
     _latch = null;
     _endViewGesture();
     _finishSelectionDrag();
@@ -3216,7 +3255,9 @@ class _DrawingStudioState extends State<DrawingStudio>
             fillRgb: _draftFillRgb,
           );
         }
-        _sound(StudioSound.shape);
+        // A shape drawn by a drag was heard while it was drawn; one made of
+        // two clicks is heard as it appears.
+        if (!_shapeHeard) _sound(StudioSound.shape);
       }
       _refreshAfterMutation();
     } catch (error) {
@@ -3443,6 +3484,7 @@ class _DrawingStudioState extends State<DrawingStudio>
         initialSize: _textSize,
         initialFont: _textFont,
         screenKeyboard: _options.screenKeyboard,
+        onKeyStruck: _keyStruck,
         problem: (text, choice, font) =>
             _placeText(text, sizeOf(choice), anchor, font: font) == null
             ? _textTooLarge
@@ -3468,11 +3510,17 @@ class _DrawingStudioState extends State<DrawingStudio>
         font: entry.font,
       );
       setState(_refreshAfterMutation);
-      _sound(StudioSound.text);
+      // The bell of the typewriter: the text is on the sheet.
+      _sound(StudioSound.bell);
     } catch (error) {
       _error(error, message: tr('Ce texte n’a pas pu être posé.'));
     }
   }
+
+  /// A key of the typewriter for each character typed in a text, its space
+  /// bar for a space or a new line (Color 1.3).
+  void _keyStruck(bool space) =>
+      _sound(space ? StudioSound.space : StudioSound.text);
 
   static String get _textTooLarge => tr(
     'Ce texte est trop grand pour la feuille. Choisis une taille plus petite ou un texte plus court.',
@@ -3507,6 +3555,7 @@ class _DrawingStudioState extends State<DrawingStudio>
         initialFont: object.font,
         editing: true,
         screenKeyboard: _options.screenKeyboard,
+        onKeyStruck: _keyStruck,
         problem: (text, choice, font) =>
             _placeText(text, sizeOf(choice), anchor, font: font) == null
             ? _textTooLarge
@@ -3540,6 +3589,7 @@ class _DrawingStudioState extends State<DrawingStudio>
         if (changed) _refreshAfterMutation();
         _reselect(index);
       });
+      if (changed) _sound(StudioSound.bell);
     } catch (error) {
       _error(error, message: tr('Ce texte n’a pas pu être changé.'));
     }
@@ -3742,6 +3792,7 @@ class _DrawingStudioState extends State<DrawingStudio>
       _selectionLayerTarget(direction) != null;
 
   void _cancelDraft() {
+    _gesture.lift();
     _latch = null;
     _endViewGesture();
     _draft = [];

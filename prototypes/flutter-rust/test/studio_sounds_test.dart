@@ -3,8 +3,10 @@
 // studio asks for them. Nothing here makes any noise: the core is asked for
 // bytes only, and the players are in memory.
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:edupaint_flutter_study/gesture_sounds.dart';
 import 'package:edupaint_flutter_study/rust_document.dart';
 import 'package:edupaint_flutter_study/studio_options.dart';
 import 'package:edupaint_flutter_study/studio_sounds.dart';
@@ -24,6 +26,14 @@ void main() {
     expect(names, [for (final sound in StudioSound.values) sound.key]);
     for (final sound in StudioSound.values) {
       expect(sound.id, sound.index, reason: sound.name);
+      // The length the gestures count on is that of the file, to the
+      // millisecond.
+      final frames = (RustDocument.soundWav(sound.id)!.length - 44) ~/ 2;
+      expect(
+        sound.milliseconds,
+        (frames * 1000 / 44100).round(),
+        reason: sound.key,
+      );
     }
   }, skip: !available);
 
@@ -218,8 +228,14 @@ void main() {
     await studio.tap('tool-stamp');
     await studio.click(studio.at(1000, 600));
     expect(sounds.take(), [StudioSound.tool, StudioSound.stamp]);
+    // The text typed at once is one key of the typewriter; its bell rings
+    // when it is placed.
     await studio.addText('Bonjour', x: 150, y: 600);
-    expect(sounds.take(), [StudioSound.tool, StudioSound.text]);
+    expect(sounds.take(), [
+      StudioSound.tool,
+      StudioSound.text,
+      StudioSound.bell,
+    ]);
     await studio.tap('tool-fill');
     await studio.click(studio.at(550, 225));
     expect(sounds.take(), [StudioSound.tool, StudioSound.fill]);
@@ -264,15 +280,23 @@ void main() {
       studio.sheetCenter + studio.at(100, 400),
     );
     expect(sounds.take(), [StudioSound.stroke]);
-    // A long trait, sampled every 100 ms of the pointer's own time.
+    // A long and quick trait, sampled every 100 ms of the pointer's own
+    // time.
     for (var step = 1; step <= 8; step++) {
       await gesture.moveTo(
         studio.sheetCenter + studio.at(100.0 + step * 100, 400),
         timeStamp: Duration(milliseconds: step * 100),
       );
     }
-    // Heard again at 400 ms and at 800 ms: each time its sound nears its end.
-    expect(sounds.take(), [StudioSound.stroke, StudioSound.stroke]);
+    // Heard again at 300 ms and at 600 ms, each time the last sound nears
+    // its end: two grains of the brush, two different ones, from those of
+    // a quick hand.
+    final travelled = sounds.take();
+    expect(travelled, hasLength(2));
+    expect(travelled.first, isNot(travelled.last));
+    for (final grain in travelled) {
+      expect(SoundVoice.brush.grains.sublist(1), contains(grain));
+    }
     // A pointer that stays where it is plays nothing more, however long.
     for (var step = 9; step <= 14; step++) {
       await gesture.moveTo(
@@ -325,4 +349,238 @@ void main() {
     },
     skip: !available,
   );
+  group('the voice of a gesture', () {
+    // The pointer at x pixels along a line, at t milliseconds of its time.
+    Offset at(double x) => Offset(x, 100);
+    Duration ms(int t) => Duration(milliseconds: t);
+
+    test('every tip of the brush and every magic has its own voice', () {
+      final voices = {for (final tool in BrushTool.values) SoundVoice.of(tool)};
+      expect(voices, hasLength(BrushTool.values.length));
+      final heard = [
+        for (final voice in SoundVoice.values) ...[
+          voice.contact,
+          ...voice.grains,
+        ],
+      ];
+      // No sound is the voice of two tools.
+      expect(heard.toSet(), hasLength(heard.length));
+      for (final voice in SoundVoice.values) {
+        expect(voice.grains.length, voice.steps ? greaterThan(2) : 4);
+      }
+    });
+
+    test(
+      'a tool is heard as it touches the sheet, then only while it moves',
+      () {
+        final played = <StudioSound>[];
+        final gesture = GestureSounds(
+          played.add,
+          overlapping: true,
+          random: math.Random(1),
+        );
+        gesture.touch(SoundVoice.felt, at(0), ms(0));
+        expect(played, [StudioSound.felt]);
+        // The contact is not over yet: nothing more.
+        gesture.travel(at(20), ms(100));
+        gesture.travel(at(40), ms(200));
+        expect(played, hasLength(1));
+        // It nears its end: a grain follows, then another as that one nears
+        // its own.
+        gesture.travel(at(60), ms(240));
+        expect(played, hasLength(2));
+        gesture.travel(at(90), ms(400));
+        expect(played, hasLength(2));
+        gesture.travel(at(120), ms(480));
+        expect(played, hasLength(3));
+        // The hand stays where it is: silence, however long.
+        for (var t = 500; t <= 2000; t += 100) {
+          gesture.travel(at(120), ms(t));
+        }
+        expect(played, hasLength(3));
+        // It moves again: heard at once.
+        gesture.travel(at(130), ms(2100));
+        expect(played, hasLength(4));
+        for (final grain in played.skip(1)) {
+          expect(SoundVoice.felt.grains, contains(grain));
+        }
+        // Lifted: nothing follows.
+        gesture.lift();
+        gesture.travel(at(400), ms(3000));
+        expect(played, hasLength(4));
+        expect(gesture.voice, isNull);
+      },
+    );
+
+    test('a slow hand is light, a quick one or a pressed stylus presses', () {
+      List<StudioSound> heard({required double pixelsPerStep, int? pressure}) {
+        final played = <StudioSound>[];
+        final gesture = GestureSounds(
+          played.add,
+          overlapping: true,
+          random: math.Random(7),
+        );
+        gesture.touch(SoundVoice.brush, at(0), ms(0), pressure: pressure);
+        for (var step = 1; step <= 120; step++) {
+          gesture.travel(
+            at(step * pixelsPerStep),
+            ms(step * 20),
+            pressure: pressure,
+          );
+        }
+        return played.sublist(1);
+      }
+
+      final grains = SoundVoice.brush.grains;
+      // 3 pixels every 20 ms: 150 pixels a second.
+      final slow = heard(pixelsPerStep: 3);
+      expect(slow, isNotEmpty);
+      expect(slow, everyElement(isIn(grains.sublist(0, 3))));
+      expect(slow, contains(grains[0]));
+      // 30 pixels every 20 ms: 1 500 pixels a second.
+      final quick = heard(pixelsPerStep: 30);
+      expect(quick, everyElement(isIn(grains.sublist(1))));
+      expect(quick, contains(grains[3]));
+      // Slow, but a stylus pressed hard.
+      final pressed = heard(pixelsPerStep: 3, pressure: 255);
+      expect(pressed, everyElement(isIn(grains.sublist(1))));
+      // Never the same grain twice in a row.
+      for (final run in [slow, quick, pressed]) {
+        for (var index = 1; index < run.length; index++) {
+          expect(run[index], isNot(run[index - 1]));
+        }
+      }
+    });
+
+    test('where a sound cuts the last one, a grain waits for its end', () {
+      final played = <StudioSound>[];
+      final gesture = GestureSounds(
+        played.add,
+        overlapping: false,
+        random: math.Random(3),
+      );
+      gesture.touch(SoundVoice.pencil, at(0), ms(0));
+      // 280 ms of the contact, and a short silence.
+      gesture.travel(at(50), ms(280));
+      expect(played, hasLength(1));
+      gesture.travel(at(60), ms(286));
+      expect(played, hasLength(2));
+    });
+
+    test('the bricks are heard one by one, a step of the hand apart', () {
+      final played = <StudioSound>[];
+      final gesture = GestureSounds(
+        played.add,
+        overlapping: true,
+        random: math.Random(5),
+      );
+      gesture.touch(SoundVoice.bricks, at(0), ms(0), step: 40);
+      expect(played, [StudioSound.bricks]);
+      // Far enough, but the first brick still sounds.
+      gesture.travel(at(100), ms(100));
+      expect(played, hasLength(1));
+      gesture.travel(at(110), ms(220));
+      expect(played, hasLength(2));
+      // A step shorter than a brick: nothing; then one more brick.
+      gesture.travel(at(130), ms(600));
+      expect(played, hasLength(2));
+      gesture.travel(at(160), ms(620));
+      expect(played, hasLength(3));
+      expect(played.skip(1), everyElement(isIn(SoundVoice.bricks.grains)));
+    });
+
+    testWidgets('the airbrush breathes as long as it is pressed', (
+      tester,
+    ) async {
+      final played = <StudioSound>[];
+      final gesture = GestureSounds(
+        played.add,
+        overlapping: true,
+        random: math.Random(9),
+      );
+      gesture.touch(SoundVoice.airbrush, at(0), ms(0));
+      expect(played, [StudioSound.airbrush]);
+      // The hand does not move: the spray goes on all the same, a grain as
+      // each one nears its end.
+      await tester.pump(const Duration(milliseconds: 240));
+      expect(played, hasLength(2));
+      await tester.pump(const Duration(milliseconds: 235 * 4));
+      expect(played, hasLength(6));
+      expect(played.skip(1), everyElement(isIn(SoundVoice.airbrush.grains)));
+      gesture.lift();
+      await tester.pump(const Duration(seconds: 2));
+      expect(played, hasLength(6));
+    });
+  });
+
+  testWidgets('each tip, the magic, the eraser and the keys have their voice', (
+    tester,
+  ) async {
+    final sounds = RecordingSounds();
+    final studio = StudioDriver(tester, sounds: sounds);
+    await studio.start(size: const Size(1280, 800));
+    await studio.tap('tool-stroke');
+    await studio.reveal('brushTip-chalk');
+    for (final (tip, contact) in [
+      ('brushTip-chalk', StudioSound.chalk),
+      ('brushTip-felt', StudioSound.felt),
+      ('brushTip-calligraphy', StudioSound.nib),
+      ('brushTip-airbrush', StudioSound.airbrush),
+    ]) {
+      await studio.tap(tip);
+      sounds.take();
+      await studio.drag(studio.at(150, 150), studio.at(350, 300));
+      expect(sounds.take().first, contact, reason: tip);
+    }
+    await studio.tap('tool-magic');
+    for (final (magic, contact) in [
+      ('magic-rainbow', StudioSound.rainbow),
+      ('magic-grass', StudioSound.grass),
+      ('magic-bricks', StudioSound.bricks),
+      ('magic-confetti', StudioSound.confetti),
+      ('magic-mirror', StudioSound.stroke),
+    ]) {
+      await studio.tap(magic);
+      sounds.take();
+      await studio.drag(studio.at(450, 450), studio.at(650, 600));
+      expect(sounds.take().first, contact, reason: magic);
+    }
+    // The eraser is heard as it touches the sheet, then while it rubs it.
+    await studio.tap('tool-eraser');
+    sounds.take();
+    final rub = await tester.startGesture(
+      studio.sheetCenter + studio.at(200, 700),
+    );
+    for (var step = 1; step <= 10; step++) {
+      await rub.moveTo(
+        studio.sheetCenter + studio.at(200.0 + step * 40, 700),
+        timeStamp: Duration(milliseconds: step * 60),
+      );
+    }
+    await rub.up(timeStamp: const Duration(milliseconds: 700));
+    await tester.pumpAndSettle();
+    final rubbed = sounds.take();
+    expect(rubbed.first, StudioSound.erase);
+    expect(rubbed.length, greaterThan(1));
+    expect(rubbed.skip(1), everyElement(isIn(SoundVoice.eraser.grains)));
+    // A key of the typewriter for each letter, the space bar for a space,
+    // the bell when the text is placed.
+    await studio.tap('tool-text');
+    await studio.click(studio.at(150, 650));
+    sounds.take();
+    final field = find.byKey(const Key('textField'));
+    for (final typed in ['B', 'Bo', 'Bo ', 'Bo n']) {
+      await tester.enterText(field, typed);
+    }
+    await tester.pump();
+    expect(sounds.take(), [
+      StudioSound.text,
+      StudioSound.text,
+      StudioSound.space,
+      StudioSound.text,
+    ]);
+    await studio.tap('confirmText');
+    expect(sounds.take(), [StudioSound.bell]);
+    await studio.finish();
+  }, skip: !available);
 }
