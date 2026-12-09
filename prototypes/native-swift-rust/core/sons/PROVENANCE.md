@@ -10,51 +10,51 @@ Traitement commun, dans cet ordre : décodage par FFmpeg ; une seule voie, moyen
 
 ## Pinceau rond, et Miroir de la Magie
 
-Ce qu’on entend : un pinceau qui se pose sur une feuille, puis qui la frotte tant qu’il avance. Pris dans un enregistrement où l’on dessine, brosse, peint et vernit un vieux parchemin, de près, sans bruit de fond ni réverbération : le contact d’un trait, puis quatre moments d’un long passage de pinceau, deux légers et deux appuyés. Adouci au-dessus de 6 000 Hz.
+Ce qu’on entend : un pinceau souple qui se pose sur une feuille, puis qu’on passe tout doucement, en longs traits. Pris dans un enregistrement où l’on peint doucement sur du papier avec un pinceau souple, de près, sans bruit de fond ni réverbération : le début d’un trait de plus de quatre secondes, puis quatre moments pris au milieu de longs traits, deux légers et deux appuyés, pour que le son reste continu. Choisi le 9 décembre 2026, après deux écoutes de pinceaux, à la place du parchemin peint du même auteur. Adouci au-dessus de 6 000 Hz.
 
-- Enregistrement : « Parchment - Draw & paint », enregistré par Vrymaa (Freesound, son n° 753281), publié le 5 septembre 2024
-- Page : <https://freesound.org/people/Vrymaa/sounds/753281/>
-- Fichier original : <https://freesound.org/people/Vrymaa/sounds/753281/> — WAV, 48 kHz, 16 bits, mono, 1 min 0,7 s ; Freesound ne le donne qu’à un compte connecté
-- Fichier utilisé : <https://cdn.freesound.org/previews/753/753281_13973196-hq.ogg> — l’aperçu en Ogg Vorbis que Freesound publie pour tous
+- Enregistrement : « Paintbrush Hairbrush - Soft brush », enregistré par Vrymaa (Freesound, son n° 753283), publié le 5 septembre 2024
+- Page : <https://freesound.org/people/Vrymaa/sounds/753283/>
+- Fichier original : <https://freesound.org/people/Vrymaa/sounds/753283/> — WAV, 48 kHz, 16 bits, mono, 52,4 s ; Freesound ne le donne qu’à un compte connecté
+- Fichier utilisé : <https://cdn.freesound.org/previews/753/753283_13973196-hq.ogg> — l’aperçu en Ogg Vorbis que Freesound publie pour tous
 - Licence : CC0 1.0 universel (transfert dans le domaine public) — <https://creativecommons.org/publicdomain/zero/1.0/deed.fr>
-- SHA-256 du fichier utilisé : `7fbc6dad2d1a5bf08af4936aa7b1f4f92e9c52a9b63c81760f342da60259851b`
+- SHA-256 du fichier utilisé : `92884d60d9c3c12e21e417f614d22d594d590516767deb14aed2793c9653306e`
 - Adouci : passe-bas de Butterworth d’ordre 2 à 6 000 Hz, appliqué dans les deux sens
 - Pointes arrondies : au-delà de 4,875 fois la valeur efficace, elles se courbent vers 6,5 fois
 
 ### « trait » — le pinceau se pose
 
-- Extrait : de 33,080 s à 33,360 s du fichier
-- Montée 3 ms, descente 30 ms ; valeur efficace 700, crête 3620 (−19,1 dBFS)
+- Extrait : de 21,680 s à 21,960 s du fichier
+- Montée 3 ms, descente 30 ms ; valeur efficace 700, crête 3878 (−18,5 dBFS)
 - Fichier du cœur : `sons/trait.wav`, 24740 octets, 12348 échantillons (0,280 s)
-- SHA-256 du fichier du cœur : `e218cf0822cce8e149b0eda3eb78e7a09cd221e2ef5896f0c218ed9a77b64eac`
+- SHA-256 du fichier du cœur : `b3208978f08df90c043d4b54f33bc60d3d72bfb7fcc14034c412886fb589c85f`
 
-### « pinceau1 » — il frotte, léger
+### « pinceau1 » — il glisse, léger
 
-- Extrait : de 52,600 s à 52,880 s du fichier
-- Montée 6 ms, descente 30 ms ; valeur efficace 525, crête 2814 (−21,3 dBFS)
+- Extrait : de 22,120 s à 22,400 s du fichier
+- Montée 6 ms, descente 30 ms ; valeur efficace 525, crête 2013 (−24,2 dBFS)
 - Fichier du cœur : `sons/pinceau1.wav`, 24740 octets, 12348 échantillons (0,280 s)
-- SHA-256 du fichier du cœur : `7f118f5e74f94d903efa568ecaa507fc6d413fa98e842d072db1980193cb7e99`
+- SHA-256 du fichier du cœur : `46f415674c31b74abd9d14ab99f19f4f1f4a0a6a3fb4f66821442d48fb646210`
 
-### « pinceau2 » — il frotte, léger
+### « pinceau2 » — il glisse, léger
 
-- Extrait : de 52,950 s à 53,230 s du fichier
-- Montée 6 ms, descente 30 ms ; valeur efficace 525, crête 2746 (−21,5 dBFS)
+- Extrait : de 23,710 s à 23,990 s du fichier
+- Montée 6 ms, descente 30 ms ; valeur efficace 525, crête 2054 (−24,1 dBFS)
 - Fichier du cœur : `sons/pinceau2.wav`, 24740 octets, 12348 échantillons (0,280 s)
-- SHA-256 du fichier du cœur : `dac4ea22fb5213ae074c4d3c5d014fb30f1af5ea460cb9c8a71d3c9652bdcb8f`
+- SHA-256 du fichier du cœur : `1a26f63f37c8bc416dbee80a21b8d426d3c859b6745d890bdff19a1072215bf1`
 
-### « pinceau3 » — il frotte, appuyé
+### « pinceau3 » — il glisse, appuyé
 
-- Extrait : de 54,450 s à 54,730 s du fichier
-- Montée 6 ms, descente 30 ms ; valeur efficace 700, crête 3159 (−20,3 dBFS)
+- Extrait : de 24,450 s à 24,730 s du fichier
+- Montée 6 ms, descente 30 ms ; valeur efficace 700, crête 2623 (−21,9 dBFS)
 - Fichier du cœur : `sons/pinceau3.wav`, 24740 octets, 12348 échantillons (0,280 s)
-- SHA-256 du fichier du cœur : `6682a0274f9398924ce14a7709956091a0f27cee3054cd91853ce453c7929932`
+- SHA-256 du fichier du cœur : `bb90451422e7fc242718817c0a555e402f5673534f5507ef2856c10327fe4912`
 
-### « pinceau4 » — il frotte, appuyé
+### « pinceau4 » — il glisse, appuyé
 
-- Extrait : de 54,800 s à 55,080 s du fichier
-- Montée 6 ms, descente 30 ms ; valeur efficace 700, crête 3191 (−20,2 dBFS)
+- Extrait : de 2,750 s à 3,030 s du fichier
+- Montée 6 ms, descente 30 ms ; valeur efficace 700, crête 2903 (−21,1 dBFS)
 - Fichier du cœur : `sons/pinceau4.wav`, 24740 octets, 12348 échantillons (0,280 s)
-- SHA-256 du fichier du cœur : `859c4d8287841e7e85ffde01878a1a57cf50fbce421a3fe180614f6338895811`
+- SHA-256 du fichier du cœur : `03c7d30fa4f1f2204fa9b607530c883fd72ee2ed84228a856563394ffff1f939`
 
 ## Feutre
 

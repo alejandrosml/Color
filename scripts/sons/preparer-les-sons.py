@@ -151,22 +151,24 @@ def grains(name, contact, soft, strong, level, roles, *, length=0.280, first=Non
 
 
 SOURCES = [
-    dict(freesound('Vrymaa', 753281, 'WAV, 48 kHz, 16 bits, mono, 1 min 0,7 s'), **{
+    dict(freesound('Vrymaa', 753283, 'WAV, 48 kHz, 16 bits, mono, 52,4 s'), **{
         'tool': 'Pinceau rond, et Miroir de la Magie',
-        'heard': 'un pinceau qui se pose sur une feuille, puis qui la frotte tant qu’il avance',
-        'why': 'Pris dans un enregistrement où l’on dessine, brosse, peint et vernit un vieux parchemin, '
-               'de près, sans bruit de fond ni réverbération : le contact d’un trait, puis quatre moments '
-               'd’un long passage de pinceau, deux légers et deux appuyés. Adouci au-dessus de 6 000 Hz.',
-        'credit': '« Parchment - Draw & paint », enregistré par Vrymaa (Freesound, son n° 753281), '
+        'heard': 'un pinceau souple qui se pose sur une feuille, puis qu’on passe tout doucement, en longs traits',
+        'why': 'Pris dans un enregistrement où l’on peint doucement sur du papier avec un pinceau souple, '
+               'de près, sans bruit de fond ni réverbération : le début d’un trait de plus de quatre '
+               'secondes, puis quatre moments pris au milieu de longs traits, deux légers et deux appuyés, '
+               'pour que le son reste continu. Choisi le 9 décembre 2026, après deux écoutes de pinceaux, à '
+               'la place du parchemin peint du même auteur. Adouci au-dessus de 6 000 Hz.',
+        'credit': '« Paintbrush Hairbrush - Soft brush », enregistré par Vrymaa (Freesound, son n° 753283), '
                   'publié le 5 septembre 2024',
-        'credit_short': '« Parchment - Draw & paint » de Vrymaa (Freesound)',
-        'url': 'https://cdn.freesound.org/previews/753/753281_13973196-hq.ogg',
-        'original': '753281_13973196-hq.ogg',
-        'sha256': '7fbc6dad2d1a5bf08af4936aa7b1f4f92e9c52a9b63c81760f342da60259851b',
+        'credit_short': '« Paintbrush Hairbrush - Soft brush » de Vrymaa (Freesound)',
+        'url': 'https://cdn.freesound.org/previews/753/753283_13973196-hq.ogg',
+        'original': '753283_13973196-hq.ogg',
+        'sha256': '92884d60d9c3c12e21e417f614d22d594d590516767deb14aed2793c9653306e',
         'low_pass_hz': 6000.0,
         'crest': 6.5,
-        'sounds': grains('pinceau', 33.080, [52.600, 52.950], [54.450, 54.800], 700,
-                         ('le pinceau se pose', 'il frotte, léger', 'il frotte, appuyé'), first='trait'),
+        'sounds': grains('pinceau', 21.680, [22.120, 23.710], [24.450, 2.750], 700,
+                         ('le pinceau se pose', 'il glisse, léger', 'il glisse, appuyé'), first='trait'),
     }),
     dict(sonotheque('coloriage-au-feutre-s1426.html', 1426, 'Coloriage au feutre', '1426.flac',
                     'e00b0e176204571fdf57b849396881b45b1c930c8bf76b28a4a3f1701669f3b9'), **{
