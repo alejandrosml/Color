@@ -673,18 +673,29 @@ void main() {
         return null;
       });
 
-      await step('the eraser removes the line; undo and redo', () async {
-        await tap('tool-eraser');
-        await click(800, 590);
-        expect(shownCount(), 3);
-        await tap('undo');
-        expect(shownCount(), 4);
-        await tap('redo');
-        expect(shownCount(), 3);
-        await tap('undo');
-        expect(shownCount(), 4);
-        return null;
-      });
+      // The eraser of Color 1.3 erases where it passes: the large one along
+      // the whole line erases it all over, and it leaves at the end of the
+      // gesture, in one step.
+      await step(
+        'the eraser erases the line all along; undo and redo',
+        () async {
+          await tap('tool-eraser');
+          await tap('size-large');
+          await drag(const [
+            Offset(600, 590),
+            Offset(800, 590),
+            Offset(1020, 590),
+          ]);
+          expect(shownCount(), 3);
+          await tap('undo');
+          expect(shownCount(), 4);
+          await tap('redo');
+          expect(shownCount(), 3);
+          await tap('undo');
+          expect(shownCount(), 4);
+          return null;
+        },
+      );
 
       await step('a text with accents is typed and posed', () async {
         await tap('tool-text');
