@@ -54,7 +54,7 @@ enum StudioTool {
     'Gomme',
     EduArt.eraser,
     null,
-    'Touche un élément pour l’effacer, ou glisse sur plusieurs. Annuler les fait revenir.',
+    'Frotte là où tu veux effacer : la gomme efface tout ce qui est peint là, sur tous les calques. Choisis sa taille près des couleurs. Annuler fait tout revenir.',
   ),
   select(
     'Choisir',
@@ -112,7 +112,7 @@ enum StudioTool {
     text => ('Des mots sur ta feuille.', 'Clique là où ils commencent.'),
     stamp => ('Un tampon, et hop !', 'Pose-le sur ta feuille.'),
     fill => ('De la couleur partout.', 'Clique une zone pour la remplir.'),
-    eraser => ('On efface.', 'Clique ce que tu veux enlever.'),
+    eraser => ('On efface.', 'Frotte là où tu veux effacer.'),
     select => ('Choisis un élément.', 'Glisse-le pour le déplacer.'),
     magic => ('De la magie !', 'Glisse sur ta feuille.'),
     shapes => ('Une forme.', 'Glisse pour la dessiner.'),

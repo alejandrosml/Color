@@ -11,6 +11,7 @@ _ep_art_count
 _ep_background_info
 _ep_constrain_object_movement
 _ep_copy_background_png
+_ep_copy_holes
 _ep_copy_object_marks
 _ep_copy_object_text
 _ep_copy_points
@@ -45,6 +46,7 @@ _ep_layer_locked
 _ep_mix_colours
 _ep_move_object
 _ep_object_extra
+_ep_object_hole_count
 _ep_object_look
 _ep_object_mark_count
 _ep_object_pressure_count
@@ -66,6 +68,8 @@ _ep_remove_layer
 _ep_remove_object
 _ep_reorder_layer
 _ep_reorder_object
+_ep_rub
+_ep_rub_end
 _ep_scale_object
 _ep_set_active_layer
 _ep_set_layer_visible

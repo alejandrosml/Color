@@ -258,12 +258,13 @@ void _paintRevealed(
   required int current,
   required double progress,
   required bool overshoot,
+  int holesUpTo = RenderedElement.allHoles,
 }) {
   final elements = scene.elements;
   for (var rank = from; rank < to; rank++) {
     final index = order.elementAt(rank);
     if (index < current) {
-      elements[index].paint(canvas);
+      elements[index].paint(canvas, holesUpTo: holesUpTo);
     } else if (scene.isRecoloured(index)) {
       elements[index].paintRecolouring(
         canvas,
@@ -271,7 +272,12 @@ void _paintRevealed(
         fromRgb: whitePaper,
       );
     } else if (index == current) {
-      elements[index].paintProgress(canvas, progress, overshoot: overshoot);
+      elements[index].paintProgress(
+        canvas,
+        progress,
+        overshoot: overshoot,
+        holesUpTo: holesUpTo,
+      );
     }
   }
 }
@@ -382,7 +388,7 @@ class _ReplayDialogState extends State<ReplayDialog>
       animationBehavior: AnimationBehavior.preserve,
     )..addListener(_tick);
     _film = _Film(scene, _background, plan, order, _clock);
-    _resting = ValueNotifier(_film.resting);
+    _resting = ValueNotifier(_film.restingKey);
     // A dialog that does not come into view, or is there already, starts
     // its film at once. After the first frame: a callback of the studio may
     // rebuild it, which nothing may do while this dialog is being built.
@@ -427,7 +433,7 @@ class _ReplayDialogState extends State<ReplayDialog>
   // Every frame of the film. Its end is the frame that shows the complete
   // drawing: the clock itself says « completed » only one frame later.
   void _tick() {
-    _resting.value = _film.resting;
+    _resting.value = _film.restingKey;
     if (_clock.value < 1 || _finished) return;
     setState(() => _finished = true);
     widget.onFinished?.call();
@@ -639,12 +645,47 @@ class _Film {
   /// the whole pile in its order.
   int get resting => order.restingAt(plan.finishedAt(elapsed));
 
+  /// The passes of the eraser shown now (Color 1.3): those made once as
+  /// many elements as are finished had been drawn; all of them at the end,
+  /// whatever the elements of hidden layers counted then.
+  int get holesUpTo {
+    final finished = plan.finishedAt(elapsed);
+    return finished >= scene.elements.length
+        ? RenderedElement.allHoles
+        : finished;
+  }
+
+  /// The orders of the passes of the eraser in the film, each once, sorted.
+  late final List<int> _holeOrders = () {
+    final orders = <int>{
+      for (final element in scene.elements)
+        for (final hole in element.data.holes) hole.order,
+    }.toList()..sort();
+    return orders;
+  }();
+
+  /// How many of those orders are shown now: changes exactly when the
+  /// passes shown change.
+  int get holesStage {
+    final shown = holesUpTo;
+    var stage = 0;
+    while (stage < _holeOrders.length && _holeOrders[stage] <= shown) {
+      stage++;
+    }
+    return stage;
+  }
+
+  /// What the kept picture depends on: the elements in it, and the passes
+  /// of the eraser shown over them.
+  int get restingKey => resting * 0x10000 + holesStage;
+
   // The kept picture as an image, the size of the box in pixels of the
   // screen, and what it holds.
   ui.Image? _image;
   Size? _imageSize;
   double _imagePixelRatio = 0;
   int _imageCount = 0;
+  int _imageStage = 0;
 
   /// The image of the sheet with the [count] first elements of the pile, in
   /// a box of [size] with [pixelRatio] pixels of the screen per point: from
@@ -662,10 +703,15 @@ class _Film {
       return null;
     }
     final before = _image;
+    final stage = holesStage;
     final same =
-        before != null && _imageSize == size && _imagePixelRatio == pixelRatio;
+        before != null &&
+        _imageSize == size &&
+        _imagePixelRatio == pixelRatio &&
+        _imageStage == stage;
     if (same && _imageCount == count) return before;
     final from = same && _imageCount < count ? _imageCount : 0;
+    final holes = holesUpTo;
     final image = rasterizeSheet(width, height, (canvas) {
       if (from > 0) {
         copySheetImage(canvas, before!);
@@ -678,7 +724,7 @@ class _Film {
         _paintUnderDrawing(canvas, size, scene, background);
       }
       for (var rank = from; rank < count; rank++) {
-        scene.elements[order.elementAt(rank)].paint(canvas);
+        scene.elements[order.elementAt(rank)].paint(canvas, holesUpTo: holes);
       }
       canvas
         ..restore()
@@ -690,6 +736,7 @@ class _Film {
     _imageSize = size;
     _imagePixelRatio = pixelRatio;
     _imageCount = count;
+    _imageStage = stage;
     return image;
   }
 
@@ -730,8 +777,9 @@ class _RestingPainter extends CustomPainter {
     final elements = scene.elements;
     final order = film.order;
     _paintUnderDrawing(canvas, size, scene, film.background);
+    final holes = film.holesUpTo;
     for (var rank = 0; rank < resting; rank++) {
-      elements[order.elementAt(rank)].paint(canvas);
+      elements[order.elementAt(rank)].paint(canvas, holesUpTo: holes);
     }
     canvas
       ..restore()
@@ -775,6 +823,7 @@ class _MovingPainter extends CustomPainter {
       current: current,
       progress: film.plan.progressAt(current, elapsed),
       overshoot: overshoot,
+      holesUpTo: film.holesUpTo,
     );
     canvas
       ..restore()

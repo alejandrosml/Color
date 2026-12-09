@@ -18,7 +18,7 @@ Elle est construite et essayée automatiquement sur de vrais Windows, les machin
 
 - Le pinceau à cinq pointes (rond, feutre, plume, craie, aérographe), qui suit la pression du stylet ; la ligne ; les formes — rectangle, ovale, triangle, étoile, cœur, losange, hexagone, flèche — et l’aimant, qui redresse une forme dessinée à main levée.
 - La magie : un arc-en-ciel, de l’herbe, des briques, des confettis, et un miroir qui dessine deux fois.
-- Le pot de peinture, qui remplit aussi le papier entre les traits, d’une couleur ou d’un dégradé ; la gomme, qui coupe les traits là où elle passe.
+- Le pot de peinture, qui remplit aussi le papier entre les traits, d’une couleur ou d’un dégradé ; la gomme, qui efface là où elle passe tout ce qui y est peint, en trois tailles.
 - Le texte, en cinq écritures ; les tampons ; tourner et retourner ce qu’on a posé.
 - Un mélangeur qui mélange les couleurs comme de la peinture ; les couleurs choisies restent d’une fois à l’autre.
 - Douze pages à colorier, et jusqu’à huit calques.

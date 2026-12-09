@@ -171,7 +171,12 @@ def version_5_cases(source):
         ("unknown-version-7.edupaint", announced((source / "portrait-v2.edupaint").read_bytes(), 7),
          False,
          "Valid checksum and version 2 body announced as version 7: a file of a Color newer "
-         "than 1.1, which reads versions 1 to 6.", None),
+         "than 1.1, which reads versions 1 to 6. Version 7 exists too since Color 1.3, and "
+         "this file is rejected as a malformed version 7 file.", None),
+        ("unknown-version-8.edupaint", announced((source / "portrait-v2.edupaint").read_bytes(), 8),
+         False,
+         "Valid checksum and version 2 body announced as version 8: a file of a Color newer "
+         "than 1.3, which reads versions 1 to 7.", None),
     ]
 
 

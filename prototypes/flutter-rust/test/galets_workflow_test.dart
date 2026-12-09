@@ -453,8 +453,8 @@ void main() {
     await studio.finish();
   }, skip: !available);
 
-  testWidgets('five dots for the width of a trait; three sizes for a stamp '
-      'and a text; nothing to size for the pot and the eraser', (tester) async {
+  testWidgets('five dots for the width of a trait; three sizes for a stamp, '
+      'a text and the eraser; nothing to size for the pot', (tester) async {
     final studio = StudioDriver(tester);
     await studio.start(size: mac);
     // The width of a new studio is the middle dot.
@@ -486,13 +486,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Taille du texte'), findsOneWidget);
     await studio.closePanel();
+    // The eraser too (Color 1.3), the middle one at first.
+    await studio.tap('tool-eraser');
+    await tester.tap(key('galetSize'));
+    await tester.pumpAndSettle();
+    expect(find.text('Taille de la gomme'), findsOneWidget);
+    expect(isChosen(tester, 'size-medium'), isTrue);
+    await studio.closePanel();
 
     // The two settings keep their place whatever the tool; they do not
     // answer when the tool has nothing to set.
     final sizeAt = tester.getRect(key('galetSize')).left;
     for (final (tool, sized, which) in const [
       ('tool-fill', false, true),
-      ('tool-eraser', false, false),
+      ('tool-eraser', true, false),
       ('tool-line', true, false),
       ('tool-text', true, false),
       ('tool-select', false, false),

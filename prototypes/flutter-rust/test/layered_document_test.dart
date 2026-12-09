@@ -619,6 +619,7 @@ void main() {
     'locked-in-v4.edupaint',
     'unknown-version-6.edupaint',
     'unknown-version-7.edupaint',
+    'unknown-version-8.edupaint',
   ]) {
     test('rejected fixture $name is refused by both entries', () async {
       final bytes = await fixture(name).readAsBytes();
@@ -677,7 +678,7 @@ void main() {
 
   test('the Dart size bound is the bound of every format read', () {
     // EP_MAX_READ_PROJECT_BYTES: version 6 may be a little larger than 5.
-    expect(maxProjectBytes, 85778977);
+    expect(maxProjectBytes, 95228985);
     expect(
       () => RustDocument.fromProject(Uint8List(maxProjectBytes + 1)),
       throwsFormatException,

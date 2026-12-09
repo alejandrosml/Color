@@ -97,6 +97,16 @@ typedef struct EpMark {
     float radius;
 } EpMark;
 
+/* One hole of the eraser of Color 1.3, as ep_copy_holes gives it: its radius
+ * in units of the sheet, the number of objects the drawing had when it was
+ * made (the film shows it once that many are revealed), and how many of the
+ * points copied with it are its own. */
+typedef struct EpHole {
+    float radius;
+    uint32_t order;
+    uint32_t point_count;
+} EpHole;
+
 /* Immutable normalized PNG background, separate from vector object indices. */
 typedef struct EpBackgroundInfo {
     uint32_t width;
@@ -494,9 +504,11 @@ EpDocument *ep_document_from_project(const uint8_t *bytes, size_t length, int32_
 
 /* VERSION 6 (Color 1.1, docs/FORMAT-PROJET.md). ep_project_size and
  * ep_copy_project keep writing versions 2 to 5, and refuse (0, -1) a drawing
- * that only version 6 keeps; ep_document_from_project reads 1 to 6.
+ * that only version 6 keeps; ep_document_from_project reads 1 to 7. Version
+ * 7 (Color 1.3) is version 6 with the holes of the eraser: ep_write_project
+ * writes it only for a drawing that has some, version 6 otherwise.
  * EP_MAX_READ_PROJECT_BYTES bounds every file the readers accept. */
-#define EP_MAX_READ_PROJECT_BYTES ((size_t)85778977)
+#define EP_MAX_READ_PROJECT_BYTES ((size_t)95228985)
 /* Capacity ep_write_project may need: a little more than it writes; 0 NULL. */
 size_t ep_project_bound(const EpDocument *document);
 /* Writes version 6 into out_bytes (capacity >= ep_project_bound) and its
@@ -587,6 +599,34 @@ int32_t ep_gradient_colours(uint32_t a, uint32_t b, uint32_t count, uint32_t *ou
 int32_t ep_erase(EpDocument *document, const EpPoint *path, size_t count, float radius,
                  const size_t *cut, size_t cut_count, const size_t *removed,
                  size_t removed_count, uint32_t merge);
+
+/* THE ERASER THAT ERASES WHERE IT PASSES (Color 1.3). One call of a rub along
+ * path (count centres, radius 0 < r <= 4096 in units of the sheet): each
+ * object of targets that it really reaches — any kind, on an unlocked and
+ * visible layer, else -1 for all — keeps a hole there: the pass, kept in the
+ * object's own units, so that it moves, grows, turns and mirrors with it.
+ * The interface names the objects whose boxes the eraser may reach; the
+ * core decides. merge = 1 joins the rub whose step is the last of the
+ * history and that ep_rub_end has not ended: one undo for the gesture, and a
+ * hole that this call continues from the end of the last grows. Returns the
+ * number of objects changed (0 reached nothing), -1 invalid / limits, -2
+ * memory; on error nothing changes. targets may be NULL when its count is 0.
+ * ep_rub_end ends the rub: the objects it changed that are erased all over
+ * leave the drawing, in its step; returns how many (0 without a rub). */
+int32_t ep_rub(EpDocument *document, const EpPoint *path, size_t count, float radius,
+               const size_t *targets, size_t target_count, uint32_t merge);
+int32_t ep_rub_end(EpDocument *document);
+/* The holes of the object at index: their count (0 none, NULL, out of the
+ * drawing) and, when out_point_count is not NULL, their points'. */
+size_t ep_object_hole_count(const EpDocument *document, size_t index,
+                            size_t *out_point_count);
+/* Copies its holes, oldest first, and their points one hole after the other,
+ * where the sheet shows them before the object's mirror and rotation, as
+ * ep_copy_points does. A hole covers the points within its radius of its
+ * line (of its point, for one point). Returns the hole count, 0 none, -1
+ * NULL, out of the drawing or capacities too small (nothing written). */
+int32_t ep_copy_holes(const EpDocument *document, size_t index, EpHole *out_holes,
+                      size_t hole_capacity, EpPoint *out_points, size_t point_capacity);
 
 /* THE PAINT POT THAT CLOSES SMALL GAPS. mask: width x height bytes (1..4096
  * each side), the drawing's ink at 128 or more; (x, y) the touched pixel;

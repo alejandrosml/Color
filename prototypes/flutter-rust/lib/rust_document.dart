@@ -18,7 +18,7 @@ import 'borrowed_isolate_job.dart';
 export 'object_look.dart';
 
 /// Bound of layered v4 and v5; v1/v2/v3 retain their smaller native bounds.
-const int maxProjectBytes = 85_778_977;
+const int maxProjectBytes = 95_228_985;
 const int maxBackgroundBytes = 68 * 1024 * 1024;
 const int maxBackgroundDimension = 8192;
 const int maxBackgroundPixels = 16 * 1024 * 1024;
@@ -44,8 +44,10 @@ const int whitePaper = 0xffffff;
 /// version 5 brought locked layers and closed contours, those of the
 /// colouring pages; version 6, of Color 1.1, compressed blocks each with its
 /// check, and what objects gained (turn, mirror, tools, pressures, gradients,
-/// fonts, holes). Color 1.1 writes version 6 only.
-const int newestProjectVersion = 6;
+/// fonts, holes); version 7, of Color 1.3, the passes of the eraser, written
+/// only for a drawing that has some, so that one never erased stays
+/// readable by Color 1.1 and 1.2.
+const int newestProjectVersion = 7;
 
 /// The format version announced by the first bytes of a Color project, or
 /// null when they are not the beginning of one. Only a hint to explain a
@@ -112,6 +114,16 @@ final class _EpPoint extends Struct {
   external double x;
   @Float()
   external double y;
+}
+
+/// One hole of the eraser of Color 1.3, as ep_copy_holes gives it.
+final class _EpHole extends Struct {
+  @Float()
+  external double radius;
+  @Uint32()
+  external int order;
+  @Uint32()
+  external int pointCount;
 }
 
 final class _EpStrokeInfo extends Struct {
@@ -366,6 +378,45 @@ final class DocumentPoints extends ListBase<DocumentPoint> {
       throw UnsupportedError('Les points d’un élément ne changent pas.');
 }
 
+/// A pass of the eraser over an element (Color 1.3): the points within
+/// [radius] of its line — of its point, for a press without a move — are no
+/// longer painted. Where the sheet shows the element before its turn and
+/// mirror, as its own points, in units of the sheet.
+class ObjectHole {
+  const ObjectHole(this.radius, this.order, this.coordinates);
+
+  final double radius;
+
+  /// The number of elements the drawing had when the eraser passed: the
+  /// film shows the hole once it has revealed that many.
+  final int order;
+
+  /// x then y of each point of its line.
+  final Float32List coordinates;
+
+  int get pointCount => coordinates.length >> 1;
+
+  /// Whether [position], where the sheet shows the element before its
+  /// turn, is taken away by this pass.
+  bool covers(double x, double y) {
+    final c = coordinates;
+    if (c.length == 2) {
+      final dx = x - c[0], dy = y - c[1];
+      return dx * dx + dy * dy <= radius * radius;
+    }
+    for (var i = 2; i < c.length; i += 2) {
+      final ax = c[i - 2], ay = c[i - 1];
+      final dx = c[i] - ax, dy = c[i + 1] - ay;
+      final length = dx * dx + dy * dy;
+      var t = length == 0 ? 0.0 : ((x - ax) * dx + (y - ay) * dy) / length;
+      t = t.clamp(0.0, 1.0);
+      final ex = x - (ax + t * dx), ey = y - (ay + t * dy);
+      if (ex * ex + ey * ey <= radius * radius) return true;
+    }
+    return false;
+  }
+}
+
 class StrokeData {
   StrokeData(
     List<DocumentPoint> points,
@@ -381,9 +432,14 @@ class StrokeData {
     this.rings,
     this.font = 0,
     ObjectMarks? marks,
+    this.holes = const [],
   }) : points = DocumentPoints.of(points),
        marks = marks ?? ObjectMarks.empty;
   final DocumentPoints points;
+
+  /// The passes of the eraser over the element (Color 1.3), oldest first:
+  /// where it is no longer painted. Empty for an element never erased.
+  final List<ObjectHole> holes;
 
   /// Turn, mirror, tool and gradient (Color 1.1).
   final ObjectLook look;
@@ -1236,6 +1292,56 @@ class _Bindings {
           int,
         )
       >('ep_erase');
+  late final rub = library
+      .lookupFunction<
+        Int32 Function(
+          Pointer<_EpDocument>,
+          Pointer<_EpPoint>,
+          Size,
+          Float,
+          Pointer<Size>,
+          Size,
+          Uint32,
+        ),
+        int Function(
+          Pointer<_EpDocument>,
+          Pointer<_EpPoint>,
+          int,
+          double,
+          Pointer<Size>,
+          int,
+          int,
+        )
+      >('ep_rub');
+  late final rubEnd = library
+      .lookupFunction<
+        Int32 Function(Pointer<_EpDocument>),
+        int Function(Pointer<_EpDocument>)
+      >('ep_rub_end');
+  late final objectHoleCount = library
+      .lookupFunction<
+        Size Function(Pointer<_EpDocument>, Size, Pointer<Size>),
+        int Function(Pointer<_EpDocument>, int, Pointer<Size>)
+      >('ep_object_hole_count');
+  late final copyHoles = library
+      .lookupFunction<
+        Int32 Function(
+          Pointer<_EpDocument>,
+          Size,
+          Pointer<_EpHole>,
+          Size,
+          Pointer<_EpPoint>,
+          Size,
+        ),
+        int Function(
+          Pointer<_EpDocument>,
+          int,
+          Pointer<_EpHole>,
+          int,
+          Pointer<_EpPoint>,
+          int,
+        )
+      >('ep_copy_holes');
   late final fillZone = library
       .lookupFunction<
         Int32 Function(
@@ -1382,6 +1488,7 @@ const coreFunctionNames = <String>[
   'ep_background_info',
   'ep_constrain_object_movement',
   'ep_copy_background_png',
+  'ep_copy_holes',
   'ep_copy_object_marks',
   'ep_copy_object_text',
   'ep_copy_points',
@@ -1416,6 +1523,7 @@ const coreFunctionNames = <String>[
   'ep_mix_colours',
   'ep_move_object',
   'ep_object_extra',
+  'ep_object_hole_count',
   'ep_object_look',
   'ep_object_mark_count',
   'ep_object_pressure_count',
@@ -1437,6 +1545,8 @@ const coreFunctionNames = <String>[
   'ep_remove_object',
   'ep_reorder_layer',
   'ep_reorder_object',
+  'ep_rub',
+  'ep_rub_end',
   'ep_scale_object',
   'ep_set_active_layer',
   'ep_set_layer_visible',
@@ -2607,6 +2717,66 @@ class RustDocument {
     }
   }
 
+  /// One call of a rub of the eraser of Color 1.3 along [path] (centres,
+  /// [radius] in sheet units): each element of [targets] that it reaches
+  /// keeps a hole there. [targets] are those whose boxes it may reach, on
+  /// unlocked and visible layers; the core decides. [merge] joins the rub
+  /// of this gesture: true for every call after its first. Returns the
+  /// number of elements changed.
+  int rub(
+    List<DocumentPoint> path,
+    double radius, {
+    required List<int> targets,
+    bool merge = false,
+  }) {
+    _checkAlive();
+    if (path.isEmpty ||
+        path.length > 100000 ||
+        !radius.isFinite ||
+        radius <= 0 ||
+        radius > 4096 ||
+        path.any((p) => !p.x.isFinite || !p.y.isFinite)) {
+      throw ArgumentError('Gomme non valide.');
+    }
+    if (targets.isEmpty) return 0;
+    final points = calloc<_EpPoint>(path.length);
+    final indices = calloc<Size>(targets.length);
+    try {
+      for (var i = 0; i < path.length; i++) {
+        points[i].x = path[i].x;
+        points[i].y = path[i].y;
+      }
+      for (var i = 0; i < targets.length; i++) {
+        indices[i] = targets[i];
+      }
+      final result = _bindings.rub(
+        _handle,
+        points,
+        path.length,
+        radius,
+        indices,
+        targets.length,
+        merge ? 1 : 0,
+      );
+      if (result < 0) throw RustCoreException('la gomme', result);
+      if (result > 0) _refresh();
+      return result;
+    } finally {
+      calloc.free(indices);
+      calloc.free(points);
+    }
+  }
+
+  /// Ends the rub of the eraser: the elements it erased all over leave the
+  /// drawing, in its step for Annuler. Returns how many left.
+  int endRub() {
+    _checkAlive();
+    final result = _bindings.rubEnd(_handle);
+    if (result < 0) throw RustCoreException('la gomme', result);
+    if (result > 0) _refresh();
+    return result;
+  }
+
   /// What the stroke [points], drawn with the magnet tool, becomes by
   /// geometric fitting, kept on this sheet; null when it looks like nothing
   /// simple and stays as drawn.
@@ -3553,11 +3723,13 @@ _DocumentCache _readDocumentCache(
   Pointer<_EpObjectExtra> extra = nullptr;
   Pointer<_EpObjectLook> lookBuffer = nullptr;
   Pointer<Size> markPoints = nullptr;
+  Pointer<Size> holePoints = nullptr;
   try {
     style = calloc<_EpObjectStyle>();
     extra = calloc<_EpObjectExtra>();
     lookBuffer = calloc<_EpObjectLook>();
     markPoints = calloc<Size>();
+    holePoints = calloc<Size>();
     for (var index = 0; index < count; index++) {
       final revision = bindings.objectRevision(handle, index);
       if (revision == 0 || revisions.containsKey(revision)) {
@@ -3652,6 +3824,7 @@ _DocumentCache _readDocumentCache(
             marks: kind == VectorKind.stroke
                 ? _readMarks(bindings, handle, index, markPoints)
                 : null,
+            holes: _readHoles(bindings, handle, index, holePoints),
           ),
         );
         revisions[revision] = snapshot.last;
@@ -3665,6 +3838,7 @@ _DocumentCache _readDocumentCache(
     calloc.free(extra);
     calloc.free(lookBuffer);
     calloc.free(markPoints);
+    calloc.free(holePoints);
   }
   // The small layer table is read after every change: visibility and order
   // are not object revisions.
@@ -3752,6 +3926,58 @@ Uint8List? _readPressures(
     return Uint8List.fromList(buffer.asTypedList(count));
   } finally {
     calloc.free(buffer);
+  }
+}
+
+/// The passes of the eraser over the object at [index] (Color 1.3), or an
+/// empty list; checked as the core promises them.
+List<ObjectHole> _readHoles(
+  _Bindings bindings,
+  Pointer<_EpDocument> handle,
+  int index,
+  Pointer<Size> pointCount,
+) {
+  final count = bindings.objectHoleCount(handle, index, pointCount);
+  if (count == 0) return const [];
+  final points = pointCount.value;
+  if (count > 4096 || points < count || points > 1000000) {
+    throw StateError('Trous de gomme incompatibles avec le contrat C.');
+  }
+  final holes = calloc<_EpHole>(count);
+  final flat = calloc<_EpPoint>(points);
+  try {
+    if (bindings.copyHoles(handle, index, holes, count, flat, points) !=
+        count) {
+      throw StateError('Copie des trous de gomme incomplète.');
+    }
+    final all = flat.cast<Float>().asTypedList(points * 2);
+    final read = <ObjectHole>[];
+    var next = 0;
+    for (var i = 0; i < count; i++) {
+      final hole = holes[i];
+      final length = hole.pointCount;
+      if (length < 1 ||
+          next + length > points ||
+          !(hole.radius > 0) ||
+          !hole.radius.isFinite) {
+        throw StateError('Trou de gomme incompatible avec le contrat C.');
+      }
+      read.add(
+        ObjectHole(
+          hole.radius,
+          hole.order,
+          Float32List.fromList(all.sublist(next * 2, (next + length) * 2)),
+        ),
+      );
+      next += length;
+    }
+    if (next != points) {
+      throw StateError('Trous de gomme incompatibles avec le contrat C.');
+    }
+    return List.unmodifiable(read);
+  } finally {
+    calloc.free(flat);
+    calloc.free(holes);
   }
 }
 

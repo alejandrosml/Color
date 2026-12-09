@@ -285,10 +285,12 @@ fn crc32(bytes: &[u8]) -> u32 {
     !crc
 }
 
-/// Whether [input] says it is a project of version 6: its blocks have CRCs
-/// of their own, and its header one too.
+/// Whether [input] says it is a project of version 6, or of version 7
+/// (Color 1.3, version 6 with the holes of the eraser): its blocks have
+/// CRCs of their own, and its header one too.
 fn is_v6(input: &[u8]) -> bool {
-    input.len() >= 36 && input[8..10] == 6u16.to_le_bytes()
+    input.len() >= 36
+        && (input[8..10] == 6u16.to_le_bytes() || input[8..10] == 7u16.to_le_bytes())
 }
 
 // The layout of version 6, as docs/FORMAT-PROJET.md describes it.

@@ -143,7 +143,7 @@ Pour la page de la version 1.1, une fois la 1.0.1 envoyée et acceptée. En fran
 > • « Formes » : le triangle, l'étoile, le cœur, le losange, l'hexagone, la flèche, et l'aimant, qui rend bien droite une forme dessinée à main levée.
 > • « Magie » : un arc-en-ciel, de l'herbe, des briques, des confettis, et un miroir qui dessine deux fois.
 > • Le pinceau a cinq pointes : rond, feutre, plume, craie, aérographe ; il suit la pression du stylet.
-> • La gomme coupe les traits là où elle passe.
+> • La gomme efface là où elle passe tout ce qui y est peint, en trois tailles.
 > • Tourner un élément, le retourner comme dans un miroir ; tourner un tampon avant de le poser.
 > • Un mélangeur qui mélange les couleurs comme de la peinture ; tes couleurs restent d'une fois à l'autre.
 > • Quatre écritures de plus pour les textes, dont celle de l'école.
@@ -160,7 +160,7 @@ En anglais (localisation « English (U.K.) » ou « English (U.S.) ») :
 > • “Shapes”: triangle, star, heart, diamond, hexagon, arrow, and the magnet, which makes a freehand shape neat and straight.
 > • “Magic”: a rainbow, grass, bricks, confetti, and a mirror that draws twice.
 > • The brush has five tips: round, felt pen, nib, chalk, airbrush; it follows the pressure of the stylus.
-> • The eraser cuts lines where it passes.
+> • The eraser rubs out everything painted where it passes, in three sizes.
 > • Turn an element, flip it as in a mirror; turn a stamp before you put it down.
 > • A mixer that mixes colours like paint; your colours stay from one time to the next.
 > • Four more fonts for texts, including school handwriting.

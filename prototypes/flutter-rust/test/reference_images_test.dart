@@ -422,14 +422,15 @@ void main() {
     await studio.finish();
   }, skip: !available);
 
-  testWidgets('the objects of 1.1, then a trait cut by the eraser', (
+  testWidgets('the objects of 1.1, then the eraser rubbed across them', (
     tester,
   ) async {
     final studio = _Studio(tester);
     await studio.start();
     await studio.newTools();
     await studio.expectPicture('15-outils-1.1');
-    // The eraser cuts the loop where it rubs, and Annuler mends it.
+    // The eraser of Color 1.3 erases where it rubs — the loop, the rainbow
+    // and the grass under it alike —, and Annuler mends them.
     await studio.tap('tool-eraser');
     await studio.drag([const Offset(480, 230), const Offset(520, 330)]);
     await studio.expectPicture('16-gomme-coupe');
@@ -445,8 +446,12 @@ void main() {
     await studio.start();
     await studio.garden();
     await studio.expectPicture('03-jardin', text: true);
-    await studio.tap('tool-eraser');
+    // The house taken whole: chosen, then « Effacer » (the eraser of Color
+    // 1.3 would erase the sky under it too).
+    await studio.tap('tool-select');
     await studio.click(300, 450);
+    await studio.tap('deleteSelection');
+    await studio.tap('tool-eraser');
     await studio.expectPicture('04-jardin-sans-maison', text: true);
     await studio.tap('undo');
     await studio.expectPicture('03-jardin', text: true);

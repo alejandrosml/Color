@@ -422,24 +422,19 @@ class _DrawingStudioState extends State<DrawingStudio>
   bool _picking = false;
   // How many guarded dialogs are open: the guard falls with the last one.
   int _guardedDialogs = 0;
-  // The pointer is down with the eraser: every element it touches goes.
+  // The pointer is down with the eraser (Color 1.3): it erases where it
+  // passes, whatever is painted there, on every layer in its reach.
   bool _erasing = false;
   // Where the eraser was at its previous sample, in the canvas's own units.
   Offset? _eraserLast;
-  // What this eraser gesture has uncovered: out of its reach until it ends.
-  final _eraserShield = Set<StrokeData>.identity();
-  // Color 1.1: the eraser cuts traits as it rubs. Where the press began, and
-  // the traits under it, which a click takes whole; whether the press became
-  // a rub; whether this gesture already made its one step for Annuler.
-  DocumentPoint? _eraserPress;
-  List<int> _eraserPressCut = const [];
-  bool _eraserRubbed = false;
+  // Whether this gesture already made its one step for Annuler.
   bool _eraserCommitted = false;
   Duration? _eraserHeardAt;
   final _eraserClock = Stopwatch()..start();
+  // The size of the eraser, of three (Color 1.3).
+  ObjectSize _eraserSize = ObjectSize.medium;
 
-  /// The radius of the eraser on the screen, in logical pixels.
-  static const _eraserPixels = 10.0;
+  double get _eraserPixels => eraserPixels(_eraserSize);
   // The panels are put away to leave the whole window to the sheet.
   bool _bigSheet = false;
   int? _selectedIndex;
@@ -1442,105 +1437,38 @@ class _DrawingStudioState extends State<DrawingStudio>
     inkOnly: inkOnly,
   );
 
-  /// The eraser (Color 1.1). A press on a filled shape, a text or a stamp
-  /// takes it whole, as a click on a trait does; rubbing cuts the traits and
-  /// the outlines it crosses, and takes whole what it would take with a
-  /// click. One gesture is one step for Annuler. What an element taken whole
-  /// was covering is uncovered, not erased: a click on a star keeps the sky
-  /// behind it. Those elements are out of the eraser's reach until the
-  /// gesture ends; the traits under a trait that is cut stay in reach, so
-  /// that a rub goes on through them. The page of a colouring page is never
-  /// in its reach.
-  void _eraseAt(DocumentPoint point, double scale) {
-    final targets = _eraserTargetsAt(point, scale);
-    _eraserPress = point;
-    _eraserPressCut = targets.cut;
-    final whole = targets.whole;
-    if (whole != null) _erase([point], scale, removed: [whole]);
-  }
-
-  ({List<int> cut, int? whole}) _eraserTargetsAt(
-    DocumentPoint point,
-    double scale,
-  ) => eraserTargets(
-    _document!.strokes,
-    point,
-    reach: _eraserPixels / scale,
-    paintOrder: _document!.unlockedPaintOrder,
-    preparedBounds: _boundsForObject,
-    shielded: _eraserShield.contains,
-  );
-
-  // A rub along [path], points of the sheet: what it cuts and what it takes
-  // whole, gathered at each of its points before anything changes.
-  void _rubAlong(List<DocumentPoint> path, double scale) {
-    final cut = <int>{};
-    final removed = <int>{};
-    for (final point in path) {
-      final targets = _eraserTargetsAt(point, scale);
-      cut.addAll(targets.cut);
-      if (targets.whole != null) removed.add(targets.whole!);
-    }
-    _erase(
+  /// The eraser (Color 1.3): it erases where it passes, as a real eraser
+  /// does — a trait is bitten, not cut through; a filled shape, a text, a
+  /// stamp, a zone of the paint pot keep the rest of themselves. Each element
+  /// it touches keeps a hole there, that moves, grows and turns with it; what
+  /// lay under it shows through, down to the paper or the photograph. The
+  /// layers that are locked or hidden, the page of a colouring page, the
+  /// photograph itself are out of its reach. One gesture is one step for
+  /// Annuler; at its end, what it erased all over leaves the drawing.
+  void _rub(List<DocumentPoint> path, double scale) {
+    final document = _document;
+    if (document == null || path.isEmpty) return;
+    final radius = _eraserPixels / scale;
+    final targets = eraserReach(
+      document.strokes,
       path,
-      scale,
-      cut: cut.difference(removed).toList(),
-      removed: removed.toList(),
+      radius: radius,
+      paintOrder: document.unlockedPaintOrder,
+      preparedBounds: _boundsForObject,
     );
-  }
-
-  void _erase(
-    List<DocumentPoint> path,
-    double scale, {
-    List<int> cut = const [],
-    List<int> removed = const [],
-  }) {
-    if (cut.isEmpty && removed.isEmpty) return;
-    final document = _document!;
-    // What lies behind what changes, before it changes: behind an element
-    // taken whole, everything; behind a trait that is cut, what would be
-    // taken whole.
-    final changing = {...cut, ...removed};
-    final behind = <StrokeData>[];
-    for (final other in document.unlockedPaintOrder) {
-      if (changing.contains(other)) continue;
-      final object = document.strokes[other];
-      final area = shownBounds(
-        object,
-        includeStroke: true,
-        points: _boundsForObject(other, object),
-      );
-      for (final index in changing) {
-        if (document.unlockedPaintOrder.indexOf(index) <
-            document.unlockedPaintOrder.indexOf(other)) {
-          continue;
-        }
-        final front = document.strokes[index];
-        final covers = shownBounds(
-          front,
-          includeStroke: true,
-          points: _boundsForObject(index, front),
-        ).overlaps(area);
-        if (covers && (removed.contains(index) || !erasesByCutting(object))) {
-          behind.add(object);
-          break;
-        }
-      }
-    }
+    if (targets.isEmpty) return;
     try {
       final before = document.undoCount;
-      final changed = document.erase(
+      final changed = document.rub(
         path,
-        _eraserPixels / scale,
-        cut: cut,
-        removed: removed,
+        radius,
+        targets: targets,
         merge: _eraserCommitted,
       );
       if (changed > 0) {
         _eraserCommitted = true;
-        _eraserShield.addAll(behind);
-        // After the first rub of a gesture, the core joins the others to its
-        // step: one Annuler takes the whole gesture back.
+        // After the first call of a gesture, the core joins the others to
+        // its step: one Annuler takes the whole gesture back.
         final change = document.undoCount == before
             ? _HistoryChange.amend
             : _HistoryChange.edit;
@@ -1551,6 +1479,24 @@ class _DrawingStudioState extends State<DrawingStudio>
           _sound(StudioSound.erase);
           _eraserHeardAt = now;
         }
+      }
+    } catch (error) {
+      _error(error);
+    }
+  }
+
+  /// The end of a gesture of the eraser: what it erased all over leaves the
+  /// drawing, in the same step for Annuler.
+  void _endRub() {
+    final document = _document;
+    final committed = _eraserCommitted;
+    _erasing = false;
+    _eraserLast = null;
+    _eraserCommitted = false;
+    if (document == null || !committed) return;
+    try {
+      if (document.endRub() > 0 && mounted) {
+        setState(() => _refreshAfterMutation(change: _HistoryChange.amend));
       }
     } catch (error) {
       _error(error);
@@ -2614,20 +2560,16 @@ class _DrawingStudioState extends State<DrawingStudio>
         _pointer = event.pointer;
         _erasing = true;
         _eraserLast = event.localPosition;
-        _eraserShield.clear();
-        _eraserPress = null;
-        _eraserPressCut = const [];
-        _eraserRubbed = false;
         _eraserCommitted = false;
         _eraserHeardAt = null;
         _pressPosition = event.localPosition;
         _pressByTouch = event.kind == PointerDeviceKind.touch;
       });
+      // A press erases a dot where it is.
       if (onSheet) {
-        _eraseAt(
+        _rub([
           viewport.point(event.localPosition.dx, event.localPosition.dy),
-          viewport.scale,
-        );
+        ], viewport.scale);
       }
       return;
     }
@@ -2993,35 +2935,17 @@ class _DrawingStudioState extends State<DrawingStudio>
       return;
     }
     if (_pointer == event.pointer && _erasing) {
-      final pressed = _pressPosition;
-      // A press that stays where it began is a click: it takes a trait
-      // whole when it is released. One that travels rubs.
-      if (!_eraserRubbed &&
-          pressed != null &&
-          (event.localPosition - pressed).distance <
-              clickTravel(touch: _pressByTouch)) {
-        return;
-      }
-      _eraserRubbed = true;
-      // A quick hand leaves few samples: walk the whole way between two of
-      // them, so that a thin line in between is not jumped over.
+      // The eraser goes in a straight line from one sample to the next: a
+      // quick hand jumps over nothing. Beyond the edge of the sheet the
+      // core keeps only what can reach it.
       final from = _eraserLast ?? event.localPosition;
       final to = event.localPosition;
+      if (from == to) return;
       _eraserLast = to;
-      final steps = ((to - from).distance / 5).ceil().clamp(1, 400);
-      final path = <DocumentPoint>[];
-      for (var step = 0; step <= steps; step++) {
-        final position = Offset.lerp(from, to, step / steps)!;
-        // Outside the sheet nothing is touched: positions are not pulled
-        // back onto its edge, which would erase what lies there.
-        if (viewport.contains(position.dx, position.dy)) {
-          path.add(viewport.point(position.dx, position.dy));
-        } else if (path.isNotEmpty) {
-          _rubAlong(path, viewport.scale);
-          path.clear();
-        }
-      }
-      if (path.isNotEmpty) _rubAlong(path, viewport.scale);
+      _rub([
+        viewport.pointBeyond(from.dx, from.dy),
+        viewport.pointBeyond(to.dx, to.dy),
+      ], viewport.scale);
       return;
     }
     if (_pointer == event.pointer && _potHeld) {
@@ -3169,21 +3093,7 @@ class _DrawingStudioState extends State<DrawingStudio>
       return;
     }
     if (_erasing) {
-      // A click on a trait takes it whole; a rub already did its work.
-      final press = _eraserPress;
-      if (released &&
-          !_eraserRubbed &&
-          press != null &&
-          _eraserPressCut.isNotEmpty) {
-        _erase([press], _view?.scale ?? 1, removed: [_eraserPressCut.first]);
-      }
-      _erasing = false;
-      _eraserLast = null;
-      _eraserShield.clear();
-      _eraserPress = null;
-      _eraserPressCut = const [];
-      _eraserRubbed = false;
-      _eraserCommitted = false;
+      _endRub();
       _pointer = null;
       return;
     }
@@ -3844,9 +3754,7 @@ class _DrawingStudioState extends State<DrawingStudio>
     _shapeAnchor = null;
     _draftFromAnchor = false;
     _pressPosition = null;
-    _erasing = false;
-    _eraserLast = null;
-    _eraserShield.clear();
+    if (_erasing) _endRub();
     _textAnchor = null;
     _potHeld = false;
     _potAt = null;
@@ -5702,20 +5610,28 @@ class _DrawingStudioState extends State<DrawingStudio>
   }
 
   /// What the size button sizes: nothing (null), the width of a trait, or
-  /// one of the three sizes of a text or of a stamp.
-  ({bool placed, bool forStamp})? get _galetSized {
-    if (_tool == StudioTool.fill || _tool == StudioTool.eraser) return null;
+  /// one of the three sizes of a text, of a stamp or of the eraser (Color
+  /// 1.3).
+  ({bool placed, bool forStamp, bool forEraser})? get _galetSized {
+    if (_tool == StudioTool.fill) return null;
+    if (_tool == StudioTool.eraser) {
+      return (placed: true, forStamp: false, forEraser: true);
+    }
     final kind = _styledKind;
     if (kind == VectorKind.text || kind == VectorKind.stamp) {
       // A chosen text changes size with its words (Modifier); a chosen
       // stamp keeps the size it was given.
       if (_choosing) return null;
-      return (placed: true, forStamp: kind == VectorKind.stamp);
+      return (
+        placed: true,
+        forStamp: kind == VectorKind.stamp,
+        forEraser: false,
+      );
     }
     if (_choosing && (_selectedObject == null || kind!.isBoxObject)) {
       return null;
     }
-    return (placed: false, forStamp: false);
+    return (placed: false, forStamp: false, forEraser: false);
   }
 
   /// The width the size button shows: that of the chosen element, or the
@@ -6833,8 +6749,17 @@ class _DrawingStudioState extends State<DrawingStudio>
     ];
     if (sized == null || sized.placed) {
       final forStamp = sized?.forStamp ?? false;
-      final value = sized == null ? null : (forStamp ? _stampSize : _textSize);
-      final what = forStamp ? tr('du tampon') : tr('du texte');
+      final forEraser = sized?.forEraser ?? false;
+      final value = sized == null
+          ? null
+          : forEraser
+          ? _eraserSize
+          : (forStamp ? _stampSize : _textSize);
+      final what = forEraser
+          ? tr('de la gomme')
+          : forStamp
+          ? tr('du tampon')
+          : tr('du texte');
       // Without anything to size, the simplest interface keeps its three
       // dots where they are, asleep: nothing moves on its line.
       if (sized == null && !simple) return const [];
@@ -6856,7 +6781,9 @@ class _DrawingStudioState extends State<DrawingStudio>
                 : () {
                     setState(() {
                       _galetPanel = null;
-                      if (forStamp) {
+                      if (forEraser) {
+                        _eraserSize = size;
+                      } else if (forStamp) {
                         _stampSize = size;
                       } else {
                         _textSize = size;
@@ -6865,7 +6792,9 @@ class _DrawingStudioState extends State<DrawingStudio>
                     _sound(StudioSound.tool);
                     _focus.requestFocus();
                   },
-            child: dot(math.min(most, 12.0 + 8 * size.index)),
+            child: forEraser
+                ? _eraserDot(math.min(most, 2 * eraserPixels(size) + 4))
+                : dot(math.min(most, 12.0 + 8 * size.index)),
           ),
       ]);
     }
@@ -6913,10 +6842,23 @@ class _DrawingStudioState extends State<DrawingStudio>
     ]);
   }
 
+  /// The size of the eraser as it shows on the sheet: a ring as wide as it.
+  Widget _eraserDot(double diameter) => Container(
+    width: diameter,
+    height: diameter,
+    decoration: BoxDecoration(
+      color: const Color(0xffffffff),
+      shape: BoxShape.circle,
+      border: Border.all(color: studioGreen, width: 2),
+    ),
+  );
+
   String get _galetSizeName {
     final sized = _galetSized;
     return sized == null
         ? tr('Rien à régler pour cet outil')
+        : sized.forEraser
+        ? tr('Taille de la gomme')
         : sized.placed
         ? (sized.forStamp ? tr('Taille du tampon') : tr('Taille du texte'))
         : tr('Taille du trait');
@@ -6975,6 +6917,8 @@ class _DrawingStudioState extends State<DrawingStudio>
     // the smallest and the largest of the five.
     final dot = sized == null
         ? 9.0
+        : sized.forEraser
+        ? 10.0 + 4 * _eraserSize.index.toDouble()
         : sized.placed
         ? 10.0 + 4 * (sized.forStamp ? _stampSize : _textSize).index.toDouble()
         : (5 +

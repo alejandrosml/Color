@@ -239,18 +239,23 @@ void main() {
         document.dispose();
       }
       await studio.tap('undo');
+      // The eraser of Color 1.3 erases where it presses: the red under the
+      // pointer, and nothing of the blue beyond its reach.
       await studio.tap('tool-eraser');
       await studio.click(studio.at(398, 400));
       document = await studio.saved();
       try {
-        expect(document.strokes.single.rgb, 0x3370d1);
+        final [red, blue] = document.strokes;
+        expect(red.rgb, 0xe83d48);
+        expect(red.holes, hasLength(1));
+        expect(blue.holes, isEmpty);
       } finally {
         document.dispose();
       }
-      // Between the two, on bare paper, the nearest one still answers: a
-      // thin outline stays easy to catch.
-      await studio.click(studio.at(415, 400));
-      studio.expectCount(0);
+      final erased = await studio.png();
+      expect(await studio.pixel(erased, 398, 400), [255, 255, 255, 255]);
+      expect(await studio.pixel(erased, 300, 400), [0xe8, 0x3d, 0x48, 255]);
+      expect(await studio.pixel(erased, 530, 400), [0x33, 0x70, 0xd1, 255]);
       await studio.finish();
     }, skip: !available);
 
@@ -399,7 +404,7 @@ void main() {
       skip: !available,
     );
 
-    testWidgets('one eraser gesture leaves what it has just uncovered', (
+    testWidgets('one eraser gesture erases what lies under what it erases', (
       tester,
     ) async {
       final studio = StudioDriver(tester);
@@ -421,15 +426,27 @@ void main() {
         studio.sheetCenter + studio.at(300, 400),
       );
       await tester.pump();
-      // The rectangle went at the press; the glide then crosses both stamps.
-      studio.expectCount(2);
+      // The press erases a dot of the rectangle; the glide then goes
+      // through the rectangle and both stamps under it, on every one.
+      studio.expectCount(3);
       await gesture.moveTo(studio.sheetCenter + studio.at(900, 400));
       await gesture.up();
       await tester.pumpAndSettle();
-      studio.expectCount(2);
-      // The next gesture points at one of them: it goes.
-      await studio.click(studio.at(500, 400));
-      studio.expectCount(1);
+      studio.expectCount(3);
+      final document = await studio.saved();
+      try {
+        expect(document.strokes.map((object) => object.holes.length), [
+          1,
+          1,
+          1,
+        ]);
+      } finally {
+        document.dispose();
+      }
+      // Under the eraser the paper shows, through all of them.
+      final png = await studio.png();
+      expect(await studio.pixel(png, 500, 400), [255, 255, 255, 255]);
+      expect(await studio.pixel(png, 500, 300), [0xee, 0xbf, 0x4e, 255]);
       await studio.finish();
     }, skip: !available);
 
@@ -448,7 +465,14 @@ void main() {
         await gesture.moveTo(studio.sheetCenter + studio.at(400, 400));
         await gesture.up();
         await tester.pumpAndSettle();
-        studio.expectCount(0);
+        // The stamp stays, erased where the eraser crossed it.
+        studio.expectCount(1);
+        final document = await studio.saved();
+        try {
+          expect(document.strokes.single.holes, hasLength(1));
+        } finally {
+          document.dispose();
+        }
         await studio.finish();
       },
       skip: !available,

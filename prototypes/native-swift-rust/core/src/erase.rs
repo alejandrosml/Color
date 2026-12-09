@@ -308,6 +308,11 @@ fn pieces_of(
     radius: f64,
 ) -> Result<Option<Vec<Stroke>>, i32> {
     let stroke = &doc.strokes[index];
+    // An object that the eraser of Color 1.3 has holed is never cut: its
+    // pieces would lose its holes, and what was erased would come back.
+    if !stroke.extras.holes.is_empty() {
+        return Ok(None);
+    }
     let Some(line) = line_of(stroke) else {
         return Ok(None);
     };
@@ -400,6 +405,7 @@ fn pieces_of(
                 pressures: piece.pressures,
                 rings: Vec::new(),
                 quant,
+                holes: Vec::new(),
             },
         });
     }

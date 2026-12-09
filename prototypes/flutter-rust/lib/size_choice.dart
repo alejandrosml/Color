@@ -18,6 +18,15 @@ enum ObjectSize {
   String get label => tr(frenchLabel);
 }
 
+/// The radius of the eraser on the screen, in logical pixels, for each of
+/// its sizes (Color 1.3): the middle one is that of the eraser of before. On
+/// the screen rather than on the sheet: zoomed in, it erases finer.
+double eraserPixels(ObjectSize size) => switch (size) {
+  ObjectSize.small => 5,
+  ObjectSize.medium => 10,
+  ObjectSize.large => 20,
+};
+
 /// Sizes are chosen for a sheet whose shorter side measures 800 units and
 /// follow the sheet: a text on a large photo stays readable.
 double _sheetScale(int width, int height) => math.min(width, height) / 800;

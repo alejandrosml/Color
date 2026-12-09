@@ -316,6 +316,22 @@ impl Owned {
             document.active_v6,
             document.strokes.iter().filter(|s| s.needs_v6()).count()
         );
+        // The holes of the eraser (Color 1.3): counted apart in the visible
+        // drawing, with the points everywhere else.
+        let holes: usize = document.strokes.iter().map(|s| s.extras.holes.len()).sum();
+        let hole_points: usize = document.strokes.iter().map(|s| s.hole_points()).sum();
+        assert_eq!(document.active_holes, holes);
+        assert_eq!(document.active_hole_points, hole_points);
+        assert!(holes <= MAX_TOTAL_HOLES && hole_points <= MAX_TOTAL_HOLE_POINTS);
+        for stroke in &document.strokes {
+            assert!(stroke.extras.holes.len() <= MAX_HOLES_PER_OBJECT);
+            assert!(stroke
+                .extras
+                .holes
+                .iter()
+                .all(|hole| (1..=MAX_HOLE_POINTS).contains(&hole.points.len())));
+        }
+        points += hole_points;
         fn count(edits: &[Edit], points: &mut usize, text: &mut usize, objects: &mut usize) {
             for edit in edits {
                 match edit {
@@ -323,13 +339,16 @@ impl Owned {
                         detached: Some(stroke),
                         ..
                     } => {
-                        *points += stroke.points.len();
+                        *points += stroke.points.len() + stroke.hole_points();
                         *text += stroke.text.len();
                         *objects += 1;
                     }
+                    Edit::Hole {
+                        hole: Some(hole), ..
+                    } => *points += hole.points.len(),
                     Edit::LayerPresence { detached, .. } => {
                         for (_, stroke) in detached {
-                            *points += stroke.points.len();
+                            *points += stroke.points.len() + stroke.hole_points();
                             *text += stroke.text.len();
                             *objects += 1;
                         }
