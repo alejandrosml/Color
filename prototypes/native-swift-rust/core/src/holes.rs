@@ -817,6 +817,38 @@ pub(crate) fn erased_all_over(stroke: &Stroke) -> bool {
         return false;
     }
     let capsules = capsules(stroke);
+    // A point of the object itself that is still there ends it at once.
+    let own_points_painted = matches!(stroke.style.kind, 0 | 1 | 2 | KIND_CONTOUR);
+    // Most of the objects that a gesture touches keep a part of themselves:
+    // a few of their own points, asked of every pass, say so before any
+    // grid is made (Color 1.4). Each is asked as the grid would ask it, of
+    // all the passes rather than of those of its cell: an answer of the same
+    // sense.
+    if own_points_painted {
+        let count = stroke.points.len();
+        let mut probes = [
+            0,
+            count / 4,
+            count / 2,
+            count * 3 / 4,
+            count.saturating_sub(1),
+        ];
+        probes.sort_unstable();
+        let mut last = usize::MAX;
+        for index in probes {
+            if index == last || index >= count {
+                continue;
+            }
+            last = index;
+            let p = at(stroke.point_at(index));
+            if !capsules
+                .iter()
+                .any(|&(a, b, radius)| distance_to_segment(p, a, b) <= radius)
+            {
+                return false;
+            }
+        }
+    }
     let shape = Shape::of(stroke);
     let smallest = capsules.iter().map(|c| c.2).fold(f64::INFINITY, f64::min);
     let largest = capsules.iter().map(|c| c.2).fold(0.0, f64::max);
@@ -838,8 +870,6 @@ pub(crate) fn erased_all_over(stroke: &Stroke) -> bool {
             distance_to_segment(p, a, b) <= radius - margin
         })
     };
-    // A point of the object itself that is still there ends it at once.
-    let own_points_painted = matches!(stroke.style.kind, 0 | 1 | 2 | KIND_CONTOUR);
     if own_points_painted
         && (0..stroke.points.len()).any(|index| !covered(at(stroke.point_at(index)), 0.0))
     {

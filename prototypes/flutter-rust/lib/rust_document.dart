@@ -109,6 +109,8 @@ final class _EpDocument extends Opaque {}
 
 final class _EpExportSnapshot extends Opaque {}
 
+final class _EpLiveStroke extends Opaque {}
+
 final class _EpPoint extends Struct {
   @Float()
   external double x;
@@ -1033,6 +1035,10 @@ class _Bindings {
         Pointer<Utf8> Function(Uint32),
         Pointer<Utf8> Function(int)
       >('ep_universe');
+  late final universeHeads = library
+      .lookupFunction<Pointer<Utf8> Function(), Pointer<Utf8> Function()>(
+        'ep_universe_heads',
+      );
   late final pictureFromSvg = library
       .lookupFunction<
         Pointer<Utf8> Function(Pointer<Uint8>, Size),
@@ -1222,6 +1228,54 @@ class _Bindings {
           int,
         )
       >('ep_copy_object_marks');
+  late final liveStrokeNew = library
+      .lookupFunction<
+        Pointer<_EpLiveStroke> Function(Float, Uint32, Uint32, Uint32, Uint32),
+        Pointer<_EpLiveStroke> Function(double, int, int, int, int)
+      >('ep_live_stroke_new');
+  late final liveStrokeFree = library
+      .lookupFunction<
+        Void Function(Pointer<_EpLiveStroke>),
+        void Function(Pointer<_EpLiveStroke>)
+      >('ep_live_stroke_free');
+  late final liveStrokeAdd = library
+      .lookupFunction<
+        Int32 Function(
+          Pointer<_EpLiveStroke>,
+          Pointer<_EpPoint>,
+          Pointer<Uint8>,
+          Size,
+        ),
+        int Function(
+          Pointer<_EpLiveStroke>,
+          Pointer<_EpPoint>,
+          Pointer<Uint8>,
+          int,
+        )
+      >('ep_live_stroke_add');
+  late final liveStrokeMarks = library
+      .lookupFunction<
+        Int32 Function(
+          Pointer<_EpLiveStroke>,
+          Size,
+          Pointer<_EpMark>,
+          Size,
+          Pointer<_EpPoint>,
+          Size,
+          Pointer<Size>,
+          Pointer<Size>,
+        ),
+        int Function(
+          Pointer<_EpLiveStroke>,
+          int,
+          Pointer<_EpMark>,
+          int,
+          Pointer<_EpPoint>,
+          int,
+          Pointer<Size>,
+          Pointer<Size>,
+        )
+      >('ep_live_stroke_marks');
   late final strokeMarks = library
       .lookupFunction<
         Int32 Function(
@@ -1520,6 +1574,10 @@ const coreFunctionNames = <String>[
   'ep_layer_count',
   'ep_layer_info',
   'ep_layer_locked',
+  'ep_live_stroke_add',
+  'ep_live_stroke_free',
+  'ep_live_stroke_marks',
+  'ep_live_stroke_new',
   'ep_mix_colours',
   'ep_move_object',
   'ep_object_extra',
@@ -1572,6 +1630,7 @@ const coreFunctionNames = <String>[
   'ep_undo_count',
   'ep_universe',
   'ep_universe_count',
+  'ep_universe_heads',
   'ep_write_project',
 ];
 
@@ -2108,6 +2167,20 @@ class RustDocument {
       return _process(libraryPath).universeCount();
     } on ArgumentError {
       return 0;
+    }
+  }
+
+  /// The first two lines of every universe, one after the other: what the
+  /// catalogue reads of all of them when Color starts (Color 1.4). See
+  /// [readUniverse]. Null when memory is short.
+  static String? readUniverseHeads({String? libraryPath}) {
+    final bindings = _process(libraryPath);
+    final text = bindings.universeHeads();
+    if (text == nullptr) return null;
+    try {
+      return text.toDartString();
+    } finally {
+      bindings.freeString(text);
     }
   }
 
@@ -2927,6 +3000,30 @@ class RustDocument {
     }
   }
 
+  /// A trait being drawn, kept by the core while it grows (Color 1.4):
+  /// see [RustLiveStroke]. Null for a tool painted as a line without
+  /// pressures, or when the core cannot make it.
+  static RustLiveStroke? liveStroke({
+    required double width,
+    required int rgb,
+    required BrushTool tool,
+    int seed = 0,
+    bool pressed = false,
+    String? libraryPath,
+  }) {
+    if (!tool.paintsMarks && !pressed) return null;
+    final bindings = _process(libraryPath);
+    final handle = bindings.liveStrokeNew(
+      width,
+      rgb,
+      tool.code,
+      seed,
+      pressed ? 1 : 0,
+    );
+    if (handle == nullptr) return null;
+    return RustLiveStroke._(bindings, handle, pressed);
+  }
+
   /// The outline of one of the shapes of 1.1 in the box of corners [a] and
   /// [b], as the points of a contour.
   static List<DocumentPoint> shapeOutline(
@@ -2982,6 +3079,25 @@ class RustDocument {
   /// The zone the paint pot fills from pixel ([x], [y]) of [mask], a [width]
   /// × [height] image of the drawing's ink (128 or more is ink): gaps
   /// narrower than twice [radius] pixels plugged (0: the plain flood fill).
+  /// [fillZone] in an isolate of its own (Color 1.4): the interface goes on
+  /// drawing its frames while the core looks for the zone, which for a zone
+  /// as large as the sheet takes a tenth of a second or more on a slow
+  /// machine. The mask is copied to the isolate; nothing else is shared.
+  static Future<FillZone> fillZoneApart(
+    Uint8List mask,
+    int width,
+    int height,
+    int x,
+    int y,
+    int radius, {
+    String? libraryPath,
+  }) {
+    final library = libraryPath ?? defaultLibraryPath;
+    return Isolate.run(
+      () => fillZone(mask, width, height, x, y, radius, libraryPath: library),
+    );
+  }
+
   static FillZone fillZone(
     Uint8List mask,
     int width,
@@ -3516,11 +3632,15 @@ Future<int> _prepareProjectFile(_ProjectFileRequest request) async {
   try {
     bytes = calloc<Uint8>(bound);
     written = calloc<Size>();
+    // The copy of recovery is written again and again while the child
+    // draws: compressed at the quickest level of DEFLATE (2), about six times
+    // quicker than Enregistrer's for points drawn by a hand, hardly larger
+    // (Color 1.4, lot A).
     final status = bindings.snapshotWriteProject(
       snapshot,
       bytes,
       bound,
-      1,
+      2,
       written,
     );
     if (status != 0) {
@@ -4033,6 +4153,100 @@ ObjectMarks? _readMarks(
 }
 
 // Copies marks the core writes into buffers of the given sizes.
+/// A trait being drawn, as the core keeps it while it grows (Color 1.4):
+/// each sample of the pointer sends its new points alone, and the marks of
+/// its new segments are made without going over the others — those that
+/// [RustDocument.strokeMarks] gives for all the points. [dispose] releases
+/// it; a trait that is finished or abandoned is disposed of by the studio.
+final class RustLiveStroke {
+  RustLiveStroke._(this._bindings, this._handle, this.pressed);
+
+  final _Bindings _bindings;
+  Pointer<_EpLiveStroke> _handle;
+
+  /// Whether each point comes with a pressure.
+  final bool pressed;
+
+  /// How many points the core has.
+  int get length => _length;
+  int _length = 0;
+
+  /// Sends the points of [points] from [length] on, and their pressures for
+  /// a trait drawn with them. False when the core refused them (none is then
+  /// kept): the trait is then marked without it.
+  bool addFrom(List<DocumentPoint> points, [List<int>? pressures]) {
+    if (_handle == nullptr) return false;
+    final count = points.length - _length;
+    if (count <= 0) return count == 0;
+    if (pressed && (pressures == null || pressures.length < points.length)) {
+      return false;
+    }
+    final input = calloc<_EpPoint>(count);
+    Pointer<Uint8> levels = nullptr;
+    try {
+      for (var i = 0; i < count; i++) {
+        input[i].x = points[_length + i].x;
+        input[i].y = points[_length + i].y;
+      }
+      if (pressed) {
+        levels = calloc<Uint8>(count);
+        final bytes = levels.asTypedList(count);
+        for (var i = 0; i < count; i++) {
+          bytes[i] = pressures![_length + i];
+        }
+      }
+      if (_bindings.liveStrokeAdd(_handle, input, levels, count) != 0) {
+        return false;
+      }
+      _length += count;
+      return true;
+    } finally {
+      calloc.free(levels);
+      calloc.free(input);
+    }
+  }
+
+  /// The marks of the trait from its segment [from] on.
+  ObjectMarks? marks(int from) {
+    if (_handle == nullptr || _length == 0) return null;
+    final needed = calloc<Size>(2);
+    try {
+      int call(
+        Pointer<_EpMark> marks,
+        int markRoom,
+        Pointer<_EpPoint> out,
+        int pointRoom,
+      ) => _bindings.liveStrokeMarks(
+        _handle,
+        from,
+        marks,
+        markRoom,
+        out,
+        pointRoom,
+        needed,
+        needed + 1,
+      );
+      final first = call(nullptr, 0, nullptr, 0);
+      if (first == -2) throw const RustCoreException('les marques', -2);
+      final (markCount, pointCount) = (needed[0], needed[1]);
+      if (markCount == 0) return ObjectMarks.empty;
+      return _copyMarks(
+        markCount,
+        pointCount,
+        (marks, out) => call(marks, markCount, out, pointCount),
+      );
+    } finally {
+      calloc.free(needed);
+    }
+  }
+
+  void dispose() {
+    if (_handle == nullptr) return;
+    _bindings.liveStrokeFree(_handle);
+    _handle = nullptr;
+  }
+}
+
 ObjectMarks _copyMarks(
   int count,
   int pointCount,

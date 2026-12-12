@@ -53,6 +53,91 @@ class VectorPicture {
   final double height;
   final List<_Instruction> _instructions;
 
+  /// Where the picture paints, in its own units: the box of its outlines as
+  /// their groups place them, grown by half of their strokes; the whole
+  /// picture when it draws nothing. Made at the first demand (Color 1.4: how
+  /// far a piece of a decor travels from one image to the next).
+  late final Rect inkBounds = _inkBounds();
+
+  Rect _inkBounds() {
+    Rect? bounds;
+    // The placement of each open group, the outermost first.
+    final placements = <Float64List?>[null];
+    for (final instruction in _instructions) {
+      switch (instruction) {
+        case _Open(:final matrix):
+          placements.add(_then(placements.last, matrix));
+        case _Close():
+          if (placements.length > 1) placements.removeLast();
+        case _Draw(:final path, :final stroke):
+          var box = path.getBounds();
+          if (stroke != null) box = box.inflate(stroke.strokeWidth / 2);
+          box = _placed(placements.last, box);
+          bounds = bounds?.expandToInclude(box) ?? box;
+      }
+    }
+    // A picture ends at its own edges (see [paint]).
+    final whole = Offset.zero & Size(width, height);
+    if (bounds == null || !bounds.overlaps(whole)) return whole;
+    return bounds.intersect(whole);
+  }
+
+  // [outer] after [inner], both 4 × 4 in columns; null is no placement.
+  static Float64List? _then(Float64List? outer, Float64List? inner) {
+    if (outer == null) return inner;
+    if (inner == null) return outer;
+    final result = Float64List(16);
+    for (var column = 0; column < 4; column++) {
+      for (var row = 0; row < 4; row++) {
+        var sum = 0.0;
+        for (var k = 0; k < 4; k++) {
+          sum += outer[k * 4 + row] * inner[column * 4 + k];
+        }
+        result[column * 4 + row] = sum;
+      }
+    }
+    return result;
+  }
+
+  // The box that holds [box] once placed by [matrix].
+  static Rect _placed(Float64List? matrix, Rect box) {
+    if (matrix == null) return box;
+    Offset at(Offset p) => Offset(
+      matrix[0] * p.dx + matrix[4] * p.dy + matrix[12],
+      matrix[1] * p.dx + matrix[5] * p.dy + matrix[13],
+    );
+    final corners = [
+      at(box.topLeft),
+      at(box.topRight),
+      at(box.bottomLeft),
+      at(box.bottomRight),
+    ];
+    return Rect.fromLTRB(
+      corners.map((p) => p.dx).reduce(math.min),
+      corners.map((p) => p.dy).reduce(math.min),
+      corners.map((p) => p.dx).reduce(math.max),
+      corners.map((p) => p.dy).reduce(math.max),
+    );
+  }
+
+  /// Where [inkBounds] lies once the picture is painted in [bounds], as
+  /// [paint] lays it: as large as [bounds] allows, in its middle.
+  Rect inkIn(Rect bounds) {
+    if (bounds.isEmpty || width <= 0 || height <= 0) return bounds;
+    final scale = bounds.width / width < bounds.height / height
+        ? bounds.width / width
+        : bounds.height / height;
+    final left = bounds.left + (bounds.width - width * scale) / 2;
+    final top = bounds.top + (bounds.height - height * scale) / 2;
+    final ink = inkBounds;
+    return Rect.fromLTRB(
+      left + ink.left * scale,
+      top + ink.top * scale,
+      left + ink.right * scale,
+      top + ink.bottom * scale,
+    );
+  }
+
   /// The pictures of one description text, in its order.
   static List<VectorPicture> parseAll(String text) {
     final pictures = <VectorPicture>[];
@@ -591,13 +676,66 @@ class VectorPicture {
 
 /// The pictures of the interface, read from the core on first use.
 class VectorArtCatalog {
-  VectorArtCatalog(List<VectorPicture> pictures)
-    : _pictures = {for (final picture in pictures) picture.key: picture};
+  VectorArtCatalog(List<VectorPicture> pictures) : _texts = {}, _read = {} {
+    for (final picture in pictures) {
+      _read[picture.key] = picture;
+    }
+    _order.addAll(_read.keys);
+  }
 
-  factory VectorArtCatalog.parse(String text) =>
-      VectorArtCatalog(VectorPicture.parseEach(text));
+  /// The catalogue of the pictures that [text] describes, one after the
+  /// other. Each one is read at its first demand (Color 1.4): the studio
+  /// shows its tools without reading the companion of the window, half of
+  /// the text. A picture that cannot be read is left out alone, as
+  /// [VectorPicture.parseEach] leaves it.
+  VectorArtCatalog.parse(String text) : _texts = {}, _read = {} {
+    // As parseEach cuts it: each picture ends with its « X » line; what
+    // follows the last one is no picture.
+    var lines = <String>[];
+    for (final line in text.split('\n')) {
+      lines.add(line);
+      if (line != 'X') continue;
+      final head = lines.firstWhere(
+        (line) => line.startsWith('P '),
+        orElse: () => '',
+      );
+      final fields = head.split(' ');
+      if (fields.length >= 2) {
+        _texts.putIfAbsent(fields[1], () => []).add(lines.join('\n'));
+      }
+      lines = [];
+    }
+    _order.addAll(_texts.keys);
+  }
 
-  final Map<String, VectorPicture> _pictures;
+  /// Every key, in the order of the pictures, each one once.
+  final _order = <String>[];
+
+  /// The texts of the pictures not read yet, by their keys, in their order;
+  /// the earlier ones of a key that comes again first.
+  final Map<String, List<String>> _texts;
+
+  /// The pictures read, by their keys; null for a key whose texts could not
+  /// be read.
+  final Map<String, VectorPicture?> _read;
+
+  VectorPicture? _picture(String key) {
+    if (_read.containsKey(key)) return _read[key];
+    final texts = _texts.remove(key);
+    if (texts == null) return null;
+    // The last one of a key that can be read, as the list of all of them
+    // would keep it.
+    VectorPicture? picture;
+    for (final text in texts.reversed) {
+      final read = VectorPicture.parseEach(text);
+      if (read.isNotEmpty) {
+        picture = read.last;
+        break;
+      }
+    }
+    return _read[key] = picture;
+  }
+
   static VectorArtCatalog? _instance;
   static bool _unavailable = false;
 
@@ -630,8 +768,14 @@ class VectorArtCatalog {
     _unavailable = false;
   }
 
-  Iterable<String> get keys => _pictures.keys;
+  /// The keys of the pictures that can be read, in their order: reads them
+  /// all.
+  Iterable<String> get keys => [
+    for (final key in _order)
+      if (_picture(key) != null) key,
+  ];
 
-  /// Null for a key this catalogue does not know.
-  VectorPicture? operator [](String key) => _pictures[key];
+  /// Null for a key this catalogue does not know, or whose picture cannot
+  /// be read.
+  VectorPicture? operator [](String key) => _picture(key);
 }

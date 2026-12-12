@@ -253,8 +253,16 @@ try:
             record.setdefault('flutter_tests', {})['pictures_of_failures'] = [p.name for p in refused[:60]]
         if record.get('flutter_tests', {}).get('verdict') != 'All tests passed!':
             raise Stop('flutter-tests')
-    phase('windows-release-build', [flutter, 'build', 'windows', '--release', '--no-pub'], cwd=app,
-          env=flutter_environment())
+    # The symbols of the Dart code stay in the report, out of the program (Color 1.4), as those of
+    # the Mac, the iPhone and Android do: the Dart code is lighter — 14 % on Android, measured on
+    # 31 October 2026 — and a stack trace is read with « flutter symbolize » and these files.
+    symbols = report / 'symboles-dart-windows'
+    symbols.mkdir(exist_ok=True)
+    phase('windows-release-build', [flutter, 'build', 'windows', '--release', '--no-pub',
+                                    '--split-debug-info=' + str(symbols)], cwd=app, env=flutter_environment())
+    record['dart_symbols'] = {path.name: path.stat().st_size for path in sorted(symbols.iterdir())}
+    if not record['dart_symbols']:
+        raise Stop('dart-symbols: none written')
     bundle = app / 'build' / 'windows' / arch / 'runner' / 'Release'
 
     def finish_bundle(folder):

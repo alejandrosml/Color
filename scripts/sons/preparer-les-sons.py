@@ -1055,7 +1055,9 @@ def main(arguments):
         if stale or stale_files:
             return 1
         print('%d sons : les fichiers de %s sont à jour.' % (len(files) - 2, OUTPUT))
-        return 0
+        # And their packing without loss, which the cores of the stores
+        # carry (Color 1.4).
+        return pack_sounds(['--verifier'])
     OUTPUT.mkdir(exist_ok=True)
     for path, data in files.items():
         path.write_bytes(data)
@@ -1063,7 +1065,14 @@ def main(arguments):
     for path in stale_files:
         path.unlink()
         print('%s retiré : il n’est plus un son du cœur' % path)
-    return 0
+    return pack_sounds([])
+
+
+def pack_sounds(arguments):
+    """emballer-les-sons.py, beside this script: the sounds packed without
+    loss for the cores of the stores (Color 1.4)."""
+    packer = Path(__file__).resolve().with_name('emballer-les-sons.py')
+    return subprocess.run([sys.executable, '-I', str(packer), *arguments]).returncode
 
 
 if __name__ == '__main__':

@@ -11,6 +11,7 @@ import 'dart:ui' as ui;
 import 'package:edupaint_flutter_study/decor.dart';
 import 'package:edupaint_flutter_study/decor_gaze.dart';
 import 'package:edupaint_flutter_study/decor_motion.dart';
+import 'package:edupaint_flutter_study/decor_rest.dart';
 import 'package:edupaint_flutter_study/decor_view.dart';
 import 'package:edupaint_flutter_study/language.dart';
 import 'package:edupaint_flutter_study/main.dart';
@@ -679,7 +680,10 @@ void main() {
     'a decor whose images take long beats more slowly, at the same pace',
     (tester) async {
       debugDecorStill = false;
-      await gaze(tester, universe: 'papier', size: const Size(800, 600));
+      // The countryside: its sails turn evenly, by more than a pixel at
+      // each beat, so that each beat makes an image (Color 1.4: a decor
+      // that hardly moves makes fewer, see below).
+      await gaze(tester, universe: 'campagne', size: const Size(800, 600));
       // How many of the next [images] images, a beat apart, differ from
       // the one before.
       Future<int> changes(int images) async {
@@ -729,6 +733,190 @@ void main() {
       report(4);
       await tester.pump();
       expect(await changes(6), greaterThanOrEqualTo(5));
+      await close(tester);
+    },
+    skip: !available,
+  );
+
+  testWidgets(
+    'a decor beats as fast as it moves: fewer images where it hardly moves, '
+    'yet two a second at the least',
+    (tester) async {
+      debugDecorStill = false;
+      // The desk around the sheet, as most children see it on a computer:
+      // its pieces sway slowly, slower still at both ends of each sway.
+      await start(tester);
+      final painting = paintingOf(tester);
+      final motion = viewOf(tester).motion;
+      expect(motion, DecorMotion.low);
+      // Nothing travels in no time, nor at « Aucun ».
+      expect(painting.travel(3, 3, motion, DayMoment.jour), 0);
+      expect(painting.travel(0, 5, DecorMotion.none, DayMoment.jour), 0);
+      // Farther in a longer time; no less far at a wider level (some
+      // pieces fade, or go their way, the same at every level).
+      final beat = DecorView.period.inMicroseconds / 1e6;
+      final step = painting.travel(2, 2 + beat, motion, DayMoment.jour);
+      expect(step, greaterThan(0));
+      expect(
+        painting.travel(2, 2 + 6 * beat, motion, DayMoment.jour),
+        greaterThan(step),
+      );
+      expect(
+        painting.travel(2, 2 + beat, DecorMotion.high, DayMoment.jour),
+        greaterThanOrEqualTo(step),
+      );
+
+      // Nine seconds, one beat at a time: the images made, and the longest
+      // time without one.
+      final before = debugDecorMovingImages;
+      var made = 0;
+      var waited = 0;
+      var longest = 0;
+      const beats = 270;
+      for (var index = 0; index < beats; index++) {
+        await tester.pump(DecorView.period);
+        if (debugDecorMovingImages - before > made) {
+          made = debugDecorMovingImages - before;
+          waited = 0;
+        } else {
+          waited++;
+          if (waited > longest) longest = waited;
+        }
+      }
+      // Fewer images than beats — far fewer: the pieces of the desk
+      // hardly move from one beat to the next.
+      expect(made, lessThan(beats * .6));
+      // Yet the decor does move, and never stays half a second unpainted.
+      expect(made, greaterThanOrEqualTo(18));
+      expect(
+        (longest + 1) * DecorView.period.inMicroseconds,
+        lessThanOrEqualTo(
+          DecorView.longestStill.inMicroseconds +
+              DecorView.period.inMicroseconds,
+        ),
+      );
+      await tester.pumpWidget(const SizedBox());
+    },
+    skip: !available,
+  );
+
+  // Time passes, a second at a time: the decor moves as it would.
+  Future<void> wait(WidgetTester tester, Duration time) async {
+    for (
+      var left = time;
+      left > Duration.zero;
+      left -= const Duration(seconds: 1)
+    ) {
+      await tester.pump(
+        left < const Duration(seconds: 1) ? left : const Duration(seconds: 1),
+      );
+    }
+  }
+
+  bool samePictures(ByteData a, ByteData b) {
+    if (a.lengthInBytes != b.lengthInBytes) return false;
+    for (var index = 0; index < a.lengthInBytes; index += 4) {
+      if (a.getUint32(index) != b.getUint32(index)) return false;
+    }
+    return true;
+  }
+
+  testWidgets(
+    'two minutes without a gesture: the decor around the sheet stands still '
+    'where it is, and goes on from there at the next one',
+    (tester) async {
+      debugDecorStill = false;
+      await start(tester);
+      final rest = DecorRest.instance;
+      var before = debugDecorMovingImages;
+      await wait(tester, const Duration(seconds: 5));
+      expect(debugDecorMovingImages, greaterThan(before));
+      expect(rest.idle.value, isFalse);
+      // A key and a press count as gestures: the quiet starts again.
+      await wait(tester, const Duration(seconds: 100));
+      await tester.sendKeyEvent(LogicalKeyboardKey.shiftLeft);
+      await wait(tester, const Duration(seconds: 100));
+      expect(rest.idle.value, isFalse);
+      // Two minutes, and at most one count more, without anything.
+      await wait(tester, DecorRest.idleAfter + DecorRest.tick);
+      expect(rest.idle.value, isTrue);
+      await tester.pump();
+      final still = await picture(tester);
+      before = debugDecorMovingImages;
+      await wait(tester, const Duration(seconds: 30));
+      expect(debugDecorMovingImages, before);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      expect(samePictures(still, await picture(tester)), isTrue);
+      // The mouse moves, without a press: the decor goes on.
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(5, 5));
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(const Offset(40, 30));
+      await tester.pump();
+      expect(rest.idle.value, isFalse);
+      await wait(tester, const Duration(seconds: 3));
+      expect(debugDecorMovingImages, greaterThan(before));
+      expect(samePictures(still, await picture(tester)), isFalse);
+      await tester.pumpWidget(const SizedBox());
+    },
+    skip: !available,
+  );
+
+  testWidgets(
+    'while the system saves energy the decor around the sheet stands still; '
+    'looked at, it beats more slowly',
+    (tester) async {
+      debugDecorStill = false;
+      var saving = false;
+      debugEnergySaving = () => saving;
+      addTearDown(() => debugEnergySaving = null);
+      await start(tester);
+      final rest = DecorRest.instance;
+      await wait(tester, const Duration(seconds: 2));
+      expect(rest.saving.value, isFalse);
+      // The system says so: read within half a minute.
+      saving = true;
+      await wait(tester, const Duration(seconds: 31));
+      expect(rest.saving.value, isTrue);
+      await tester.pump();
+      var before = debugDecorMovingImages;
+      await wait(tester, const Duration(seconds: 10));
+      expect(debugDecorMovingImages, before);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      // It stops saving: the decor goes on.
+      saving = false;
+      rest.readEnergy();
+      await tester.pump();
+      await wait(tester, const Duration(seconds: 3));
+      expect(debugDecorMovingImages, greaterThan(before));
+      await tester.pumpWidget(const SizedBox());
+
+      // Looked at: the countryside, whose sails turn at every beat, makes
+      // an image at each beat, and ten a second at most while the system
+      // saves energy. Nothing stops it there.
+      await gaze(tester, universe: 'campagne', size: const Size(800, 600));
+      Future<int> imagesIn(Duration time) async {
+        final from = debugDecorMovingImages;
+        for (var beat = Duration.zero; beat < time; beat += DecorView.period) {
+          await tester.pump(DecorView.period);
+        }
+        return debugDecorMovingImages - from;
+      }
+
+      expect(await imagesIn(const Duration(seconds: 1)), greaterThan(25));
+      saving = true;
+      rest.readEnergy();
+      await tester.pump();
+      expect(
+        await imagesIn(const Duration(seconds: 1)),
+        inInclusiveRange(8, 11),
+      );
+      await wait(tester, DecorRest.idleAfter + DecorRest.tick);
+      expect(await imagesIn(const Duration(seconds: 1)), greaterThan(5));
+      saving = false;
+      rest.readEnergy();
+      await tester.pump();
+      expect(await imagesIn(const Duration(seconds: 1)), greaterThan(25));
       await close(tester);
     },
     skip: !available,

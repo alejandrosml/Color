@@ -491,6 +491,80 @@ pub(crate) enum Zone {
     Rings(Vec<Vec<EpPoint>>),
 }
 
+/// The box of the piece of paper that pixel (`x`, `y`) touches: the paper
+/// pixels it reaches 4-connected without crossing ink, as every step of the
+/// zone moves (left, top, right, bottom, inclusive). A line at a time, as a
+/// scanline flood fill goes: each pixel is looked at a few times at most.
+fn piece_box(
+    mask: &[u8],
+    w: usize,
+    h: usize,
+    x: usize,
+    y: usize,
+) -> Result<(usize, usize, usize, usize), i32> {
+    let paper = |index: usize| mask[index] < 128;
+    // One bit a pixel: the pixels already in the piece.
+    let mut seen = reserve(w * h / 64 + 1, 0u64)?;
+    let is_seen = |seen: &[u64], index: usize| seen[index / 64] & (1 << (index % 64)) != 0;
+    let mut bounds = (x, y, x, y);
+    let mut seeds = Vec::new();
+    push(&mut seeds, (x, y))?;
+    while let Some((sx, sy)) = seeds.pop() {
+        let row = sy * w;
+        if is_seen(&seen, row + sx) {
+            continue;
+        }
+        // The run of paper of this row through the seed.
+        let mut first = sx;
+        while first > 0 && paper(row + first - 1) {
+            first -= 1;
+        }
+        let mut last = sx;
+        while last + 1 < w && paper(row + last + 1) {
+            last += 1;
+        }
+        for column in first..=last {
+            let index = row + column;
+            seen[index / 64] |= 1 << (index % 64);
+        }
+        bounds = (
+            bounds.0.min(first),
+            bounds.1.min(sy),
+            bounds.2.max(last),
+            bounds.3.max(sy),
+        );
+        // One seed for each run of new paper above and below it.
+        for other in [sy.checked_sub(1), (sy + 1 < h).then_some(sy + 1)]
+            .into_iter()
+            .flatten()
+        {
+            let above = other * w;
+            let mut inside = false;
+            for column in first..=last {
+                let index = above + column;
+                let open = paper(index) && !is_seen(&seen, index);
+                if open && !inside {
+                    push(&mut seeds, (column, other))?;
+                }
+                inside = open;
+            }
+        }
+    }
+    Ok(bounds)
+}
+
+/// How many bytes of `mask` are ink (128 or more: their top bit is set),
+/// eight at a time.
+fn ink_count(mask: &[u8]) -> usize {
+    const TOP_BITS: u64 = 0x8080_8080_8080_8080;
+    let (words, rest) = mask.as_chunks::<8>();
+    let count: usize = words
+        .iter()
+        .map(|&word| (u64::from_le_bytes(word) & TOP_BITS).count_ones() as usize)
+        .sum();
+    count + rest.iter().filter(|&&byte| byte >= 128).count()
+}
+
 pub(crate) fn zone(
     mask: &[u8],
     width: u32,
@@ -500,13 +574,69 @@ pub(crate) fn zone(
     radius: u32,
 ) -> Result<Zone, i32> {
     let (w, h) = (width as usize, height as usize);
+    let (x, y) = (x as usize, y as usize);
+    if mask[y * w + x] >= 128 {
+        return Ok(Zone::OnInk);
+    }
+    let paper = mask.len() - ink_count(mask);
+    if paper == w * h {
+        return Ok(Zone::WholeSheet);
+    }
+    let radius = radius as usize;
+    // Color 1.4: every step of the zone moves from pixel to pixel of paper,
+    // 4-connected, so the zone never leaves the piece of paper the point
+    // touches; and the distance to the ink never looks farther than the
+    // radius. The piece, with twice the radius and two pixels around it, is
+    // all the zone needs: the same zone, point for point, at the cost of the
+    // piece rather than of the sheet (lot B of the review of December 2026).
+    // The edges of that box that are not the sheet's are farther than the
+    // radius from any pixel of the piece: they change none of its distances.
+    let (left, top, right, bottom) = piece_box(mask, w, h, x, y)?;
+    let margin = 2 * radius + 2;
+    let left = left.saturating_sub(margin);
+    let top = top.saturating_sub(margin);
+    let right = (right + margin).min(w - 1);
+    let bottom = (bottom + margin).min(h - 1);
+    if left == 0 && top == 0 && right == w - 1 && bottom == h - 1 {
+        return zone_in(mask, w, h, y * w + x, radius, paper);
+    }
+    let (cw, ch) = (right - left + 1, bottom - top + 1);
+    let mut crop = reserve(cw * ch, 0u8)?;
+    for row in 0..ch {
+        let from = (top + row) * w + left;
+        crop[row * cw..(row + 1) * cw].copy_from_slice(&mask[from..from + cw]);
+    }
+    Ok(
+        match zone_in(&crop, cw, ch, (y - top) * cw + (x - left), radius, paper)? {
+            Zone::Rings(mut rings) => {
+                // Back to the pixels of the sheet: whole numbers and halves,
+                // moved exactly.
+                for point in rings.iter_mut().flatten() {
+                    point.x += left as f32;
+                    point.y += top as f32;
+                }
+                Zone::Rings(rings)
+            }
+            other => other,
+        },
+    )
+}
+
+/// The zone from pixel `start` of a `w` × `h` mask holding the piece of
+/// paper it touches; `sheet_paper` counts the paper of the whole sheet, the
+/// mask's edges being the sheet's wherever the piece reaches them.
+fn zone_in(
+    mask: &[u8],
+    w: usize,
+    h: usize,
+    start: usize,
+    radius: usize,
+    sheet_paper: usize,
+) -> Result<Zone, i32> {
     let mut cells = reserve(w * h, 0u8)?;
-    let mut paper = 0usize;
     for (cell, &byte) in cells.iter_mut().zip(mask) {
         if byte >= 128 {
             *cell = INK;
-        } else {
-            paper += 1;
         }
     }
     let mut grid = Grid {
@@ -514,14 +644,6 @@ pub(crate) fn zone(
         height: h,
         cells,
     };
-    let start = y as usize * w + x as usize;
-    if grid.cells[start] & INK != 0 {
-        return Ok(Zone::OnInk);
-    }
-    if paper == grid.cells.len() {
-        return Ok(Zone::WholeSheet);
-    }
-    let radius = radius as usize;
     let clearance = mark_narrow(&mut grid, radius)?;
     let wide = if radius == 0 {
         None
@@ -550,7 +672,7 @@ pub(crate) fn zone(
     }
     drop(clearance);
     let filled = grid.cells.iter().filter(|&&cell| cell & ZONE != 0).count();
-    if filled == paper {
+    if filled == sheet_paper {
         return Ok(Zone::WholeSheet);
     }
     // Step 5: one pixel under the ink.

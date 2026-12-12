@@ -40,16 +40,30 @@ struct Sound {
     /// letters, then the number of a grain.
     key: &'static str,
     /// A complete WAV file: a 44-byte header, then mono 16-bit samples at
-    /// RATE. See `sons/PROVENANCE.md`.
+    /// RATE. See `sons/PROVENANCE.md`. Compiled into the core without the
+    /// `deflate` feature, and into the tests, which hold every packed sound
+    /// to its file.
+    #[cfg(any(test, not(feature = "deflate")))]
     wav: &'static [u8],
+    /// The same file packed without loss (Color 1.4): what the cores of the
+    /// stores carry, half as large, unpacked the first time the sound is
+    /// asked for (`packed.rs`, `sons/emballes/`).
+    #[cfg(feature = "deflate")]
+    packed: &'static [u8],
 }
+
+#[cfg(feature = "deflate")]
+mod packed;
 
 /// The sound of `sons/<key>.wav`.
 macro_rules! recording {
     ($key:literal) => {
         Sound {
             key: $key,
+            #[cfg(any(test, not(feature = "deflate")))]
             wav: include_bytes!(concat!("../sons/", $key, ".wav")),
+            #[cfg(feature = "deflate")]
+            packed: include_bytes!(concat!("../sons/emballes/", $key, ".son")),
         }
     };
 }
@@ -169,8 +183,28 @@ static SOUNDS: [Sound; 71] = [
 /// The WAV file of a sound, as it was compiled in: Windows plays these
 /// bytes after ep_sound_play has returned, and the Linux threads read them
 /// while the interface goes on. They live as long as the process.
+#[cfg(not(feature = "deflate"))]
 fn wav(id: u32) -> Option<&'static [u8]> {
     SOUNDS.get(id as usize).map(|sound| sound.wav)
+}
+
+/// The WAV file of a sound, unpacked the first time it is asked for and kept
+/// for the life of the process: winmm reads it after its call has returned.
+/// None for an unknown identifier, or when the memory for it is missing —
+/// the next demand tries again.
+#[cfg(feature = "deflate")]
+fn wav(id: u32) -> Option<&'static [u8]> {
+    use std::sync::OnceLock;
+    static UNPACKED: [OnceLock<Box<[u8]>>; 71] = [const { OnceLock::new() }; 71];
+    let sound = SOUNDS.get(id as usize)?;
+    let cell = &UNPACKED[id as usize];
+    if let Some(wav) = cell.get() {
+        return Some(wav);
+    }
+    let wav = packed::unpacked(sound.packed)?.into_boxed_slice();
+    // Two threads that ask first at the same moment both unpack; what one of
+    // them unpacked is kept, the other released.
+    Some(cell.get_or_init(|| wav))
 }
 
 // One line per sound: `id|key`.

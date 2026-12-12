@@ -186,6 +186,7 @@ void main() {
   setUp(() {
     SheetImages.debugFullBakes = 0;
     SheetImages.debugAdditions = 0;
+    SheetImages.debugRegions = 0;
     SheetImages.debugPaintWithoutImages = false;
   });
 
@@ -291,14 +292,107 @@ void main() {
       0,
       0,
     ));
-    // Undone: the image is made again, once.
+    // Undone: the part of the image where it lay is painted again, alone
+    // (Color 1.4).
     final undone = await _render(
       tester,
       _painter(images: images, strokes: [..._drawing]),
     );
-    expect(SheetImages.debugFullBakes, 2);
+    expect(SheetImages.debugFullBakes, 1);
+    expect(SheetImages.debugRegions, 1);
     expect(undone.compare(await _render(tester, _painter())), (0, 0));
     images.dispose();
+  });
+
+  testWidgets('a change in one part of the sheet paints that part again, '
+      'exactly as the whole sheet', (tester) async {
+    // Color 1.4: a colour, an element erased, added under all or moved —
+    // only the part of the images where they paint is made again, with the
+    // elements that cross it; the sheet is the one painted element by
+    // element.
+    RenderedElement recoloured(RenderedElement element, int rgb) =>
+        RenderedElement(
+          StrokeData(
+            element.data.points,
+            rgb,
+            element.data.width,
+            kind: element.data.kind,
+            fillRgb: element.data.fillRgb,
+            layer: element.data.layer,
+          ),
+        );
+    final small = _element([(60, 150), (90, 175)], 0, width: 5);
+    final changes = <String, List<RenderedElement>>{
+      'a colour': [
+        _drawing[0],
+        recoloured(_drawing[1], 0xe83d48),
+        _drawing[2],
+        _drawing[3],
+        _drawing[4],
+      ],
+      'gone': [_drawing[0], _drawing[2], _drawing[3], _drawing[4]],
+      'under all': [small, ..._drawing],
+      'moved': [
+        _drawing[0],
+        _drawing[1],
+        _element([(20, 50), (120, 190)], 0, kind: VectorKind.ellipse),
+        _drawing[3],
+        _drawing[4],
+      ],
+    };
+    for (final ratio in [1.0, 2.0, 3.0]) {
+      for (final viewport in [_fit(), _zoomed(2.5, x: 70, y: 60)]) {
+        for (final MapEntry(key: name, value: strokes) in changes.entries) {
+          final images = SheetImages();
+          SheetImages.debugFullBakes = 0;
+          SheetImages.debugRegions = 0;
+          for (final depth in [_depth, null]) {
+            await _render(
+              tester,
+              _painter(
+                images: images,
+                pixelRatio: ratio,
+                viewport: viewport,
+                draftDepth: depth,
+              ),
+              ratio: ratio,
+            );
+          }
+          final changed = await _render(
+            tester,
+            _painter(
+              images: images,
+              strokes: strokes,
+              pixelRatio: ratio,
+              viewport: viewport,
+            ),
+            ratio: ratio,
+          );
+          final direct = await _render(
+            tester,
+            _painter(strokes: strokes, viewport: viewport),
+            ratio: ratio,
+          );
+          expect(changed.compare(direct), (
+            0,
+            0,
+          ), reason: '$name, ratio $ratio');
+          if (viewport.scale == _fit().scale) {
+            expect(SheetImages.debugFullBakes, 1, reason: name);
+            expect(SheetImages.debugRegions, 1, reason: name);
+          } else {
+            // Zoomed in: a change out of sight paints nothing; one that
+            // covers more than half of the area makes the images again.
+            expect(
+              SheetImages.debugFullBakes + SheetImages.debugRegions,
+              inInclusiveRange(1, 2),
+              reason: name,
+            );
+          }
+          images.dispose();
+        }
+      }
+    }
   });
 
   testWidgets('the element being taken lies between two images', (
@@ -445,9 +539,12 @@ void main() {
       studio.expectCount(4);
       expect(SheetImages.debugFullBakes, 0);
       expect(SheetImages.debugAdditions, 4);
+      SheetImages.debugRegions = 0;
       await studio.tap('undo');
       studio.expectCount(3);
-      expect(SheetImages.debugFullBakes, 1);
+      // Only the part where the trait lay is painted again (Color 1.4).
+      expect(SheetImages.debugFullBakes, 0);
+      expect(SheetImages.debugRegions, 1);
       await studio.finish();
     }, skip: !available);
 

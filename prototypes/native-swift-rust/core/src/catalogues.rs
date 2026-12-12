@@ -13,7 +13,8 @@
 //!   the order of their identifiers, each one after its length as four
 //!   bytes, little-endian, the number of pages first, the same way;
 //! - `univers.txt`: the universes of the studio (Color 1.2), one after the
-//!   other, as universes.rs describes them; `ep_universe` hands over one;
+//!   other, as universes.rs describes them; `ep_universe` hands over one,
+//!   `ep_universe_heads` the first two lines of all of them (Color 1.4);
 //!
 //! A core with the `deflate` feature — those of the stores — carries the
 //! three large ones packed, and the small one as it is:
@@ -264,6 +265,41 @@ pub extern "C" fn ep_universe_count() -> u32 {
 #[no_mangle]
 pub extern "C" fn ep_universe(index: u32) -> *mut c_char {
     universe_text(index).map_or(ptr::null_mut(), owned_text)
+}
+
+/// Returns the first two lines of every universe, its `U` line and its `M`
+/// line as ep_universe gives them, one universe after the other in their
+/// order, as owned, NUL-terminated ASCII text; NULL when memory is short.
+/// What the interface reads of all of them when it starts (Color 1.4):
+/// about a twentieth of their text. The pictures of a universe come with
+/// ep_universe, once it is worn or shown. Release with ep_string_free only.
+#[no_mangle]
+pub extern "C" fn ep_universe_heads() -> *mut c_char {
+    let Some(universes) = universes() else {
+        return ptr::null_mut();
+    };
+    let mut heads = String::new();
+    for index in 0..universes.starts.len() {
+        let Some(text) = universe_text(index as u32) else {
+            return ptr::null_mut();
+        };
+        let head = head_of(text);
+        if heads.try_reserve(head.len()).is_err() {
+            return ptr::null_mut();
+        }
+        heads.push_str(head);
+    }
+    owned_text(&heads)
+}
+
+/// The `U` line and the `M` line that begin the text of a universe, with
+/// their line feeds: all of it, were there no second line.
+fn head_of(text: &str) -> &str {
+    let mut lines = text.match_indices('\n').map(|(at, _)| at + 1);
+    match (lines.next(), lines.next()) {
+        (Some(_), Some(end)) => &text[..end],
+        _ => text,
+    }
 }
 
 /// Number of colouring pages of this core; identifiers are 0..count. 0 when

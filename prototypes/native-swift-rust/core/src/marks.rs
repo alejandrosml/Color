@@ -220,7 +220,9 @@ fn shade(rgb: u32, amount: f32) -> u32 {
 }
 
 /// What one stroke is for the marks: its points and pressures, its width,
-/// colour, tool and seed.
+/// colour, tool and seed; and, for the stroke being drawn (Color 1.4), the
+/// length travelled from its first point to each point, as the steps add it
+/// up, so that its new segments are reached without going over the others.
 pub(crate) struct Stroked<'a> {
     pub points: &'a [EpPoint],
     pub pressures: &'a [u8],
@@ -228,9 +230,20 @@ pub(crate) struct Stroked<'a> {
     pub rgb: u32,
     pub tool: u32,
     pub seed: u32,
+    pub travelled: Option<&'a [f64]>,
 }
 
 impl Stroked<'_> {
+    /// The length travelled to point `index` and the first segment to go
+    /// over to reach segment `from`: known for the stroke being drawn, else
+    /// added up from the first point, the same sums in the same order.
+    fn start(&self, from: usize) -> (f64, usize) {
+        match self.travelled {
+            Some(lengths) if from < lengths.len() => (lengths[from], from),
+            _ => (0.0, 0),
+        }
+    }
+
     fn radius_at(&self, index: usize) -> f32 {
         let half = self.width / 2.0;
         match self.pressures.get(index) {
@@ -271,12 +284,12 @@ fn steps(
         return Ok(());
     }
     let spacing = f64::from(spacing.max(0.25));
-    let mut travelled = 0.0f64;
+    let (mut travelled, first) = stroke.start(from);
     // However long the stroke, and however often it goes over the same
     // place (where the bricks have nothing more to lay), a bounded number
     // of steps.
     let mut visits = 0u64;
-    for index in 0..points.len() - 1 {
+    for index in first..points.len() - 1 {
         let a = points[index];
         let b = points[index + 1];
         let span = f64::from(length(sub(b, a)));
@@ -493,8 +506,8 @@ fn rainbow(stroke: &Stroked<'_>, from: usize, out: &mut Marks) -> Result<(), i32
     }
     // As for a pressed stroke: each segment brings its quadrilateral and the
     // disc that ends it, in the colour of where the segment starts.
-    let mut travelled = 0.0f64;
-    for index in 0..points.len().saturating_sub(1) {
+    let (mut travelled, first) = stroke.start(from);
+    for index in first..points.len().saturating_sub(1) {
         if index >= from {
             let colour = colour_at(travelled);
             if let Some(quad) = tangent_quad(
@@ -725,6 +738,7 @@ pub(crate) fn of_object(stroke: &Stroke) -> Result<Marks, i32> {
             rgb: stroke.rgb,
             tool: stroke.extras.look.tool,
             seed: stroke.extras.look.seed,
+            travelled: None,
         },
         0,
         &mut out,
@@ -862,6 +876,7 @@ pub unsafe extern "C" fn ep_stroke_marks(
             rgb,
             tool,
             seed,
+            travelled: None,
         },
         from,
         &mut marks,
@@ -875,6 +890,208 @@ pub unsafe extern "C" fn ep_stroke_marks(
         unsafe { out_point_count.write(marks.points.len()) };
     }
     unsafe { copy_out(&marks, out_marks, mark_capacity, out_points, point_capacity) }
+}
+
+/// A stroke being drawn, as the core keeps it while it grows (Color 1.4):
+/// its points and pressures, the length travelled to each point, and the
+/// marks made for the last request. Each sample of the pointer brings its
+/// new points alone, and asks for the marks of the new segments: the core
+/// reaches them without going over the others again, and makes them once
+/// for the call that asks how many there are and the one that copies them.
+/// The marks are those that ep_stroke_marks gives for all the points.
+pub struct EpLiveStroke {
+    points: Vec<EpPoint>,
+    pressures: Vec<u8>,
+    pressed: bool,
+    width: f32,
+    rgb: u32,
+    tool: u32,
+    seed: u32,
+    travelled: Vec<f64>,
+    made: Option<(usize, Marks)>,
+}
+
+impl EpLiveStroke {
+    fn add(&mut self, points: &[EpPoint], pressures: &[u8]) -> Result<(), i32> {
+        let room = points.len();
+        self.points
+            .try_reserve(room)
+            .map_err(|_| ALLOCATION_FAILURE)?;
+        self.travelled
+            .try_reserve(room)
+            .map_err(|_| ALLOCATION_FAILURE)?;
+        if self.pressed {
+            self.pressures
+                .try_reserve(room)
+                .map_err(|_| ALLOCATION_FAILURE)?;
+            self.pressures.extend_from_slice(pressures);
+        }
+        for &point in points {
+            // As the steps add them up: the length of each segment, as a
+            // single, added to what came before as a double.
+            let reached = match self.points.last() {
+                Some(&last) => {
+                    self.travelled.last().copied().unwrap_or(0.0)
+                        + f64::from(length(sub(point, last)))
+                }
+                None => 0.0,
+            };
+            self.points.push(point);
+            self.travelled.push(reached);
+        }
+        self.made = None;
+        Ok(())
+    }
+
+    fn marks(&mut self, from: usize) -> Result<&Marks, i32> {
+        if !matches!(&self.made, Some((made_from, _)) if *made_from == from) {
+            let mut marks = Marks::new();
+            compute(
+                &Stroked {
+                    points: &self.points,
+                    pressures: &self.pressures,
+                    width: self.width,
+                    rgb: self.rgb,
+                    tool: self.tool,
+                    seed: self.seed,
+                    travelled: Some(&self.travelled),
+                },
+                from,
+                &mut marks,
+            )?;
+            self.made = Some((from, marks));
+        }
+        match &self.made {
+            Some((_, marks)) => Ok(marks),
+            None => Err(ALLOCATION_FAILURE),
+        }
+    }
+}
+
+/// A stroke to be drawn with `tool`, of this width, colour and seed, with a
+/// pressure at each point when `pressed` is 1: what ep_live_stroke_add then
+/// grows. NULL for an unknown tool, a width outside 0.1 to 512, a colour
+/// above 0xFFFFFF, `pressed` other than 0 or 1, or memory missing. Release
+/// it with ep_live_stroke_free.
+#[no_mangle]
+pub extern "C" fn ep_live_stroke_new(
+    width: f32,
+    rgb: u32,
+    tool: u32,
+    seed: u32,
+    pressed: u32,
+) -> *mut EpLiveStroke {
+    if !known_tool(tool) || !(0.1..=512.0).contains(&width) || rgb > 0x00ff_ffff || pressed > 1 {
+        return ptr::null_mut();
+    }
+    let stroke = EpLiveStroke {
+        points: Vec::new(),
+        pressures: Vec::new(),
+        pressed: pressed == 1,
+        width,
+        rgb,
+        tool,
+        seed,
+        travelled: Vec::new(),
+        made: None,
+    };
+    // Allocated explicitly, so that missing memory gives NULL; the same
+    // allocator and layout as Box::from_raw.
+    let pointer = unsafe { alloc(Layout::new::<EpLiveStroke>()).cast::<EpLiveStroke>() };
+    if !pointer.is_null() {
+        unsafe { pointer.write(stroke) };
+    }
+    pointer
+}
+
+/// Releases a stroke of ep_live_stroke_new; nothing for NULL.
+///
+/// # Safety
+/// A non-null pointer must be a live stroke of ep_live_stroke_new, with no
+/// active references or concurrent calls.
+#[no_mangle]
+pub unsafe extern "C" fn ep_live_stroke_free(stroke: *mut EpLiveStroke) {
+    if !stroke.is_null() {
+        unsafe { drop(Box::from_raw(stroke)) };
+    }
+}
+
+/// Adds `count` points to the stroke being drawn, with their pressures
+/// (`count` bytes) for a stroke made with pressures, NULL otherwise. Returns
+/// 0; -1 for NULL, no point, pressures missing or given to a stroke without
+/// them, or more points in all than a stroke may have (100 000); -2 when
+/// memory is missing. Nothing is added unless 0 is returned.
+///
+/// # Safety
+/// Non-null `stroke` must be live and not used concurrently; `points` must
+/// address `count` initialized points and `pressures`, when non-null,
+/// `count` bytes, neither of them inside the stroke.
+#[no_mangle]
+pub unsafe extern "C" fn ep_live_stroke_add(
+    stroke: *mut EpLiveStroke,
+    points: *const EpPoint,
+    pressures: *const u8,
+    count: usize,
+) -> i32 {
+    let Some(stroke) = (unsafe { stroke.as_mut() }) else {
+        return INVALID;
+    };
+    if points.is_null()
+        || count == 0
+        || stroke.pressed == pressures.is_null()
+        || count > MAX_STROKE_POINTS - stroke.points.len()
+    {
+        return INVALID;
+    }
+    let points = unsafe { slice::from_raw_parts(points, count) };
+    let pressures: &[u8] = if pressures.is_null() {
+        &[]
+    } else {
+        unsafe { slice::from_raw_parts(pressures, count) }
+    };
+    match stroke.add(points, pressures) {
+        Ok(()) => 0,
+        Err(status) => status,
+    }
+}
+
+/// The marks of the stroke being drawn from its segment `from` on, with the
+/// contract of ep_stroke_marks for its outputs: the marks ep_stroke_marks
+/// gives for all of its points. They are made once for a `from`, and kept
+/// until a point is added. -1 also for NULL or a stroke without points.
+///
+/// # Safety
+/// Non-null `stroke` must be live and not used concurrently; outputs
+/// writable for their capacities, all disjoint from each other and from the
+/// stroke.
+#[no_mangle]
+pub unsafe extern "C" fn ep_live_stroke_marks(
+    stroke: *mut EpLiveStroke,
+    from: usize,
+    out_marks: *mut EpMark,
+    mark_capacity: usize,
+    out_points: *mut EpPoint,
+    point_capacity: usize,
+    out_mark_count: *mut usize,
+    out_point_count: *mut usize,
+) -> i32 {
+    let Some(stroke) = (unsafe { stroke.as_mut() }) else {
+        return INVALID;
+    };
+    if stroke.points.is_empty() {
+        return INVALID;
+    }
+    let marks = match stroke.marks(from) {
+        Ok(marks) => marks,
+        Err(status) => return status,
+    };
+    if !out_mark_count.is_null() {
+        unsafe { out_mark_count.write(marks.marks.len()) };
+    }
+    if !out_point_count.is_null() {
+        unsafe { out_point_count.write(marks.points.len()) };
+    }
+    unsafe { copy_out(marks, out_marks, mark_capacity, out_points, point_capacity) }
 }
 
 #[cfg(test)]

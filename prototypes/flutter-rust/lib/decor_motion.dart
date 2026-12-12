@@ -382,8 +382,27 @@ class DecorMove {
   }
 
   // Slow at both ends, as « ease-in-out » is: the curve of the mock-ups,
-  // a cubic Bézier through (.42, 0) and (.58, 1), solved for its time.
+  // a cubic Bézier through (.42, 0) and (.58, 1), solved for its time —
+  // once, for 1 025 times evenly apart, then read between them (Color 1.4:
+  // a few additions for each piece and each image instead of 24 halvings).
+  // The table holds the solved values exactly; between two of them the
+  // curve is off by less than a millionth.
   static double _ease(double t) {
+    if (t <= 0) return 0;
+    if (t >= 1) return 1;
+    final at = t * _easeSteps;
+    final index = at.floor();
+    final table = _easeTable;
+    return table[index] + (table[index + 1] - table[index]) * (at - index);
+  }
+
+  static const _easeSteps = 1024;
+  static final Float64List _easeTable = Float64List.fromList([
+    for (var step = 0; step <= _easeSteps; step++)
+      _solvedEase(step / _easeSteps),
+  ]);
+
+  static double _solvedEase(double t) {
     if (t <= 0) return 0;
     if (t >= 1) return 1;
     // x(s) = 3(1-s)²s·.42 + 3(1-s)s²·.58 + s³ ; y(s) = 3(1-s)s² + s³.

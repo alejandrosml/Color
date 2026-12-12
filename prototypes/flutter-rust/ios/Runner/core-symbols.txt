@@ -43,6 +43,10 @@ _ep_gradient_colours
 _ep_layer_count
 _ep_layer_info
 _ep_layer_locked
+_ep_live_stroke_add
+_ep_live_stroke_free
+_ep_live_stroke_marks
+_ep_live_stroke_new
 _ep_mix_colours
 _ep_move_object
 _ep_object_extra
@@ -95,4 +99,5 @@ _ep_undo
 _ep_undo_count
 _ep_universe
 _ep_universe_count
+_ep_universe_heads
 _ep_write_project

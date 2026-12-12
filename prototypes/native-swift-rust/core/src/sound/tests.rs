@@ -1313,3 +1313,25 @@ fn the_stream_closes_after_a_silence_a_loss_or_a_stall_and_not_before() {
     // Nothing ever asked for: nothing keeps it open.
     assert!(closes(at(0), None, false, false, at(0)));
 }
+
+/// Color 1.4: the cores of the stores carry the sounds packed without loss
+/// (`sons/emballes/`, written by `scripts/sons/emballer-les-sons.py`); each
+/// one unpacks into its WAV file, to the last byte, and is kept unpacked. A
+/// WAV file changed without packing it again shows here.
+#[test]
+#[cfg(feature = "deflate")]
+#[cfg_attr(miri, ignore = "a second of samples for each of 71 sounds")]
+fn every_packed_sound_unpacks_into_its_wav_file() {
+    let mut packed = 0;
+    let mut wav = 0;
+    for (id, sound) in SOUNDS.iter().enumerate() {
+        let unpacked = super::wav(id as u32).expect(sound.key);
+        assert_eq!(unpacked, sound.wav, "{}", sound.key);
+        // The second demand is the same bytes, kept.
+        assert!(std::ptr::eq(unpacked, super::wav(id as u32).unwrap()));
+        packed += sound.packed.len();
+        wav += sound.wav.len();
+    }
+    // About half: a sound packed no smaller would show a broken packing.
+    assert!(packed * 100 < wav * 60, "{packed} packed for {wav}");
+}

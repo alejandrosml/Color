@@ -17,6 +17,11 @@ import 'package:flutter_test/flutter_test.dart';
 const _size = 128;
 
 Future<Uint8List> _drawn(WidgetTester tester, EduArt art) async {
+  // At the density the picture is taken at: since Color 1.4 the picture of
+  // the core is laid from an image made at the density of the screen
+  // (baked_pictures.dart), pixel for pixel there.
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetDevicePixelRatio);
   final key = GlobalKey();
   await tester.pumpWidget(
     Directionality(

@@ -4,9 +4,10 @@
 // a chosen element; each one undone in one step, and kept by version 6.
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:edupaint_flutter_study/rust_document.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/studio_driver.dart';
@@ -32,6 +33,64 @@ void main() {
     for (var i = 0; i <= 30; i++)
       studio.at(300 + i * 15.0, 400 + 60 * math.sin(i / 5)),
   ];
+
+  testWidgets('the trait being drawn shows the marks of the trait it '
+      'becomes, its groups whole', (tester) async {
+    // Color 1.4: the core keeps the trait being drawn, each sample sending
+    // its new points alone, and the marks of the samples join the groups of
+    // the object as it will be: the chalk and the airbrush, held still
+    // before they are lifted, look as the trait they become, with no grain
+    // laid twice where two samples meet.
+    final studio = StudioDriver(tester);
+    await studio.start();
+    await studio.tap('tool-stroke');
+    for (final tip in ['brushTip-chalk', 'brushTip-airbrush', 'rainbow']) {
+      if (tip == 'rainbow') {
+        // The colours of the rainbow follow the trait, a group after the
+        // other, round the circle twice.
+        await studio.tap('tool-magic');
+        await studio.tap('magic-rainbow');
+      } else {
+        await studio.reveal(tip);
+        await studio.tap(tip);
+      }
+      final points = [
+        for (var i = 0; i <= 40; i++)
+          studio.sheetCenter +
+              studio.at(260 + i * 16.0, 380 + 50 * math.sin(i / 4)),
+      ];
+      final gesture = await tester.startGesture(points.first);
+      for (final point in points.skip(1)) {
+        await gesture.moveTo(point);
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      // Held still a moment, as before a hand lifts.
+      await tester.pump(const Duration(milliseconds: 300));
+      final boundary = tester.renderObject(
+        find.byKey(const Key('sheetPicture')),
+      ) as RenderRepaintBoundary;
+      Future<Uint8List> picture() async => (await tester.runAsync(() async {
+        final image = await boundary.toImage(pixelRatio: 1);
+        try {
+          return (await image.toByteData())!.buffer.asUint8List();
+        } finally {
+          image.dispose();
+        }
+      }))!;
+      final drawing = await picture();
+      await gesture.up();
+      await tester.pumpAndSettle();
+      final drawn = await picture();
+      expect(drawing.length, drawn.length);
+      var differing = 0;
+      for (var offset = 0; offset < drawn.length; offset++) {
+        if ((drawing[offset] - drawn[offset]).abs() > 2) differing++;
+      }
+      expect(differing, 0, reason: tip);
+    }
+    studio.expectCount(3);
+    await studio.finish();
+  }, skip: !available);
 
   testWidgets('a tip of the brush draws with its own marks', (tester) async {
     final studio = StudioDriver(tester);

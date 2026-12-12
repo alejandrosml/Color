@@ -189,8 +189,11 @@ final class _View {
   );
 }
 
-/// How the elements handed for a frame differ from those of the images.
-enum _Change { none, added, other }
+/// How the elements handed for a frame differ from those of the images:
+/// not at all; one added at the top of those under; some that came or went
+/// in one part of the sheet, the others in the same order ([SheetImages]
+/// repaints that part alone, Color 1.4); anything else.
+enum _Change { none, added, local, other }
 
 /// The images of the sheet of the studio, for its painter. Two of them:
 /// under, everything painted before what is drawn — the shadow, the paper,
@@ -201,8 +204,11 @@ enum _Change { none, added, other }
 /// being taken.
 ///
 /// An element added at the top of the elements under — a trait that ends,
-/// a shape, a stamp — is drawn onto the image under, alone; anything else
-/// makes the images again, once. While the view moves (two fingers, a
+/// a shape, a stamp — is drawn onto the image under, alone. Elements that
+/// change in one part of the sheet — a pass of the eraser, Annuler, a
+/// colour, an element moved or taken — have that part of the images
+/// painted again, with the elements that cross it (Color 1.4); anything
+/// else makes the images again, once. While the view moves (two fingers, a
 /// trackpad, the hand), the images are moved and scaled with it, and made
 /// again where the gesture ends.
 ///
@@ -232,12 +238,19 @@ final class SheetImages {
   ui.Image? _whole;
   double _wholePixelsPerUnit = 1;
 
-  /// Images made from nothing, and elements added onto the image under, by
-  /// every sheet: what the tests count.
+  /// Images made from nothing, elements added onto the image under, and
+  /// parts of the images painted again, by every sheet: what the tests
+  /// count.
   @visibleForTesting
   static int debugFullBakes = 0;
   @visibleForTesting
   static int debugAdditions = 0;
+  @visibleForTesting
+  static int debugRegions = 0;
+
+  // What differs between the elements of the images and those handed, in
+  // units of the drawing, for a change that is [_Change.local].
+  Rect? _dirty;
 
   /// Paints every sheet element by element, as without images: what the
   /// tests compare the images with.
@@ -323,6 +336,12 @@ final class SheetImages {
         _under = _addOnto(under, view, viewport, _underElements.last);
         under.dispose();
         debugAdditions++;
+      } else if (change == _Change.local &&
+          under != null &&
+          _view == view &&
+          (_over != null) == _overElements.isNotEmpty &&
+          _repaintRegion(view, viewport, _dirty!)) {
+        // Only the part of the sheet that changed was painted again.
       } else if (change == _Change.none &&
           under != null &&
           _view != view &&
@@ -387,7 +406,7 @@ final class SheetImages {
       )
         strokes[paintOrder[rank]],
     ];
-    final change = !baseSame
+    var change = !baseSame
         ? _Change.other
         : _sameElements(over, _overElements) &&
               _sameElements(under, _underElements)
@@ -397,6 +416,23 @@ final class SheetImages {
               _startsWith(under, _underElements)
         ? _Change.added
         : _Change.other;
+    if (change == _Change.other && baseSame) {
+      // Elements that came and went, the others in their order: the part
+      // of the sheet where they paint.
+      final (underKept, underDirty) = _differing(_underElements, under);
+      final (overKept, overDirty) = _differing(_overElements, over);
+      if (underKept && overKept) {
+        final dirty = underDirty == null
+            ? overDirty
+            : overDirty == null
+            ? underDirty
+            : underDirty.expandToInclude(overDirty);
+        if (dirty != null) {
+          change = _Change.local;
+          _dirty = dirty;
+        }
+      }
+    }
     _strokes = strokes;
     _paintOrder = paintOrder;
     _split = split;
@@ -410,6 +446,164 @@ final class SheetImages {
 
   static bool _sameElements(List<RenderedElement> a, List<RenderedElement> b) =>
       a.length == b.length && _startsWith(a, b);
+
+  // Whether the elements that [before] and [after] share lie in the same
+  // order in both, and where those of only one of them paint, in units of
+  // the drawing: null when there are none.
+  static (bool, Rect?) _differing(
+    List<RenderedElement> before,
+    List<RenderedElement> after,
+  ) {
+    final had = Set<RenderedElement>.identity()..addAll(before);
+    final has = Set<RenderedElement>.identity()..addAll(after);
+    Rect? dirty;
+    void add(RenderedElement element) {
+      final bounds = element.paintBounds;
+      dirty = dirty?.expandToInclude(bounds) ?? bounds;
+    }
+
+    var next = 0;
+    for (final element in after) {
+      if (!had.contains(element)) {
+        add(element);
+        continue;
+      }
+      // The next of [before] that [after] keeps must be this one.
+      while (next < before.length && !has.contains(before[next])) {
+        next++;
+      }
+      if (next >= before.length || !identical(before[next], element)) {
+        return (false, null);
+      }
+      next++;
+    }
+    for (final element in before) {
+      if (!has.contains(element)) add(element);
+    }
+    return (true, dirty);
+  }
+
+  // Paints again the part of the images where [dirty], in units of the
+  // drawing, lies: on whole pixels, the base of the sheet and the elements
+  // that cross it, as the whole images would be made. False when that part
+  // is more than half of the area: the images are then made again whole.
+  bool _repaintRegion(_View view, DocumentViewport viewport, Rect dirty) {
+    final ratio = view.pixelRatio;
+    final onScreen = Rect.fromLTRB(
+      view.left + dirty.left * view.scale,
+      view.top + dirty.top * view.scale,
+      view.left + dirty.right * view.scale,
+      view.top + dirty.bottom * view.scale,
+    ).intersect(view.sheet).intersect(Offset.zero & view.size);
+    var done = true;
+    if (onScreen.width > 0 && onScreen.height > 0) {
+      final left = math.max(0, (onScreen.left * ratio).floor());
+      final top = math.max(0, (onScreen.top * ratio).floor());
+      final right = math.min(view.width, (onScreen.right * ratio).ceil());
+      final bottom = math.min(view.height, (onScreen.bottom * ratio).ceil());
+      if (right > left && bottom > top) {
+        if ((right - left) * (bottom - top) * 2 > view.width * view.height) {
+          return false;
+        }
+        done = false;
+        final region = Rect.fromLTRB(
+          left.toDouble(),
+          top.toDouble(),
+          right.toDouble(),
+          bottom.toDouble(),
+        );
+        // The region in units of the drawing: what crosses it is painted.
+        final inUnits = Rect.fromLTRB(
+          (left / ratio - view.left) / view.scale,
+          (top / ratio - view.top) / view.scale,
+          (right / ratio - view.left) / view.scale,
+          (bottom / ratio - view.top) / view.scale,
+        );
+        final paperRgb = _paperRgb!;
+        final background = _background;
+        // The part painted afresh in an image of the whole area, as the
+        // whole image is made — the engine smooths an edge by where it lies
+        // in what it paints, and a clip or a smaller image would smooth it
+        // another way — with only the base and the elements that cross the
+        // part; then laid, pixel for pixel, into the image that was.
+        ui.Image renewed(
+          ui.Image old,
+          int width,
+          int height,
+          Rect part,
+          void Function(Canvas canvas) paintPart,
+        ) {
+          final fresh = rasterizeSheet(width, height, paintPart);
+          try {
+            return rasterizeSheet(width, height, (canvas) {
+              copySheetImage(canvas, old);
+              canvas.drawImageRect(
+                fresh,
+                part,
+                part,
+                Paint()
+                  ..blendMode = BlendMode.src
+                  ..filterQuality = FilterQuality.none,
+              );
+            });
+          } finally {
+            fresh.dispose();
+          }
+        }
+
+        final under = _under!;
+        _under = renewed(under, view.width, view.height, region, (canvas) {
+          canvas.scale(ratio);
+          paintSheetBase(
+            canvas,
+            view.size,
+            viewport,
+            paperRgb: paperRgb,
+            background: background,
+          );
+          for (final element in _underElements) {
+            if (element.paintBounds.overlaps(inUnits)) element.paint(canvas);
+          }
+          canvas
+            ..restore()
+            ..restore();
+        });
+        under.dispose();
+        final over = _over;
+        if (over != null) {
+          final shift = Offset(-_overLeft.toDouble(), -_overTop.toDouble());
+          final part = region
+              .shift(shift)
+              .intersect(
+                Rect.fromLTWH(
+                  0,
+                  0,
+                  over.width.toDouble(),
+                  over.height.toDouble(),
+                ),
+              );
+          if (part.width > 0 && part.height > 0) {
+            _over = renewed(over, over.width, over.height, part, (canvas) {
+              canvas.translate(shift.dx, shift.dy);
+              canvas.scale(ratio);
+              enterSheetUnits(canvas, view.size, viewport);
+              for (final element in _overElements) {
+                if (element.paintBounds.overlaps(inUnits)) {
+                  element.paint(canvas);
+                }
+              }
+              canvas
+                ..restore()
+                ..restore();
+            });
+            over.dispose();
+          }
+        }
+      }
+    }
+    if (!done) debugRegions++;
+    return true;
+  }
 
   static bool _startsWith(List<RenderedElement> a, List<RenderedElement> b) {
     if (a.length < b.length) return false;
