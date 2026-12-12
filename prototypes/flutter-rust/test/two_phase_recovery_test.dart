@@ -300,7 +300,12 @@ void main() {
             release.complete();
             await prior;
             expect(await operation, isTrue);
-            expect(await target.readAsBytes(), orderedEquals(expected));
+            // The copy of recovery is compressed at the quickest level
+            // (Color 1.4): its bytes are not those of Enregistrer, but the
+            // drawing it holds is, to the byte once written again.
+            final copied = RustDocument.fromProject(await target.readAsBytes());
+            addTearDown(copied.dispose);
+            expect(copied.exportProject(), orderedEquals(expected));
           },
           createFile: (path) => ObservedFile(
             outer.run(() => File(path)),

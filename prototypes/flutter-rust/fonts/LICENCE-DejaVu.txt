@@ -3,10 +3,11 @@ DejaVu Sans — licence
 Fichier : DejaVuSans.ttf, un sous-ensemble de DejaVu Sans (Version 2.27)
 fait par scripts/alleger-la-police.py depuis 1.0.1 : latin, grec, cyrillique,
 ponctuation, chiffres, flèches et symboles ; chaque caractère gardé l'est tel quel,
-avec ses chasses, ses crénages et ses ligatures. Les noms de la police ne
+avec ses chasses, ses crénages et ses ligatures ; depuis 1.4, sans les noms
+des glyphes, qu'aucun moteur ne lit. Les noms de la police ne
 contiennent ni « Bitstream », ni « Vera », ni « Arev », comme le demandent
 les licences ci-dessous pour une police modifiée.
-SHA-256 : 7f62ae64162ff401831a92197ee31073be5f849016c91df8ca60258721e8fa42
+SHA-256 : 7b6855ccb684ee93d94d07ad71560815ef28362d5ea47b4abd5663108057deb9
 
 La police entière, source/DejaVuSans.ttf, que l'application n'emporte pas, est
 reprise à l'identique de Color/edupaint/data/fonts/default_font.ttf (Tux Paint

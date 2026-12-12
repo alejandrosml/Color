@@ -346,11 +346,39 @@ fn block_header(
     output.u32(crc)
 }
 
+/// How the blocks of objects are written: as they are, or compressed.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Packing {
+    /// Every block as it is: nothing borrowed.
+    Stored,
+    /// DEFLATE at level 6, as Color has written since 1.1: what Enregistrer
+    /// writes.
+    Compressed,
+    /// DEFLATE at level 1, for the copy of recovery, written again and again
+    /// while the child draws (Color 1.4): about six times quicker, for
+    /// blocks hardly any larger — the points of the strokes, which are most
+    /// of them, compress no better at level 6 (lot A of the review of
+    /// December 2026).
+    Quick,
+}
+
+impl Packing {
+    /// What the C contract's `compress` names: 0, 1 or 2.
+    pub(crate) fn of(compress: u32) -> Option<Self> {
+        match compress {
+            0 => Some(Self::Stored),
+            1 => Some(Self::Compressed),
+            2 => Some(Self::Quick),
+            _ => None,
+        }
+    }
+}
+
 /// Compresses `raw` in raw DEFLATE when that makes it smaller: the
 /// compressed bytes, or None to keep the block as it is — also when the
 /// memory for them is missing.
 #[cfg(feature = "deflate")]
-fn deflated(raw: &[u8]) -> Option<Vec<u8>> {
+fn deflated(raw: &[u8], packing: Packing) -> Option<Vec<u8>> {
     use miniz_oxide::deflate::core::{
         compress, create_comp_flags_from_zip_params, CompressorOxide, TDEFLFlush, TDEFLStatus,
     };
@@ -360,9 +388,11 @@ fn deflated(raw: &[u8]) -> Option<Vec<u8>> {
     let mut compressed = Vec::new();
     compressed.try_reserve_exact(raw.len() - 1).ok()?;
     compressed.resize(raw.len() - 1, 0);
-    // Level 6, raw DEFLATE (window bits < 0): deterministic for one version
-    // of miniz_oxide, so that writing what was read gives the same bytes.
-    let mut compressor = CompressorOxide::new(create_comp_flags_from_zip_params(6, -15, 0));
+    // Level 6, or 1 for the copy of recovery; raw DEFLATE (window bits < 0):
+    // deterministic for one version of miniz_oxide, so that writing what was
+    // read gives the same bytes.
+    let level = if packing == Packing::Quick { 1 } else { 6 };
+    let mut compressor = CompressorOxide::new(create_comp_flags_from_zip_params(level, -15, 0));
     let (status, read, written) =
         compress(&mut compressor, raw, &mut compressed, TDEFLFlush::Finish);
     if status != TDEFLStatus::Done || read != raw.len() || written >= raw.len() {
@@ -373,15 +403,15 @@ fn deflated(raw: &[u8]) -> Option<Vec<u8>> {
 }
 
 #[cfg(not(feature = "deflate"))]
-fn deflated(_raw: &[u8]) -> Option<Vec<u8>> {
+fn deflated(_raw: &[u8], _packing: Packing) -> Option<Vec<u8>> {
     None
 }
 
 /// Writes the project of version 6 into `bytes` (at least `bound(doc)` of
-/// them) and returns its length. `compress` false keeps every block as it
+/// them) and returns its length. [`Packing::Stored`] keeps every block as it
 /// is: the file is then larger, still valid, and written without borrowing
 /// memory.
-pub(crate) fn write(doc: &EpDocument, bytes: &mut [u8], compress: bool) -> Result<usize, i32> {
+pub(crate) fn write(doc: &EpDocument, bytes: &mut [u8], packing: Packing) -> Result<usize, i32> {
     let mut output = Output { bytes, cursor: 0 };
     let background = doc.background.as_ref();
     let blocks = 2 + doc.layer_count + usize::from(background.is_some());
@@ -459,10 +489,10 @@ pub(crate) fn write(doc: &EpDocument, bytes: &mut [u8], compress: bool) -> Resul
             previous = Some(index);
         }
         let raw = output.cursor - payload;
-        let compressed = if compress {
-            deflated(&output.bytes[payload..output.cursor])
-        } else {
+        let compressed = if packing == Packing::Stored {
             None
+        } else {
+            deflated(&output.bytes[payload..output.cursor], packing)
         };
         let (stored, compression) = match compressed {
             Some(compressed) => {
@@ -1285,11 +1315,14 @@ pub(crate) unsafe fn write_into(
     out_length: *mut usize,
 ) -> i32 {
     let needed = bound(doc);
-    if out_bytes.is_null() || out_length.is_null() || capacity < needed || compress > 1 {
+    let Some(packing) = Packing::of(compress) else {
+        return INVALID;
+    };
+    if out_bytes.is_null() || out_length.is_null() || capacity < needed {
         return INVALID;
     }
     let output = unsafe { slice::from_raw_parts_mut(out_bytes, needed) };
-    match write(doc, output, compress == 1) {
+    match write(doc, output, packing) {
         Ok(length) => {
             unsafe { out_length.write(length) };
             0

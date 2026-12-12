@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
+import 'baked_pictures.dart';
 import 'child_art.dart';
 import 'color_palette.dart' show NamedPaintColor, paletteTickColor;
 import 'decor.dart';
@@ -1091,10 +1092,14 @@ class _GaletPortraitState extends State<GaletPortrait>
         : SizedBox.square(
             dimension: widget.size,
             child: CustomPaint(
-              painter: _PicturePainter(picture),
+              painter: _PicturePainter(picture, ratio: pixelRatioOf(context)),
               foregroundPainter: hat == null
                   ? null
-                  : _PicturePainter(hat, place: portraitHatPlace),
+                  : _PicturePainter(
+                      hat,
+                      place: portraitHatPlace,
+                      ratio: pixelRatioOf(context),
+                    ),
             ),
           );
     return ExcludeSemantics(
@@ -1118,34 +1123,42 @@ class _GaletPortraitState extends State<GaletPortrait>
 const portraitHatPlace = Rect.fromLTWH(-23.716, -4.44, 114.108, 114.108);
 
 class _PicturePainter extends CustomPainter {
-  const _PicturePainter(this.picture, {this.place});
+  const _PicturePainter(this.picture, {this.place, this.ratio = 1});
   final VectorPicture picture;
 
   /// Where the picture lies on a grid of 64 units; the whole box if null.
   final Rect? place;
 
+  /// The pixels of the screen per logical pixel: the picture is laid from
+  /// an image made at that density (Color 1.4, baked_pictures.dart).
+  final double ratio;
+
   @override
   void paint(Canvas canvas, Size size) {
     final where = place;
-    if (where == null) {
-      picture.paint(canvas, Offset.zero & size);
-      return;
-    }
     final unit = size.width / 64;
-    picture.paint(
+    final bounds = where == null
+        ? Offset.zero & size
+        : Rect.fromLTWH(
+            where.left * unit,
+            where.top * unit,
+            where.width * unit,
+            where.height * unit,
+          );
+    BakedPictures.paint(
       canvas,
-      Rect.fromLTWH(
-        where.left * unit,
-        where.top * unit,
-        where.width * unit,
-        where.height * unit,
-      ),
+      picture,
+      bounds,
+      ratio,
+      (canvas, size) => picture.paint(canvas, Offset.zero & size),
     );
   }
 
   @override
   bool shouldRepaint(_PicturePainter old) =>
-      !identical(old.picture, picture) || old.place != place;
+      !identical(old.picture, picture) ||
+      old.place != place ||
+      old.ratio != ratio;
 }
 
 /// Whether [rgb] is so light that it would be lost on the surface of a
@@ -1913,7 +1926,10 @@ class GaletColourField extends StatelessWidget {
                 : null,
             child: CustomPaint(
               size: Size(width, high),
-              painter: _ColourFieldPainter(greys: high == greys),
+              painter: _ColourFieldPainter(
+                greys: high == greys,
+                ratio: pixelRatioOf(context),
+              ),
             ),
           ),
         );
@@ -1938,11 +1954,23 @@ class GaletColourField extends StatelessWidget {
 }
 
 class _ColourFieldPainter extends CustomPainter {
-  const _ColourFieldPainter({required this.greys});
+  const _ColourFieldPainter({required this.greys, this.ratio = 1});
   final bool greys;
 
+  /// The pixels of the screen per logical pixel: the field is laid from an
+  /// image made at that density, its bands of hues drawn once (Color 1.4).
+  final double ratio;
+
   @override
-  void paint(Canvas canvas, Size size) {
+  void paint(Canvas canvas, Size size) => BakedPictures.paint(
+    canvas,
+    (_ColourFieldPainter, greys),
+    Offset.zero & size,
+    ratio,
+    _draw,
+  );
+
+  void _draw(Canvas canvas, Size size) {
     final frame = Offset.zero & size;
     if (greys) {
       canvas.drawRect(
@@ -1979,7 +2007,8 @@ class _ColourFieldPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_ColourFieldPainter old) => old.greys != greys;
+  bool shouldRepaint(_ColourFieldPainter old) =>
+      old.greys != greys || old.ratio != ratio;
 }
 
 /// The ground of a decor, plain, in the band that the line covers at the

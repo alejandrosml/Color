@@ -6,6 +6,7 @@
 import 'dart:io';
 
 import 'package:edupaint_flutter_study/main.dart';
+import 'package:edupaint_flutter_study/sheet_images.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -70,6 +71,49 @@ void main() {
       await studio.status(),
       contains('Copie de récupération à jour · projet à enregistrer.'),
     );
+    await studio.finish();
+  }, skip: !available);
+
+  testWidgets('an eraser gesture builds the studio at its press, its first '
+      'pass and its end; between them it paints where it passes', (
+    tester,
+  ) async {
+    // Color 1.4: the first pass makes the step of Annuler, which the
+    // studio shows; the others change the sheet alone, painted again only
+    // where the eraser passes (sheet_images.dart).
+    final studio = StudioDriver(tester);
+    await studio.start();
+    for (var row = 0; row < 3; row++) {
+      await _trait(
+        tester,
+        studio.sheetCenter + Offset(-150, -60.0 + row * 60),
+        steps: 9,
+      );
+    }
+    studio.expectCount(3);
+    await studio.tap('tool-eraser');
+    await tester.pump();
+    debugStudioBuilds = 0;
+    SheetImages.debugFullBakes = 0;
+    SheetImages.debugRegions = 0;
+    final from = studio.sheetCenter + const Offset(-100, -90);
+    final gesture = await tester.startGesture(from);
+    await tester.pump();
+    for (var step = 1; step <= 12; step++) {
+      await gesture.moveTo(from + Offset(step * 4.0, step * 15.0));
+      await tester.pump();
+    }
+    // The press and the first pass, whatever the number of passes.
+    final duringGesture = debugStudioBuilds;
+    expect(duringGesture, lessThanOrEqualTo(2));
+    expect(SheetImages.debugRegions, greaterThan(1));
+    expect(SheetImages.debugFullBakes, 0);
+    await gesture.up();
+    await tester.pump();
+    expect(debugStudioBuilds, duringGesture + 1);
+    // One step for Annuler, which takes the whole gesture back.
+    await studio.tap('undo');
+    studio.expectCount(3);
     await studio.finish();
   }, skip: !available);
 

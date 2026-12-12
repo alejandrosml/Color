@@ -356,7 +356,11 @@ class _DrawingStudioState extends State<DrawingStudio>
   /// October 2026).
   final _drafting = SheetDraft();
   List<DocumentPoint> get _draft => _drafting.points;
-  set _draft(List<DocumentPoint> points) => _drafting.points = points;
+  set _draft(List<DocumentPoint> points) {
+    _drafting.points = points;
+    // A trait that ends lets go what the core kept of it.
+    if (points.isEmpty) _drafting.forgetLive();
+  }
   DraftStroke? get _draftStroke => _drafting.stroke;
   set _draftStroke(DraftStroke? stroke) => _drafting.stroke = stroke;
   DocumentPoint? _draftRawEnd;
@@ -430,6 +434,9 @@ class _DrawingStudioState extends State<DrawingStudio>
   Offset? _eraserLast;
   // Whether this gesture already made its one step for Annuler.
   bool _eraserCommitted = false;
+  // Passes of the eraser that changed the sheet without building the
+  // studio (Color 1.4): the end of the gesture builds it once.
+  bool _rubbedQuietly = false;
   // The size of the eraser, of three (Color 1.3).
   ObjectSize _eraserSize = ObjectSize.medium;
 
@@ -583,7 +590,7 @@ class _DrawingStudioState extends State<DrawingStudio>
   /// The child may change it: more than one to choose from, and no adult
   /// fixed one.
   bool get _choosesUniverse =>
-      !_options.universeFixed && UniverseCatalog.instance.universes.length > 1;
+      !_options.universeFixed && UniverseCatalog.instance.hasChoice;
 
   /// The decor as the frame of the sheet shows it; null without a decor.
   DecorPainting? _decorPainting;
@@ -873,6 +880,7 @@ class _DrawingStudioState extends State<DrawingStudio>
     _pourHintTimer?.cancel();
     _pourHintSerial++;
     _forgetInk();
+    _drafting.forgetLive();
     _hint.dispose();
     _recoveryScheduler.dispose();
     clearNativeExitHandler();
@@ -946,7 +954,7 @@ class _DrawingStudioState extends State<DrawingStudio>
   void _refreshAfterMutation({_HistoryChange change = _HistoryChange.edit}) {
     // Keep monotonic work invalidation independent from the reversible save point.
     _documentRevision++;
-    _forgetInk();
+    _changedUnderThePot();
     final document = _document!;
     final state = _saveState!;
     switch (change) {
@@ -1472,7 +1480,16 @@ class _DrawingStudioState extends State<DrawingStudio>
         final change = document.undoCount == before
             ? _HistoryChange.amend
             : _HistoryChange.edit;
-        setState(() => _refreshAfterMutation(change: change));
+        if (change == _HistoryChange.amend) {
+          // The rest of the gesture changes the sheet alone (Color 1.4):
+          // it is painted again where the eraser passed, and the studio is
+          // built again once, at the end of the gesture (_endRub).
+          _refreshAfterMutation(change: change);
+          _rubbedQuietly = true;
+          _canvasRepaint.value++;
+        } else {
+          setState(() => _refreshAfterMutation(change: change));
+        }
       }
     } catch (error) {
       _error(error);
@@ -1484,14 +1501,19 @@ class _DrawingStudioState extends State<DrawingStudio>
   void _endRub() {
     final document = _document;
     final committed = _eraserCommitted;
+    final quiet = _rubbedQuietly;
     _gesture.lift();
     _erasing = false;
     _eraserLast = null;
     _eraserCommitted = false;
-    if (document == null || !committed) return;
+    _rubbedQuietly = false;
     try {
-      if (document.endRub() > 0 && mounted) {
+      if (document != null && committed && document.endRub() > 0 && mounted) {
         setState(() => _refreshAfterMutation(change: _HistoryChange.amend));
+      } else if (quiet && mounted) {
+        // What the passes changed without building the studio: all of it
+        // shows what the drawing now is.
+        setState(() {});
       }
     } catch (error) {
       _error(error);
@@ -1774,7 +1796,9 @@ class _DrawingStudioState extends State<DrawingStudio>
       return null;
     }
     final (x, y) = mask.pixelAt(point);
-    final zone = RustDocument.fillZone(
+    // Apart from the interface (Color 1.4): a zone as large as the sheet
+    // never stops its frames, nor the pointer that rests over it.
+    final zone = await RustDocument.fillZoneApart(
       mask.bytes,
       mask.width,
       mask.height,
@@ -1786,6 +1810,11 @@ class _DrawingStudioState extends State<DrawingStudio>
         closesGaps: potClosesGaps(_countrySigns, DateTime.now()),
       ),
     );
+    if (!mounted ||
+        !identical(_document, document) ||
+        revision != _documentRevision) {
+      return null;
+    }
     if (zone.onInk || zone.wholeSheet) {
       // On the edge of a line, nothing to pour but what is under it.
       return zone.wholeSheet || under != null ? _PotPaper.over(under) : null;
@@ -1825,29 +1854,57 @@ class _DrawingStudioState extends State<DrawingStudio>
   // The ink of the drawing as the paint pot reads it, kept while the
   // drawing stays what it is: the preview of the pot asks for it each time
   // the pointer rests, and the press that follows finds it made (Color
-  // 1.2). By the elements it holds, in their order.
-  final _inkMasks = <String, Future<InkMask>>{};
+  // 1.2). By the elements it holds, in their order: the same prepared
+  // elements, the same ink. Color 1.4: a zone that the pot pours changes no
+  // ink, and keeps the mask — the next press does not read the drawing
+  // again; anything else gives other elements, and another mask.
+  final _inkMasks = <(List<RenderedElement>, Future<InkMask>)>[];
+
+  /// The most masks kept, the oldest one let go first.
+  static const _keptInkMasks = 3;
 
   Future<InkMask> _inkMask(List<int> indices) {
     final document = _document!;
-    if (_inkMasks.length >= 3) _forgetInk();
-    return _inkMasks[indices.join(',')] ??= renderInkMask(
-      [for (final index in indices) _strokes[index]],
+    final elements = [for (final index in indices) _strokes[index]];
+    for (final (kept, mask) in _inkMasks) {
+      if (kept.length == elements.length &&
+          Iterable<int>.generate(kept.length)
+              .every((at) => identical(kept[at], elements[at]))) {
+        return mask;
+      }
+    }
+    if (_inkMasks.length >= _keptInkMasks) {
+      // The preview may be painted through the image that goes.
+      if (_hint.preview is PourPreview) _hint.preview = null;
+      _disposeInkMask(_inkMasks.removeAt(0).$2);
+    }
+    final mask = renderInkMask(
+      elements,
       sheetWidth: document.width,
       sheetHeight: document.height,
       keepImage: true,
     );
+    _inkMasks.add((elements, mask));
+    return mask;
   }
 
-  /// The drawing changed, or the pot is put down: its images go, and with
-  /// them the preview that was painted through one.
+  static void _disposeInkMask(Future<InkMask> mask) => unawaited(
+    mask.then<void>((mask) => mask.image?.dispose(), onError: (_) {}),
+  );
+
+  /// The drawing changed: what the pot showed is no longer what it would
+  /// do. The masks stay, known by the elements they hold.
+  void _changedUnderThePot() {
+    if (_hint.preview is PourPreview) _hint.preview = null;
+  }
+
+  /// Another drawing, or the pot is put down: its images go, and with them
+  /// the preview that was painted through one.
   void _forgetInk() {
     if (_inkMasks.isEmpty) return;
     if (_hint.preview is PourPreview) _hint.preview = null;
-    for (final mask in _inkMasks.values) {
-      unawaited(
-        mask.then<void>((mask) => mask.image?.dispose(), onError: (_) {}),
-      );
+    for (final (_, mask) in _inkMasks) {
+      _disposeInkMask(mask);
     }
     _inkMasks.clear();
   }
@@ -2899,16 +2956,39 @@ class _DrawingStudioState extends State<DrawingStudio>
         drawn.marks.clear();
       }
       final from = points.length == 1 ? 0 : drawn.markedSegments;
-      final marks = RustDocument.strokeMarks(
-        points,
-        pressures: pressures == null ? null : Uint8List.fromList(pressures),
-        width: drawn.width,
-        rgb: drawn.rgb,
-        tool: drawn.tool,
-        seed: drawn.seed,
-        from: from,
-      );
-      if (marks != null) drawn.marks.addAll(markPaths(marks));
+      // The core keeps the trait (Color 1.4): each sample sends its new
+      // points alone, and the core reaches the new segments at once.
+      var live = drawn.live;
+      if (live == null || live.length > points.length) {
+        drawn.forgetLive();
+        live = drawn.live = RustDocument.liveStroke(
+          width: drawn.width,
+          rgb: drawn.rgb,
+          tool: drawn.tool,
+          seed: drawn.seed,
+          pressed: pressures != null,
+        );
+      }
+      final marks = live != null && live.addFrom(points, pressures)
+          ? live.marks(from)
+          : RustDocument.strokeMarks(
+              points,
+              pressures: pressures == null
+                  ? null
+                  : Uint8List.fromList(pressures),
+              width: drawn.width,
+              rgb: drawn.rgb,
+              tool: drawn.tool,
+              seed: drawn.seed,
+              from: from,
+            );
+      if (marks != null) {
+        addLiveMarks(
+          drawn.marks,
+          marks,
+          alongTheTrait: drawn.tool == BrushTool.rainbow,
+        );
+      }
       drawn.markedSegments = points.length - 1;
     } catch (_) {
       // Without the marks the trait is still drawn when it is finished.
@@ -8534,6 +8614,7 @@ class _DrawingStudioState extends State<DrawingStudio>
                             images: _sheetImages,
                             pixelRatio: MediaQuery.devicePixelRatioOf(context),
                             viewMoving: _paintedMoving = _viewMoving,
+                            currentStrokes: () => _strokes,
                           ),
                           size: Size.infinite,
                         ),

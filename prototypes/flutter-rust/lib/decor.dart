@@ -252,6 +252,13 @@ Paint veilShadePaint(Color multiply, {required bool onOpaque}) {
       ..color = multiply
       ..blendMode = BlendMode.multiply;
   }
+  return _modulating(multiply);
+}
+
+// The shade [multiply] laid by modulate: the colour 1 − a + a·c, opaque,
+// multiplies each colour and keeps each opacity — on an opaque pixel what
+// multiply gives ([veilShadePaint]), on a layer the shade of what it holds.
+Paint _modulating(Color multiply) {
   final a = multiply.a;
   return Paint()
     ..color = Color.from(
@@ -389,8 +396,8 @@ class Decor {
     required this.lamp,
     required this.names,
     this.hatName,
-    required String pictures,
-  }) : _pictureText = pictures;
+    required String Function() pictures,
+  }) : _readPictures = pictures;
 
   /// The picture of the companion's hat in this universe (`"hat"`), drawn
   /// over the head of the companion seated (`logo`, 512 × 512) that the
@@ -429,15 +436,17 @@ class Decor {
   /// that lies on a large one is found before it.
   final List<DecorName> names;
 
-  String? _pictureText;
+  String Function()? _readPictures;
   Map<String, VectorPicture>? _pictures;
 
-  /// The pictures of the decor, by name: read on first use, and kept.
+  /// The pictures of the decor, by name: read on first use, and kept. Those
+  /// of a universe of the core are asked of the core then (Color 1.4): only
+  /// a universe that is worn or shown has them in memory.
   Map<String, VectorPicture> get pictures {
     final kept = _pictures;
     if (kept != null) return kept;
-    final text = _pictureText ?? '';
-    _pictureText = null;
+    final text = _readPictures?.call() ?? '';
+    _readPictures = null;
     return _pictures = {
       for (final picture in VectorPicture.parseEach(text)) picture.key: picture,
     };
@@ -553,7 +562,14 @@ class Decor {
 
   /// What a description says, with the text of the pictures it names; null
   /// when it describes no decor that can be shown: no frame, or no ground.
-  static Decor? fromJson(Object? json, {required String pictures}) {
+  /// The decor that [json] describes, whose pictures are those [pictures]
+  /// describes, in the format of the catalogue of the interface — or those
+  /// [readPictures] gives, asked for at their first use only.
+  static Decor? fromJson(
+    Object? json, {
+    String pictures = '',
+    String Function()? readPictures,
+  }) {
     if (json is! Map) return null;
     final size = _point(json['size']);
     if (size == null || size.dx < 16 || size.dy < 16) return null;
@@ -615,7 +631,7 @@ class Decor {
       hatName: json['hat'] is String && (json['hat'] as String).isNotEmpty
           ? json['hat'] as String
           : null,
-      pictures: pictures,
+      pictures: readPictures ?? () => pictures,
     );
   }
 }
@@ -934,6 +950,49 @@ class DecorPainting {
       (piece.moments?.contains(moment) ?? true) &&
       (piece.level == 1 || motion.rank >= piece.level);
 
+  /// How far the pieces that move go between [from] and [to] seconds at
+  /// [motion], at [moment]: the longest way that a corner of where one of
+  /// them paints travels, in logical pixels of the frame. A piece that
+  /// fades counts a fifth of a pixel for every step of 255 of its opacity.
+  /// What tells the view whether a new image would show anything (Color
+  /// 1.4: the decor beats as fast as it moves, and no faster).
+  double travel(double from, double to, DecorMotion motion, DayMoment moment) {
+    if (!layout.pieces || !motion.moves) return 0;
+    var farthest = 0.0;
+    for (final piece in decor.live) {
+      final move = piece.move;
+      if (move == null || piece.clock != null) continue;
+      if (!_shown(piece, moment, motion)) continue;
+      final picture = _pictureOf(piece, moment);
+      if (picture == null) continue;
+      final ink = picture.inkIn(piece.at ?? Offset.zero & decor.size);
+      final before = move.poseAt(from, motion);
+      final after = move.poseAt(to, motion);
+      final a = before.matrixAbout(move.originX, move.originY);
+      final b = after.matrixAbout(move.originX, move.originY);
+      Offset place(Float64List? m, Offset p) => m == null
+          ? p
+          : Offset(
+              m[0] * p.dx + m[4] * p.dy + m[12],
+              m[1] * p.dx + m[5] * p.dy + m[13],
+            );
+      for (final corner in [
+        ink.topLeft,
+        ink.topRight,
+        ink.bottomLeft,
+        ink.bottomRight,
+      ]) {
+        final way = (place(b, corner) - place(a, corner)).distance;
+        farthest = math.max(farthest, way * layout.scale);
+      }
+      farthest = math.max(
+        farthest,
+        (after.opacity - before.opacity).abs() * 255 / 5,
+      );
+    }
+    return farthest;
+  }
+
   // The frame of the decor, laid for [anchor]: one unit of the decor is
   // one unit of the canvas until the matching restore.
   void _enter(Canvas canvas, DecorAnchor anchor) {
@@ -1064,25 +1123,155 @@ class DecorPainting {
     final frame = Offset.zero & layout.frame;
     canvas.save();
     canvas.clipRect(frame);
-    if (layout.pieces) {
-      for (final piece in decor.live) {
-        if (!_shown(piece, moment, motion)) continue;
-        if (piece.clock case final clock?) {
-          _paintClock(canvas, piece.anchor, clock, time);
-          continue;
-        }
-        final picture = _pictureOf(piece, moment);
-        if (picture == null) continue;
-        _paintPicture(
-          canvas,
-          piece,
-          picture,
-          piece.move?.poseAt(seconds, motion) ?? DecorPose.rest,
-        );
-      }
-    }
+    _paintLivePieces(canvas, seconds, time, motion, moment);
     _paintLight(canvas, moment, opaqueUnder);
     canvas.restore();
+  }
+
+  void _paintLivePieces(
+    Canvas canvas,
+    double seconds,
+    DateTime time,
+    DecorMotion motion,
+    DayMoment moment,
+  ) {
+    if (!layout.pieces) return;
+    for (final piece in decor.live) {
+      if (!_shown(piece, moment, motion)) continue;
+      if (piece.clock case final clock?) {
+        _paintClock(canvas, piece.anchor, clock, time);
+        continue;
+      }
+      final picture = _pictureOf(piece, moment);
+      if (picture == null) continue;
+      _paintPicture(
+        canvas,
+        piece,
+        picture,
+        piece.move?.poseAt(seconds, motion) ?? DecorPose.rest,
+      );
+    }
+  }
+
+  /// Whether the light of [moment] changes a colour: a veil, or the lamp
+  /// lit.
+  bool lightsAt(DayMoment moment) {
+    final veil = decor.veils[moment];
+    final lamp = decor.lamp;
+    return veil?.gradient != null ||
+        veil?.multiply != null ||
+        (lamp != null && lamp.moments.contains(moment) && layout.pieces);
+  }
+
+  /// [paintStill], then the light of [moment] over it (Color 1.4): what a
+  /// view keeps in one image, under [paintLiveLit]. Opaque, as the image of
+  /// the still pieces is.
+  void paintStillLit(Canvas canvas, DayMoment moment) {
+    paintStill(canvas, moment);
+    canvas.save();
+    canvas.clipRect(Offset.zero & layout.frame);
+    _paintLight(canvas, moment, true);
+    canvas.restore();
+  }
+
+  /// The live pieces, lit, over the image of [paintStillLit] (Color 1.4):
+  /// the picture of [paintLive] over [paintStill], but the light is laid
+  /// only where the live pieces are, in a layer of their own, instead of
+  /// over the whole frame at every image. It is the same picture: each
+  /// step of the light is, pixel by pixel, an affine function of the colour
+  /// under it — a colour or a gradient laid over it, a shade that
+  /// multiplies it — so the pieces lit apart, laid on the lit room, give
+  /// the colours that lighting the whole gives, to the rounding of a level.
+  void paintLiveLit(
+    Canvas canvas, {
+    required double seconds,
+    required DateTime time,
+    required DecorMotion motion,
+  }) {
+    final moment = DayMoment.at(time);
+    final frame = Offset.zero & layout.frame;
+    if (!layout.pieces) return;
+    canvas.save();
+    canvas.clipRect(frame);
+    if (!lightsAt(moment)) {
+      _paintLivePieces(canvas, seconds, time, motion, moment);
+      canvas.restore();
+      return;
+    }
+    final bounds = _liveBounds(seconds, moment, motion)?.intersect(frame);
+    if (bounds == null || bounds.isEmpty) {
+      canvas.restore();
+      return;
+    }
+    canvas.saveLayer(bounds, Paint());
+    _paintLivePieces(canvas, seconds, time, motion, moment);
+    canvas.clipRect(bounds);
+    _paintLight(canvas, moment, true, atop: true);
+    canvas.restore();
+    canvas.restore();
+  }
+
+  // Where the live pieces paint [seconds] after the decor appeared, in
+  // pixels of the frame, with a margin for the smoothing of their edges;
+  // null when none is shown.
+  Rect? _liveBounds(double seconds, DayMoment moment, DecorMotion motion) {
+    Rect? bounds;
+    void add(Rect box) => bounds = bounds?.expandToInclude(box) ?? box;
+    for (final piece in decor.live) {
+      if (!_shown(piece, moment, motion)) continue;
+      final Rect box;
+      if (piece.clock case final clock?) {
+        final reach =
+            math.max(clock.hour.height, clock.minute.height) +
+            math.max(clock.hour.width, clock.minute.width) +
+            4;
+        box = Rect.fromCircle(center: clock.centre, radius: reach);
+      } else {
+        final picture = _pictureOf(piece, moment);
+        if (picture == null) continue;
+        final ink = picture.inkIn(piece.at ?? Offset.zero & decor.size);
+        final pose = piece.move?.poseAt(seconds, motion) ?? DecorPose.rest;
+        final matrix = pose.matrixAbout(
+          piece.move?.originX ?? 0,
+          piece.move?.originY ?? 0,
+        );
+        var placed = ink;
+        if (matrix != null) {
+          final corners = [
+            for (final corner in [
+              ink.topLeft,
+              ink.topRight,
+              ink.bottomLeft,
+              ink.bottomRight,
+            ])
+              Offset(
+                matrix[0] * corner.dx + matrix[4] * corner.dy + matrix[12],
+                matrix[1] * corner.dx + matrix[5] * corner.dy + matrix[13],
+              ),
+          ];
+          placed = Rect.fromLTRB(
+            corners.map((corner) => corner.dx).reduce(math.min),
+            corners.map((corner) => corner.dy).reduce(math.min),
+            corners.map((corner) => corner.dx).reduce(math.max),
+            corners.map((corner) => corner.dy).reduce(math.max),
+          );
+        }
+        final clip = piece.clip;
+        box = clip == null ? placed : placed.intersect(clip);
+        if (box.isEmpty) continue;
+      }
+      final left = layout.left(piece.anchor);
+      final top = layout.top(piece.anchor);
+      add(
+        Rect.fromLTRB(
+          left + box.left * layout.scale,
+          top + box.top * layout.scale,
+          left + box.right * layout.scale,
+          top + box.bottom * layout.scale,
+        ).inflate(2),
+      );
+    }
+    return bounds;
   }
 
   void _paintClock(
@@ -1143,8 +1332,17 @@ class DecorPainting {
     ], true);
   }
 
-  void _paintLight(Canvas canvas, DayMoment moment, bool opaqueUnder) {
+  // The light of [moment] over the whole frame; or, [atop], only on what a
+  // layer of live pieces holds, each of its steps keeping the opacity of
+  // the pixel it is laid on ([paintLiveLit]).
+  void _paintLight(
+    Canvas canvas,
+    DayMoment moment,
+    bool opaqueUnder, {
+    bool atop = false,
+  }) {
     final frame = Offset.zero & layout.frame;
+    final over = atop ? BlendMode.srcATop : BlendMode.srcOver;
     final lamp = decor.lamp;
     final lit = lamp != null && lamp.moments.contains(moment);
     final beam = lit ? _beam(lamp) : null;
@@ -1164,6 +1362,7 @@ class DecorPainting {
         canvas.drawRect(
           frame,
           Paint()
+            ..blendMode = over
             ..shader = ui.Gradient.linear(
               frame.center - direction * half,
               frame.center + direction * half,
@@ -1179,7 +1378,14 @@ class DecorPainting {
           ..fillType = PathFillType.evenOdd
           ..addRect(frame);
         if (beam != null) shade.addPath(beam, Offset.zero);
-        canvas.drawPath(shade, veilShadePaint(multiply, onOpaque: opaqueUnder));
+        // On a layer, modulate multiplies the colours of each pixel and
+        // keeps its opacity: the shade of an opaque pixel, partly laid.
+        canvas.drawPath(
+          shade,
+          atop
+              ? _modulating(multiply)
+              : veilShadePaint(multiply, onOpaque: opaqueUnder),
+        );
       }
     }
     if (!lit || beam == null) return;
@@ -1188,6 +1394,7 @@ class DecorPainting {
     canvas.drawPath(
       beam,
       Paint()
+        ..blendMode = over
         ..shader = ui.Gradient.radial(
           bulb,
           280 * scale,
@@ -1220,6 +1427,7 @@ class DecorPainting {
       bulb,
       radius + reach * scale,
       Paint()
+        ..blendMode = over
         ..shader = ui.Gradient.radial(
           bulb,
           radius + reach * scale,
@@ -1232,12 +1440,15 @@ class DecorPainting {
     canvas.drawCircle(
       bulb,
       radius + 2 * scale,
-      Paint()..color = const Color(0xfff4b942),
+      Paint()
+        ..blendMode = over
+        ..color = const Color(0xfff4b942),
     );
     canvas.drawCircle(
       bulb,
       radius,
       Paint()
+        ..blendMode = over
         ..shader = ui.Gradient.radial(
           bulb + Offset(-.2 * radius, -.3 * radius),
           radius * 1.3,

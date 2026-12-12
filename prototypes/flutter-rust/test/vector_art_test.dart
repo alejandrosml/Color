@@ -289,6 +289,69 @@ void main() {
     final catalog = VectorArtCatalog.parse(text);
     expect(catalog.keys, ['one', 'two']);
     expect(VectorPicture.parseEach(''), isEmpty);
+    // Each picture is read at its first demand (Color 1.4); the keys keep
+    // the order of the text, whatever was asked for first.
+    final asked = VectorArtCatalog.parse(text);
+    expect(asked['two'], isNotNull);
+    expect(asked['two'], same(asked['two']));
+    expect(asked['broken'], isNull);
+    expect(asked['cut'], isNull);
+    expect(asked['nothing'], isNull);
+    expect(asked.keys, ['one', 'two']);
+    // A key that comes again: its last picture that can be read.
+    final again = VectorArtCatalog.parse(
+      'P one 10 10\n$good'
+      'P one 20 20\n$good'
+      'P two 10 10\n$good'
+      'P two 30 30\nD f #12345,n - M 0 0\nX\n',
+    );
+    expect(again['one']!.width, 20);
+    expect(again['two']!.width, 10);
+    expect(again.keys, ['one', 'two']);
+  });
+
+  test('where a picture paints: its outlines, their strokes, their groups', () {
+    // A rectangle, and half of its stroke around it.
+    final framed = _picture(
+      '<rect x="20" y="30" width="40" height="10" fill="#ff0000" '
+      'stroke="#0000ff" stroke-width="4"/>',
+    );
+    expect(framed.inkBounds, const Rect.fromLTRB(18, 28, 62, 42));
+    // Moved and made smaller by its group.
+    expect(
+      _picture(
+        '<g transform="translate(10 5)"><rect x="20" y="30" width="40" '
+        'height="10"/></g>',
+      ).inkBounds,
+      const Rect.fromLTRB(30, 35, 70, 45),
+    );
+    expect(
+      _picture(
+        '<g transform="scale(.5)"><rect x="20" y="30" width="40" '
+        'height="10"/></g>',
+      ).inkBounds,
+      const Rect.fromLTRB(10, 15, 30, 20),
+    );
+    // What lies beyond its edges is not painted.
+    expect(
+      _picture('<rect x="80" y="70" width="50" height="50"/>').inkBounds,
+      const Rect.fromLTRB(80, 70, 100, 100),
+    );
+    // A picture that paints nothing: the whole of it.
+    expect(
+      VectorPicture.parseAll('P vide 40 20\nX\n').single.inkBounds,
+      const Rect.fromLTRB(0, 0, 40, 20),
+    );
+    // Painted in a box twice as wide: as large as the box allows, in its
+    // middle, as paint lays it.
+    expect(
+      framed.inkIn(const Rect.fromLTWH(0, 0, 200, 100)),
+      const Rect.fromLTRB(68, 28, 112, 42),
+    );
+    expect(
+      framed.inkIn(const Rect.fromLTWH(10, 10, 50, 50)),
+      const Rect.fromLTRB(19, 24, 41, 31),
+    );
   });
 
   test('a line has no inside, whatever its fill says', () async {

@@ -97,14 +97,23 @@ Future<InkMask> renderInkMask(
     if (data == null || data.lengthInBytes != width * height * 4) {
       throw StateError('Le moteur n’a pas pu lire le dessin.');
     }
-    final rgba = data.buffer.asUint8List(
-      data.offsetInBytes,
-      data.lengthInBytes,
-    );
     final mask = Uint8List(width * height);
-    for (var i = 0, a = 3; i < mask.length; i++, a += 4) {
-      final alpha = rgba[a];
-      mask[i] = alpha >= 128 ? 255 : alpha * 2;
+    if (data.offsetInBytes % 4 == 0 && Endian.host == Endian.little) {
+      // A pixel a word: its alpha is the highest byte (Color 1.4).
+      final words = data.buffer.asUint32List(data.offsetInBytes, mask.length);
+      for (var i = 0; i < mask.length; i++) {
+        final alpha = words[i] >>> 24;
+        mask[i] = alpha >= 128 ? 255 : alpha << 1;
+      }
+    } else {
+      final rgba = data.buffer.asUint8List(
+        data.offsetInBytes,
+        data.lengthInBytes,
+      );
+      for (var i = 0, a = 3; i < mask.length; i++, a += 4) {
+        final alpha = rgba[a];
+        mask[i] = alpha >= 128 ? 255 : alpha * 2;
+      }
     }
     final kept = keepImage ? image : null;
     if (keepImage) image = null;

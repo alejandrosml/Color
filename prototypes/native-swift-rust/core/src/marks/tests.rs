@@ -24,6 +24,7 @@ fn marks_of(points: &[EpPoint], pressures: &[u8], tool: u32, seed: u32, from: us
             rgb: 0x00c0_4020,
             tool,
             seed,
+            travelled: None,
         },
         from,
         &mut out,
@@ -235,6 +236,7 @@ fn a_very_long_stroke_stops_adding_marks_at_the_bound() {
             rgb: 0,
             tool: TOOL_AIRBRUSH,
             seed: 1,
+            travelled: None,
         },
         0,
         &mut out,
@@ -275,6 +277,7 @@ fn a_stroke_takes_a_bounded_number_of_steps() {
         rgb: 0,
         tool: TOOL_BRICKS,
         seed: 1,
+        travelled: None,
     };
     let mut visits = 0u64;
     steps(&stroke, 0.25, 0, |_, _, _, _| {
@@ -410,4 +413,227 @@ fn the_c_contract_gives_an_object_its_marks_or_none() {
 
 fn marks_of_object(doc: &Owned, index: usize) -> Marks {
     of_object(&doc.doc().strokes[index]).unwrap()
+}
+
+/// The marks of the C contract for a stroke: those of ep_stroke_marks for
+/// all the points, or of ep_live_stroke_marks for the stroke being drawn.
+fn asked(
+    ask: &mut dyn FnMut(*mut EpMark, usize, *mut EpPoint, usize, *mut usize, *mut usize) -> i32,
+) -> (Vec<EpMark>, Vec<(u32, u32)>) {
+    let (mut marks, mut points) = (0usize, 0usize);
+    let first = ask(
+        ptr::null_mut(),
+        0,
+        ptr::null_mut(),
+        0,
+        &mut marks,
+        &mut points,
+    );
+    assert!(first == 0 || first == INVALID, "{first}");
+    let mut out_marks = vec![
+        EpMark {
+            shape: 0,
+            rgb: 0,
+            alpha: 0,
+            group: 0,
+            first: 0,
+            count: 0,
+            radius: 0.0,
+        };
+        marks
+    ];
+    let mut out_points = vec![point(0.0, 0.0); points];
+    let (mut again_marks, mut again_points) = (0usize, 0usize);
+    let status = ask(
+        out_marks.as_mut_ptr(),
+        marks,
+        out_points.as_mut_ptr(),
+        points,
+        &mut again_marks,
+        &mut again_points,
+    );
+    assert_eq!(status, 0);
+    assert_eq!((again_marks, again_points), (marks, points));
+    (
+        out_marks,
+        out_points
+            .iter()
+            .map(|p| (p.x.to_bits(), p.y.to_bits()))
+            .collect(),
+    )
+}
+
+#[test]
+fn the_stroke_being_drawn_gives_the_marks_of_all_its_points() {
+    // Color 1.4: the core keeps the stroke being drawn; each sample brings
+    // its new points alone. Every tool, three widths, with and without the
+    // pressures of a stylus, points coming one to five at a time: after each
+    // sample, the marks of the new segments are those that ep_stroke_marks
+    // gives for all the points, bit for bit, and so are all the marks.
+    let mut draw = Draw::at(7, 0, 99);
+    let mut compared = 0;
+    for tool in [
+        TOOL_ROUND,
+        TOOL_CALLIGRAPHY,
+        TOOL_CHALK,
+        TOOL_AIRBRUSH,
+        TOOL_RAINBOW,
+        TOOL_GRASS,
+        TOOL_BRICKS,
+        TOOL_CONFETTI,
+    ] {
+        for width in [3.0f32, 14.0, 40.0] {
+            for pressed in [false, true] {
+                if tool == TOOL_ROUND && !pressed {
+                    continue; // painted as a line: no marks
+                }
+                let count = 120;
+                let mut points = Vec::new();
+                let mut pressures = Vec::new();
+                let (mut x, mut y) = (200.0f32, 300.0f32);
+                for _ in 0..count {
+                    x += draw.between(-2.0, 9.0);
+                    y += draw.between(-6.0, 6.0);
+                    points.push(point(x, y));
+                    pressures.push(1 + draw.below(255) as u8);
+                }
+                let live = ep_live_stroke_new(width, 0x0034_8a5c, tool, 4242, u32::from(pressed));
+                assert!(!live.is_null());
+                let mut sent = 0;
+                while sent < count {
+                    let take = (1 + draw.below(5) as usize).min(count - sent);
+                    let pressure = if pressed {
+                        pressures[sent..].as_ptr()
+                    } else {
+                        ptr::null()
+                    };
+                    assert_eq!(
+                        unsafe {
+                            ep_live_stroke_add(live, points[sent..].as_ptr(), pressure, take)
+                        },
+                        0
+                    );
+                    // The segments that had their marks, as the studio asks.
+                    let from = sent.saturating_sub(1);
+                    sent += take;
+                    let whole = if pressed {
+                        pressures.as_ptr()
+                    } else {
+                        ptr::null()
+                    };
+                    for from in [from, 0] {
+                        let expected = asked(&mut |m, mc, p, pc, nm, np| unsafe {
+                            ep_stroke_marks(
+                                points.as_ptr(),
+                                sent,
+                                whole,
+                                width,
+                                0x0034_8a5c,
+                                tool,
+                                4242,
+                                from,
+                                m,
+                                mc,
+                                p,
+                                pc,
+                                nm,
+                                np,
+                            )
+                        });
+                        let got = asked(&mut |m, mc, p, pc, nm, np| unsafe {
+                            ep_live_stroke_marks(live, from, m, mc, p, pc, nm, np)
+                        });
+                        assert_eq!(
+                            got, expected,
+                            "tool {tool}, width {width}, {sent} points from {from}"
+                        );
+                        compared += 1;
+                    }
+                }
+                unsafe { ep_live_stroke_free(live) };
+            }
+        }
+    }
+    assert!(compared > 1000, "{compared}");
+}
+
+#[test]
+fn the_stroke_being_drawn_refuses_what_is_not_one() {
+    assert!(ep_live_stroke_new(10.0, 0, 999, 1, 0).is_null());
+    assert!(ep_live_stroke_new(0.0, 0, TOOL_CHALK, 1, 0).is_null());
+    assert!(ep_live_stroke_new(10.0, 0x0100_0000, TOOL_CHALK, 1, 0).is_null());
+    assert!(ep_live_stroke_new(10.0, 0, TOOL_CHALK, 1, 2).is_null());
+    let live = ep_live_stroke_new(10.0, 0, TOOL_CHALK, 1, 0);
+    let points = [point(1.0, 2.0), point(5.0, 6.0)];
+    let pressures = [9u8, 9];
+    unsafe {
+        // Nothing yet: no marks to give.
+        assert_eq!(
+            ep_live_stroke_marks(
+                live,
+                0,
+                ptr::null_mut(),
+                0,
+                ptr::null_mut(),
+                0,
+                ptr::null_mut(),
+                ptr::null_mut()
+            ),
+            INVALID
+        );
+        assert_eq!(
+            ep_live_stroke_add(ptr::null_mut(), points.as_ptr(), ptr::null(), 2),
+            INVALID
+        );
+        assert_eq!(
+            ep_live_stroke_add(live, ptr::null(), ptr::null(), 2),
+            INVALID
+        );
+        assert_eq!(
+            ep_live_stroke_add(live, points.as_ptr(), ptr::null(), 0),
+            INVALID
+        );
+        // Pressures given to a stroke made without them.
+        assert_eq!(
+            ep_live_stroke_add(live, points.as_ptr(), pressures.as_ptr(), 2),
+            INVALID
+        );
+        assert_eq!(ep_live_stroke_add(live, points.as_ptr(), ptr::null(), 2), 0);
+        // No more points in all than a stroke may have.
+        let many = vec![point(3.0, 3.0); MAX_STROKE_POINTS - 1];
+        assert_eq!(
+            ep_live_stroke_add(live, many.as_ptr(), ptr::null(), many.len()),
+            INVALID
+        );
+        assert_eq!(
+            ep_live_stroke_add(live, many.as_ptr(), ptr::null(), many.len() - 1),
+            0
+        );
+        assert_eq!(
+            ep_live_stroke_marks(
+                ptr::null_mut(),
+                0,
+                ptr::null_mut(),
+                0,
+                ptr::null_mut(),
+                0,
+                ptr::null_mut(),
+                ptr::null_mut()
+            ),
+            INVALID
+        );
+        ep_live_stroke_free(live);
+        ep_live_stroke_free(ptr::null_mut());
+        // A stroke made with pressures wants them.
+        let pressed = ep_live_stroke_new(10.0, 0, TOOL_ROUND, 1, 1);
+        assert_eq!(
+            ep_live_stroke_add(pressed, points.as_ptr(), ptr::null(), 2),
+            INVALID
+        );
+        assert_eq!(
+            ep_live_stroke_add(pressed, points.as_ptr(), pressures.as_ptr(), 2),
+            0
+        );
+        ep_live_stroke_free(pressed);
+    }
 }

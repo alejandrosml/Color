@@ -32,6 +32,7 @@ import 'package:flutter/scheduler.dart';
 
 import 'decor.dart';
 import 'decor_motion.dart';
+import 'decor_rest.dart';
 import 'french.dart';
 import 'galets.dart';
 import 'language.dart';
@@ -64,6 +65,11 @@ Duration? debugDecorBeat;
 /// tests: once per frame, universe and moment, never per image.
 @visibleForTesting
 int debugDecorStillImages = 0;
+
+/// How many images a decor made while it moved, for the tests: one each
+/// time its pieces went far enough to be seen (Color 1.4).
+@visibleForTesting
+int debugDecorMovingImages = 0;
 
 /// The decor of a universe in the frame of the sheet.
 class DecorView extends StatefulWidget {
@@ -162,6 +168,15 @@ class DecorView extends StatefulWidget {
   /// the images take too long to make ([slowerPeriods]).
   static const period = Duration(milliseconds: 33);
 
+  /// How far, in pixels of the screen, a piece moves before the decor is
+  /// painted again (Color 1.4): less than half a pixel between two images
+  /// is not seen as a step.
+  static const visibleTravel = .4;
+
+  /// The longest a moving decor goes without a new image, however little
+  /// its pieces moved: two images a second at the least.
+  static const longestStill = Duration(milliseconds: 500);
+
   /// The slower beats, for a machine that cannot make thirty images of a
   /// decor a second: fifteen, then ten.
   static const slowerPeriods = [
@@ -174,9 +189,19 @@ class DecorView extends StatefulWidget {
 }
 
 class _DecorViewState extends State<DecorView> with WidgetsBindingObserver {
-  /// Seconds of movement since the decor appeared: they stand still while
-  /// nothing moves.
+  /// Seconds of movement since the decor appeared, at the last image: they
+  /// stand still while nothing moves.
   final _seconds = ValueNotifier<double>(0);
+
+  /// Seconds of movement since the decor appeared, now. An image is made
+  /// again only when the pieces have moved enough since the last one to be
+  /// seen (Color 1.4): [_seconds] catches up then.
+  double _clock = 0;
+
+  /// What the last layout laid, and the pixels of the screen per logical
+  /// pixel then: how far a piece travels on the screen.
+  DecorPainting? _painting;
+  double _pixelRatio = 1;
 
   /// Counts the minutes that pass: the clock and the light follow.
   final _minutes = ValueNotifier<int>(0);
@@ -206,6 +231,8 @@ class _DecorViewState extends State<DecorView> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    DecorRest.instance.attach();
+    DecorRest.instance.changes.addListener(_restChanged);
     final state = WidgetsBinding.instance.lifecycleState;
     _inFront = state == null || state == AppLifecycleState.resumed;
     if (!_shown) {
@@ -276,8 +303,28 @@ class _DecorViewState extends State<DecorView> with WidgetsBindingObserver {
     _whole.drop();
   }
 
+  // Two minutes without a gesture, or the system saving energy, or the
+  // end of either: the decor stops where it is, or goes on from there.
+  void _restChanged() {
+    if (!mounted) return;
+    _moving?.cancel();
+    _moving = null;
+    setState(() {});
+    _settle();
+  }
+
+  /// Around the sheet, the decor stands still where it is after two
+  /// minutes without a gesture, and while the system saves energy (Color
+  /// 1.4, decor_rest.dart). The one that is looked at does not.
+  bool get _standsStill {
+    final rest = DecorRest.instance;
+    return widget.sheetAtRest != null && (rest.idle.value || rest.saving.value);
+  }
+
   @override
   void dispose() {
+    DecorRest.instance.changes.removeListener(_restChanged);
+    DecorRest.instance.detach();
     WidgetsBinding.instance.removeObserver(this);
     if (_timed) SchedulerBinding.instance.removeTimingsCallback(_timings);
     _moving?.cancel();
@@ -294,6 +341,7 @@ class _DecorViewState extends State<DecorView> with WidgetsBindingObserver {
       _inFront &&
       !_calm &&
       !debugDecorStill &&
+      !_standsStill &&
       widget.motion.moves &&
       widget.decor.hasMovement;
 
@@ -301,12 +349,36 @@ class _DecorViewState extends State<DecorView> with WidgetsBindingObserver {
   // of Color of the moment.
   void _settle() {
     if (_moves) {
-      final period = debugDecorBeat ?? _period;
+      // Looked at while the system saves energy: the slowest beat.
+      final saving = DecorRest.instance.saving.value;
+      final slowest = DecorView.slowerPeriods.last;
+      final period =
+          debugDecorBeat ?? (saving && _period < slowest ? slowest : _period);
       _moving ??= Timer.periodic(period, (_) {
         // A gesture on the sheet: the decor waits where it is.
         final rests = widget.resting?.call() ?? false;
         _rests.value = rests;
-        if (!rests) _seconds.value += period.inMicroseconds / 1e6;
+        if (rests) return;
+        _clock += period.inMicroseconds / 1e6;
+        // A new image only when it would show something: a piece moved by
+        // [visibleTravel] pixels of the screen or more since the last one.
+        // A decor whose pieces only sway makes a few images a second, and
+        // none near the ends of a sway, where they hardly move (Color 1.4).
+        // Never more than half a second without one, whatever moves.
+        final painting = _painting;
+        if (painting == null ||
+            _clock - _seconds.value >=
+                DecorView.longestStill.inMicroseconds / 1e6 ||
+            painting.travel(
+                      _seconds.value,
+                      _clock,
+                      widget.motion,
+                      DayMoment.at(_now()),
+                    ) *
+                    _pixelRatio >=
+                DecorView.visibleTravel) {
+          _seconds.value = _clock;
+        }
       });
       if (!_timed) {
         _timed = true;
@@ -353,6 +425,8 @@ class _DecorViewState extends State<DecorView> with WidgetsBindingObserver {
         decor,
         widget.layoutIn(constraints.biggest),
       );
+      _painting = painting;
+      _pixelRatio = MediaQuery.devicePixelRatioOf(context);
       return CustomPaint(
         key: const Key('decor'),
         size: constraints.biggest,
@@ -369,7 +443,7 @@ class _DecorViewState extends State<DecorView> with WidgetsBindingObserver {
           now: _now,
           still: _still,
           whole: _whole,
-          pixelRatio: MediaQuery.devicePixelRatioOf(context),
+          pixelRatio: _pixelRatio,
         ),
       );
     },
@@ -515,17 +589,16 @@ class _DecorPainter extends CustomPainter {
       pixelRatio,
       (painting.decor, layout, moment),
       painting.decor.top,
-      (canvas) => painting.paintStill(canvas, moment),
+      // With the light of the moment (Color 1.4): at each image only the
+      // live pieces are lit, where they are.
+      (canvas) => painting.paintStillLit(canvas, moment),
       onMade: () => debugDecorStillImages++,
     );
-    // Always over the image of the still pieces, which lets nothing
-    // through: the shade of a veil is laid at less cost.
-    void live(Canvas canvas) => painting.paintLive(
+    void live(Canvas canvas) => painting.paintLiveLit(
       canvas,
       seconds: seconds.value,
       time: time,
       motion: motion,
-      opaqueUnder: kept != null,
     );
     if (!moves || resting.value) {
       // At rest: the whole decor, its light too, is one image; every
@@ -551,6 +624,7 @@ class _DecorPainter extends CustomPainter {
       if (image != null) whole.lay(canvas, image, pixelRatio);
     } else {
       // It moves: the image of what does not is not made again.
+      debugDecorMovingImages++;
       whole.drop();
       if (kept != null) still.lay(canvas, kept, pixelRatio);
       live(canvas);

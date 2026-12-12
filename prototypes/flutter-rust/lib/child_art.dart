@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import 'baked_pictures.dart';
 import 'tool_pictures.dart';
 import 'vector_art.dart';
 
@@ -107,7 +108,7 @@ class EduIllustration extends StatelessWidget {
     child: IgnorePointer(
       child: SizedBox.square(
         dimension: size,
-        child: CustomPaint(painter: _EduArtPainter(art)),
+        child: CustomPaint(painter: _EduArtPainter(art, pixelRatioOf(context))),
       ),
     ),
   );
@@ -136,8 +137,12 @@ class ShapeMarkColours {
 }
 
 class _EduArtPainter extends CustomPainter {
-  const _EduArtPainter(this.art);
+  const _EduArtPainter(this.art, [this.pixelRatio = 1]);
   final EduArt art;
+
+  /// The pixels of the screen per logical pixel: the picture of the core is
+  /// laid from an image made at that density (Color 1.4, baked_pictures.dart).
+  final double pixelRatio;
 
   static const ink = Color(0xff293d4b);
   static const teal = Color(0xff43ac9c);
@@ -267,8 +272,14 @@ class _EduArtPainter extends CustomPainter {
     // no catalogue.
     final picture = VectorArtCatalog.instance?[art.svgKey];
     if (picture != null) {
-      picture.paint(canvas, const Rect.fromLTWH(0, 0, 64, 64));
       canvas.restore();
+      BakedPictures.paint(canvas, picture, Offset.zero & size, pixelRatio, (
+        canvas,
+        size,
+      ) {
+        canvas.scale(size.width / 64, size.height / 64);
+        picture.paint(canvas, const Rect.fromLTWH(0, 0, 64, 64));
+      });
       return;
     }
     switch (art) {
@@ -345,9 +356,6 @@ class _EduArtPainter extends CustomPainter {
     canvas.restore();
   }
 
-
-
-
   // Three sheets laid on top of each other, the top one in front.
   void _layers(Canvas canvas) {
     Path sheet(double top) => Path()
@@ -360,7 +368,6 @@ class _EduArtPainter extends CustomPainter {
     _shape(canvas, sheet(19), sunshine);
     _shape(canvas, sheet(7), coral);
   }
-
 
   // Two drawings kept one behind the other: the album of saved pictures.
   void _gallery(Canvas canvas) {
@@ -399,10 +406,6 @@ class _EduArtPainter extends CustomPainter {
       _stroke(purple, 3),
     );
   }
-
-
-
-
 
   void _page(Canvas canvas) {
     _shape(
@@ -593,5 +596,5 @@ class _EduArtPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _EduArtPainter oldDelegate) =>
-      oldDelegate.art != art;
+      oldDelegate.art != art || oldDelegate.pixelRatio != pixelRatio;
 }

@@ -85,6 +85,63 @@ void main() {
     }
   }, skip: !available);
 
+  test('the trait kept by the core gives the marks of all its points', () {
+    // Color 1.4: the studio sends each sample's new points alone.
+    final points = wave(60);
+    final pressures = [for (var i = 0; i < 60; i++) 20 + i * 3];
+    for (final (tool, pressed) in [
+      (BrushTool.chalk, false),
+      (BrushTool.airbrush, true),
+      (BrushTool.round, true),
+      (BrushTool.rainbow, false),
+    ]) {
+      final live = RustDocument.liveStroke(
+        width: 10,
+        rgb: 0x2a7f62,
+        tool: tool,
+        seed: 31,
+        pressed: pressed,
+      )!;
+      try {
+        var marked = 0;
+        for (var count = 1; count <= 60; count += 1 + count % 3) {
+          final some = points.sublist(0, count);
+          expect(live.addFrom(some, pressed ? pressures : null), isTrue);
+          expect(live.length, count);
+          final from = count == 1 ? 0 : marked;
+          final kept = live.marks(from)!;
+          final whole = RustDocument.strokeMarks(
+            some,
+            pressures: pressed
+                ? Uint8List.fromList(pressures.sublist(0, count))
+                : null,
+            width: 10,
+            rgb: 0x2a7f62,
+            tool: tool,
+            seed: 31,
+            from: from,
+          )!;
+          expect(kept.points, whole.points, reason: '$tool, $count points');
+          expect(kept.radii, whole.radii, reason: '$tool');
+          expect(kept.rgbs, whole.rgbs, reason: '$tool');
+          expect(kept.alphas, whole.alphas, reason: '$tool');
+          marked = count - 1;
+        }
+        // Sent again, nothing changes; a trait made with pressures wants
+        // them.
+        expect(live.addFrom(points.sublist(0, live.length)), isTrue);
+        if (pressed) expect(live.addFrom(wave(70)), isFalse);
+      } finally {
+        live.dispose();
+      }
+    }
+    // A round trait without pressures is painted as a line: nothing kept.
+    expect(
+      RustDocument.liveStroke(width: 10, rgb: 0, tool: BrushTool.round),
+      isNull,
+    );
+  }, skip: !available);
+
   test('a gradient is painted through Oklab, and undone in one step', () {
     final document = RustDocument();
     try {

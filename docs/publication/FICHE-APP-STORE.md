@@ -2,9 +2,9 @@
 
 Une seule fiche dans App Store Connect pour le Mac, l'iPhone et l'iPad : les trois portent l'identifiant `fr.aisml.color`. Les textes sont en français ; jusqu'à la 1.0.1, Color n'existe qu'en français. La 1.1 parle aussi anglais : sa fiche reçoit une localisation anglaise, prête plus bas.
 
-## Où en est la fiche (9 décembre 2026, 23 h 15)
+## Où en est la fiche (12 décembre 2026, 10 h 10)
 
-**La 1.3.0 (44) est envoyée à la vérification d'Apple, pour le Mac et pour l'iPhone et l'iPad** : « en attente de vérification », publication automatique dès l'accord, avec l'accord du propriétaire (« Oui, dans les deux boutiques »). Le 9 décembre : les builds 44 envoyés par « Envoyer Color vers l'App Store » (Mac à 23 h 05, iPhone et iPad à 23 h 09, « VALID ») ; les deux versions 1.3.0 créées et remplies par `app_store_connect.py preparer --fiche` (les textes de « La version 1.3 », plus bas, en `fr-FR`, `en-US` et `en-GB`) ; envoyées par `envoyer --accord-du-proprietaire` vers 23 h 15. Les captures restent celles de la 1.2 : la 1.3 n'y change que les petites icônes des outils. **La 1.2.0 (43) reste publiée partout** jusqu'à l'accord.
+**La 1.3.0 (44) est acceptée par Apple et publiée partout** : pour l'iPhone et l'iPad (« prête pour la distribution », constaté le 10 décembre à 18 h 07), puis pour le Mac (vérifiée le 11 décembre, constatée publiée le 12 décembre à 10 h 07). Les deux ont été envoyées avec leurs captures, avec l'accord du propriétaire (« Oui, dans les deux boutiques »). Le 9 décembre : les builds 44 envoyés par « Envoyer Color vers l'App Store » (Mac à 23 h 05, iPhone et iPad à 23 h 09, « VALID ») ; les deux versions 1.3.0 créées et remplies par `app_store_connect.py preparer --fiche` (les textes de « La version 1.3 », plus bas, en `fr-FR`, `en-US` et `en-GB`) ; envoyées par `envoyer --accord-du-proprietaire` vers 23 h 15, d'abord avec les captures de la 1.2. Puis, à la demande du propriétaire (« mets à jour les 2 choses qui restent en 1.2 ») : les deux versions reprises de la vérification par `retirer --accord-du-proprietaire` avant qu'Apple ne la commence, **les 45 captures de la 1.3** chargées par `captures` (Mac : 5 par langue ; iPhone et iPad 13 pouces : 5 et 5 par langue ; voir « Les captures d'écran »), et les deux versions renvoyées par `envoyer --accord-du-proprietaire` à 23 h 32. La 1.2.0 (43) est remplacée partout.
 
 **La 1.2.0 (43), 16 novembre : envoyée à la vérification d'Apple, pour le Mac et pour l'iPhone et l'iPad**, en publication automatique dès l'accord ; acceptée et publiée depuis. Le 16 novembre : les builds 43 envoyés par « Envoyer Color vers l'App Store » (Mac à 22 h 32, iPhone et iPad à 22 h 35, « VALID » aussitôt) ; les deux versions 1.2.0 créées et remplies par la clé d'API (`app_store_connect.py preparer --fiche`) — description, nouveautés, texte promotionnel, mots-clés et adresses en `fr-FR`, `en-US` et `en-GB`, notes pour la vérification, copyright —, les 45 captures chargées par `captures` (Mac : 5 par langue ; iPhone et iPad 13 pouces : 5 et 5 par langue) ; envoyées à la vérification par `envoyer --accord-du-proprietaire` à 22 h 46 et 22 h 47. **La 1.1.1 (42) reste publiée partout** jusqu'à l'accord.
 
@@ -398,6 +398,96 @@ En anglais, pour le relecteur d'Apple ; sur la page du Mac, « the device » dev
 > Color is a drawing app for children, in French and English: it follows the language of the device, or the one chosen in the options. It has no account, no in-app purchase, no advertising, no analytics and no network access: nothing leaves the device.
 >
 > Version 1.3 brings a new eraser, which rubs out only where it passes, in three sizes (the size button beside the tools), redrawn tools, and new recorded sounds for every tool, heard while the hand moves (they can be turned off in the options). The tools and the colours are on a line at the bottom of the screen (on an iPhone, on two rails beside the sheet, the rest in a drawer). “My drawing”, the golden card at the top left, opens New, Open, My drawings, On a picture, Export, Print, Help, Options and About. “Worlds”, beside it, dresses the studio in one of ten worlds; on a computer, a scenery surrounds the sheet. On an iPhone or an iPad, a world is watched full screen with “Watch”, under each world in “Choose your world”; “← My drawing” brings the sheet back.
+>
+> To try it: choose a tool at the bottom (brush, shapes, stamps, text, eraser, paint pot), pick a colour and draw on the sheet. A long press on a colour opens its shades. A double click, or a long press, on a thing of the scenery shows a small card with its name and one or two lines; it has no link. “My drawing” → “New” offers colouring pages: choose one, then colour its zones with the paint pot (“Fill”). The film button at the top replays the drawing (“Watch your drawing again”). “Save” keeps it; “My drawings” lists saved drawings. “Print” opens the system’s print panel.
+>
+> The options (“My drawing” → “Options”) are for adults: interface level, world and movement of the scenery, sounds, printing, accessibility, and “Every colour, for older children” (the gradient, the eyedropper and the mixer). By default they open directly. When the option “Guard the options with a sum” is on, a multiplication of the tables from 6 to 9 is asked first: the answer is the product of the two numbers shown.
+>
+> Color has no link out of the app and no purchase. “Open”, “On a picture” and “Export” use the system’s file panels, which stay inside the app; saving keeps the drawing in the app’s own folder, and printing uses the system’s print panel. The time of the device is read only to light the desk scenery; it is neither kept nor sent.
+>
+> The privacy policy is also in the app: “My drawing” → “About” → “Privacy”. Interface names above are the English ones; in French: « Mon dessin », « Univers », « Regarder », « Nouveau », « Remplir », « Enregistrer », « Mes dessins », « Imprimer », « Options », « À propos » → « Confidentialité ».
+
+## La version 1.4 (prête à coller)
+
+Version **1.4.0**, build **45**, pour le Mac et pour l'iPhone et l'iPad (iOS et iPadOS 16 au moins) ; publication automatique dès l'accord d'Apple, comme les précédentes ; copyright « 2026 Alejandro San Martin Lamas ». Les pages `fr-FR`, `en-US` et `en-GB`. `app_store_connect.py preparer --fiche` lit chaque bloc par son titre : ne pas changer les titres.
+
+Ce que la 1.4 change dans la fiche : **les nouveautés seulement** — Color plus rapide, plus légère et plus douce pour la batterie (la revue des performances de décembre 2026). La description et le texte promotionnel sont ceux de la 1.3, toujours vrais ; les captures de la 1.3 restent (rien de ce qu'elles montrent n'a changé).
+
+### Description de la 1.4 (fr-FR)
+
+> Color est un petit atelier de dessin pour les enfants. Tout y est grand, simple et bien rangé, pour dessiner sans avoir besoin de lire.
+>
+> • Le pinceau à cinq pointes, les lignes, les rectangles, les ovales et six autres formes, l’aimant qui redresse une forme dessinée à main levée, le texte, la gomme en trois tailles et le pot de peinture.
+> • La magie : des arcs-en-ciel, de l’herbe, des briques, des confettis, et un miroir qui dessine deux fois.
+> • Des tampons à poser, à tourner et à colorier.
+> • Douze pages à colorier, dessinées pour Color : le bateau, le chat, le dinosaure, la tortue…
+> • Dix couleurs, et leurs nuances d’un appui long.
+> • Dix univers pour habiller l’atelier : le bureau près de la fenêtre, sous la mer, l’espace, la forêt, la campagne, la ville, la montagne, la savane… Le décor bouge doucement, et un double-clic sur une chose dit son nom.
+> • « Revoir ton dessin » : le film de ton dessin qui se refait tout seul, trait après trait.
+> • « Mes dessins » garde chaque dessin enregistré, pour le reprendre plus tard, et les montre en diaporama.
+> • Annuler et rétablir, autant de fois qu’il faut.
+> • Imprimer, et exporter ton dessin en image.
+>
+> Pour les adultes, les options règlent ce que Color montre : une interface très simplifiée pour les tout-petits, une interface moyenne, ou tout Color avec les calques ; l’univers et le mouvement du décor ; et « Toutes les couleurs, pour les grands » : le dégradé, la pipette et le mélange des couleurs. On peut aussi couper les sons ou l’impression, dessiner sans tenir le bouton, régler le toucher, calmer le trait d’une main qui tremble, déplacer un pointeur au clavier ou à la manette, écrire avec un clavier à l’écran, et protéger les options par un calcul. Color parle français et anglais.
+>
+> Color ne collecte aucune donnée. Pas de publicité, pas de compte, pas d’achat, pas d’Internet : tout reste sur l’appareil.
+>
+> Color est un logiciel libre, sous licence MIT, créé par Alejandro San Martin Lamas.
+
+### Nouveautés de la 1.4 (fr-FR)
+
+> Color 1.4 : plus rapide, plus légère, et plus douce pour la batterie.
+> • Le pot de peinture remplit sa zone tout de suite, même sur un grand dessin, et l’atelier ne se fige plus pendant qu’il cherche.
+> • La gomme, « Annuler » et les changements de couleur restent vifs : seule la partie du dessin qui change est redessinée.
+> • La craie, la bombe et l’arc-en-ciel suivent la main sans ralentir, même pour un très long trait, et gardent la même allure pendant qu’on dessine et une fois le trait posé.
+> • Le décor bouge toujours doucement, mais il n’est redessiné que quand il bouge vraiment. Sur un ordinateur, celui qui entoure la feuille s’arrête quand personne n’y touche pendant deux minutes, et repart au premier geste ; il s’arrête aussi quand l’appareil économise l’énergie, et « Regarder » ralentit alors. Moins de chaleur, moins de ventilateur, plus de batterie.
+> • Color démarre un peu plus vite et prend environ un mégaoctet de moins : ses sons sont rangés en deux fois moins de place, sans rien perdre.
+
+### Texte promotionnel de la 1.4 (fr-FR)
+
+> Dessine, colorie et tamponne dans dix univers, gomme juste où tu veux, puis regarde ton dessin se refaire tout seul. Sans publicité, sans compte, sans Internet.
+
+### Description de la 1.4 (en)
+
+> Color is a little drawing studio for children. Everything in it is big, simple and tidy, so they can draw without needing to read.
+>
+> • The brush with five tips, lines, rectangles, ovals and six more shapes, the magnet that straightens a freehand shape, text, the eraser in three sizes and the paint pot.
+> • Magic: rainbows, grass, bricks, confetti, and a mirror that draws twice.
+> • Stamps to put down, turn and colour.
+> • Twelve colouring pages, drawn for Color: the boat, the cat, the dinosaur, the tortoise…
+> • Ten colours, and their shades with a long press.
+> • Ten worlds to dress the studio: the desk by the window, under the sea, space, the forest, the countryside, the city, the mountain, the savanna… The scenery moves gently, and a double click on a thing says its name.
+> • “Watch your drawing again”: the film of your drawing making itself again, line after line.
+> • “My drawings” keeps every saved drawing, to go on with it later, and shows them as a slideshow.
+> • Undo and redo, as many times as needed.
+> • Print, and export your drawing as a picture.
+>
+> For grown-ups, the options set what Color shows: a very simple interface for the youngest, a medium one, or all of Color with layers; the world and the movement of its scenery; and “Every colour, for older children”: the gradient, the eyedropper and the colour mixer. You can also turn off sounds or printing, draw without holding the button, adjust touch, steady a shaky hand, move a pointer with the keyboard or a gamepad, write with an on-screen keyboard, and guard the options with a sum. Color speaks French and English.
+>
+> Color collects no data. No ads, no account, no purchases, no Internet: everything stays on the device.
+>
+> Color is free software, under the MIT licence, created by Alejandro San Martin Lamas.
+
+### Nouveautés de la 1.4 (en)
+
+> Color 1.4: faster, lighter, and kinder to the battery.
+> • The paint pot fills its area at once, even on a big drawing, and the studio no longer freezes while it looks.
+> • The eraser, “Undo” and colour changes stay quick: only the part of the drawing that changes is drawn again.
+> • The chalk, the spray and the rainbow keep up with the hand, even for a very long line, and look the same while drawing as once the line is down.
+> • The scenery still moves gently, but it is drawn again only when it really moves. On a computer, the scenery around the sheet stops when nobody touches anything for two minutes, and goes on at the first gesture; it also stops while the device saves energy, and “Watch” then slows down. Less heat, less fan noise, more battery.
+> • Color starts a little faster and takes about one megabyte less: its sounds are stored in half the space, without losing anything.
+
+### Texte promotionnel de la 1.4 (en)
+
+> Draw, colour and stamp in ten worlds, rub out just where you want, then watch your drawing make itself again. No ads, no account, no Internet.
+
+### Notes pour la vérification de la 1.4
+
+En anglais, pour le relecteur d'Apple ; sur la page du Mac, « nothing leaves the device » devient « nothing leaves the Mac ».
+
+> Color is a drawing app for children, in French and English: it follows the language of the device, or the one chosen in the options. It has no account, no in-app purchase, no advertising, no analytics and no network access: nothing leaves the device.
+>
+> Version 1.4 makes Color faster and lighter, with nothing new to learn: the paint pot fills at once, the eraser and Undo draw again only what changes, long chalk and spray lines no longer slow down, and the scenery is drawn again only when it moves. On a computer, the scenery around the sheet stops after two minutes without a gesture and goes on at the next one; it also stops while the device saves energy (Low Power Mode), and “Watch” then slows down. The eraser rubs out only where it passes, in three sizes (the size button beside the tools), and every tool has a recorded sound, heard while the hand moves (sounds can be turned off in the options). The tools and the colours are on a line at the bottom of the screen (on an iPhone, on two rails beside the sheet, the rest in a drawer). “My drawing”, the golden card at the top left, opens New, Open, My drawings, On a picture, Export, Print, Help, Options and About. “Worlds”, beside it, dresses the studio in one of ten worlds; on a computer, a scenery surrounds the sheet. On an iPhone or an iPad, a world is watched full screen with “Watch”, under each world in “Choose your world”; “← My drawing” brings the sheet back.
 >
 > To try it: choose a tool at the bottom (brush, shapes, stamps, text, eraser, paint pot), pick a colour and draw on the sheet. A long press on a colour opens its shades. A double click, or a long press, on a thing of the scenery shows a small card with its name and one or two lines; it has no link. “My drawing” → “New” offers colouring pages: choose one, then colour its zones with the paint pot (“Fill”). The film button at the top replays the drawing (“Watch your drawing again”). “Save” keeps it; “My drawings” lists saved drawings. “Print” opens the system’s print panel.
 >

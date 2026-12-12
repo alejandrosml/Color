@@ -136,39 +136,86 @@ List<Color> _gradientColours(int a, int b) {
 List<(Path, Paint)> markPaths(ObjectMarks marks, {int end = -1}) {
   final count = end < 0 ? marks.length : math.min(end, marks.length);
   final groups = <(Path, Paint)>[];
-  final p = marks.points;
   var start = 0;
   while (start < count) {
     final group = marks.groups[start];
     final path = Path();
     var index = start;
     while (index < count && marks.groups[index] == group) {
-      final first = marks.firsts[index] * 2;
-      if (marks.shapes[index] == 1) {
-        path.addOval(
-          Rect.fromCircle(
-            center: Offset(p[first], p[first + 1]),
-            radius: marks.radii[index],
-          ),
-        );
-      } else {
-        path.moveTo(p[first], p[first + 1]);
-        for (var k = 1; k < marks.counts[index]; k++) {
-          path.lineTo(p[first + 2 * k], p[first + 2 * k + 1]);
-        }
-        path.close();
-      }
+      _addMark(path, marks, index);
       index++;
     }
     groups.add((
       path,
-      Paint()
-        ..color = Color(marks.alphas[start] << 24 | marks.rgbs[start])
-        ..isAntiAlias = true,
+      _markPaint(marks.alphas[start] << 24 | marks.rgbs[start]),
     ));
     start = index;
   }
   return groups;
+}
+
+/// Adds the marks that a trait being drawn gained with its last segments to
+/// the paths of the trait so far, [paths], one for each group of one colour
+/// and opacity (Color 1.4): the trait shows the groups of the object it is
+/// becoming, each filled once, and no seam where two samples meet. With
+/// every tool but the rainbow, the object puts all its marks of one colour
+/// and opacity in one group, in an order that the marks of every sample
+/// follow; the colours of the rainbow follow the trait ([alongTheTrait]),
+/// a group after the other.
+void addLiveMarks(
+  List<(Path, Paint)> paths,
+  ObjectMarks marks, {
+  required bool alongTheTrait,
+}) {
+  // Where the next colour that is new goes, among the paths.
+  var next = 0;
+  var index = 0;
+  while (index < marks.length) {
+    final colour = marks.alphas[index] << 24 | marks.rgbs[index];
+    final group = marks.groups[index];
+    int at;
+    if (alongTheTrait) {
+      if (paths.isEmpty || paths.last.$2.color.toARGB32() != colour) {
+        paths.add((Path(), _markPaint(colour)));
+      }
+      at = paths.length - 1;
+    } else {
+      at = paths.indexWhere((entry) => entry.$2.color.toARGB32() == colour);
+      if (at < 0) {
+        at = next;
+        paths.insert(at, (Path(), _markPaint(colour)));
+      }
+      next = at + 1;
+    }
+    final path = paths[at].$1;
+    while (index < marks.length && marks.groups[index] == group) {
+      _addMark(path, marks, index);
+      index++;
+    }
+  }
+}
+
+Paint _markPaint(int colour) => Paint()
+  ..color = Color(colour)
+  ..isAntiAlias = true;
+
+void _addMark(Path path, ObjectMarks marks, int index) {
+  final p = marks.points;
+  final first = marks.firsts[index] * 2;
+  if (marks.shapes[index] == 1) {
+    path.addOval(
+      Rect.fromCircle(
+        center: Offset(p[first], p[first + 1]),
+        radius: marks.radii[index],
+      ),
+    );
+  } else {
+    path.moveTo(p[first], p[first + 1]);
+    for (var k = 1; k < marks.counts[index]; k++) {
+      path.lineTo(p[first + 2 * k], p[first + 2 * k + 1]);
+    }
+    path.close();
+  }
 }
 
 /// A private cached path and paints, independent of the Rust document handle.
@@ -445,6 +492,11 @@ final class RenderedElement {
       if (group.dots != null) canvas.drawPath(group.dots!, _dotPaint);
     }
   }
+
+  /// Where the element may paint, as the sheet shows it, in units of the
+  /// drawing: what a change of it may change of the sheet (Color 1.4,
+  /// sheet_images.dart).
+  Rect get paintBounds => _holedBounds;
 
   /// Where the element may paint, as the sheet shows it: the layer that
   /// its holes are taken out of. Its box, grown by how far its paint goes

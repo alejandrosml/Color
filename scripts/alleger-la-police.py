@@ -21,6 +21,12 @@ ligatures (all layout features stay); the font keeps its names, its hinting
 and its vertical metrics: a line keeps its height and a text its width.
 The retrospective of October 2026 (P-09) proposed it; measured here.
 
+The names of the glyphs go (Color 1.4), as preparer-les-polices.py drops
+those of the four other fonts: no engine reads them, and they were 33 KB of
+the file. The hinting stays, as it does in the others: Windows may use it
+to draw a small text, and what it costs, about 58 KB, is not worth a text
+that might look different there.
+
 fontTools (pip install fonttools) is needed only to make the file: the
 application carries the result. With --verifier, nothing is written: the
 file made in memory must be byte for byte the one in fonts/.
@@ -88,7 +94,7 @@ def make(source_bytes):
     options.legacy_kern = True
     options.hinting = True
     options.notdef_outline = True
-    options.glyph_names = True
+    options.glyph_names = False
     options.symbol_cmap = True
     options.legacy_cmap = True
     options.recalc_bounds = False

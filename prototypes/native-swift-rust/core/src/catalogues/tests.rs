@@ -123,6 +123,34 @@ fn every_core_serves_the_universes() {
     assert!(ep_universe(u32::MAX).is_null());
 }
 
+#[test]
+fn the_heads_of_the_universes_are_their_first_two_lines() {
+    // Color 1.4: what the interface reads of every universe when it starts.
+    let heads = text(ep_universe_heads());
+    let mut expected = String::new();
+    for index in 0..ep_universe_count() {
+        let universe = text(ep_universe(index));
+        let lines: Vec<&str> = universe.split_inclusive('\n').take(2).collect();
+        assert_eq!(lines.len(), 2, "universe {index}");
+        assert!(lines[0].starts_with("U ") && lines[1].starts_with("M "));
+        expected.extend(lines);
+    }
+    assert_eq!(heads, expected);
+    assert!(heads.is_ascii());
+    assert_eq!(
+        heads.lines().filter(|line| line.starts_with("U ")).count(),
+        ep_universe_count() as usize
+    );
+    // About a twentieth of the whole: less than a fifteenth.
+    let whole: usize = (0..ep_universe_count())
+        .map(|index| text(ep_universe(index)).len())
+        .sum();
+    assert!(heads.len() * 15 < whole, "{} of {whole}", heads.len());
+    assert_eq!(head_of("U a\nM {}\nP b 1 1\nX\n"), "U a\nM {}\n");
+    assert_eq!(head_of("U a\nM {}"), "U a\nM {}");
+    assert_eq!(head_of(""), "");
+}
+
 #[cfg(not(feature = "svg"))]
 #[test]
 fn a_core_without_svg_reads_no_svg() {
