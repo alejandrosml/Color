@@ -6,6 +6,7 @@
 // button away.
 import 'package:flutter/material.dart';
 
+import 'baked_pictures.dart';
 import 'child_art.dart';
 import 'decor.dart';
 import 'decor_motion.dart';
@@ -312,21 +313,35 @@ class _UniverseCard extends StatelessWidget {
         ? EduIllustration(art: EduArt.mascot, size: size)
         : SizedBox.square(
             dimension: size,
-            child: CustomPaint(painter: _PicturePainter(picture)),
+            child: Builder(
+              builder: (context) => CustomPaint(
+                painter: _PicturePainter(picture, pixelRatioOf(context)),
+              ),
+            ),
           );
   }
 }
 
 class _PicturePainter extends CustomPainter {
-  const _PicturePainter(this.picture);
+  const _PicturePainter(this.picture, this.ratio);
   final VectorPicture picture;
 
-  @override
-  void paint(Canvas canvas, Size size) =>
-      picture.paint(canvas, Offset.zero & size);
+  /// The pixels of the screen per logical pixel: the companion is laid from
+  /// an image made at that density (Color 1.4, baked_pictures.dart).
+  final double ratio;
 
   @override
-  bool shouldRepaint(_PicturePainter old) => old.picture != picture;
+  void paint(Canvas canvas, Size size) => BakedPictures.paint(
+    canvas,
+    picture,
+    Offset.zero & size,
+    ratio,
+    (canvas, size) => picture.paint(canvas, Offset.zero & size),
+  );
+
+  @override
+  bool shouldRepaint(_PicturePainter old) =>
+      old.picture != picture || old.ratio != ratio;
 }
 
 // The left corner of the decor of a universe, as tall as the card; the

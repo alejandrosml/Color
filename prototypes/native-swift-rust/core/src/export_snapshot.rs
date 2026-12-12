@@ -22,6 +22,8 @@ fn capture(document: &EpDocument) -> Result<EpExportSnapshot, i32> {
     let mut extended = 0usize;
     let mut contours = 0usize;
     let mut v6 = 0usize;
+    let mut holes = 0usize;
+    let mut hole_points = 0usize;
     for stroke in &document.strokes {
         point_count = point_count
             .checked_add(stroke.points.len())
@@ -47,6 +49,8 @@ fn capture(document: &EpDocument) -> Result<EpExportSnapshot, i32> {
         text.extend_from_slice(&stroke.text);
         let extras = stroke.extras.try_clone()?;
         v6 += usize::from(stroke.needs_v6());
+        holes += stroke.extras.holes.len();
+        hole_points += stroke.hole_points();
         strokes.push(Stroke {
             points,
             rgb: stroke.rgb,
@@ -66,6 +70,8 @@ fn capture(document: &EpDocument) -> Result<EpExportSnapshot, i32> {
         || extended != document.active_extended
         || contours != document.active_contours
         || v6 != document.active_v6
+        || holes != document.active_holes
+        || hole_points != document.active_hole_points
     {
         return Err(INVALID);
     }
@@ -78,7 +84,7 @@ fn capture(document: &EpDocument) -> Result<EpExportSnapshot, i32> {
             history: Vec::new(),
             cursor: 0,
             active_points: point_count,
-            retained_points: point_count,
+            retained_points: point_count + hole_points,
             retained_objects: document.strokes.len(),
             next_revision: document.next_revision,
             layers: document.layers,
@@ -90,6 +96,9 @@ fn capture(document: &EpDocument) -> Result<EpExportSnapshot, i32> {
             active_contours: contours,
             active_v6: v6,
             paper: document.paper,
+            active_holes: holes,
+            active_hole_points: hole_points,
+            rub: None,
         },
     })
 }

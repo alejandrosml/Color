@@ -1,566 +1,210 @@
-//! Sounds of the interface: small recipes rendered by this program, and a
-//! few short recordings.
+//! Sounds of the interface: short recordings, compiled in.
 //!
-//! Most sounds are recipes: a list of voices, each one a few sine partials
-//! of a gliding pitch or noise through a gliding filter, with its own rise
-//! and fall. One renderer turns a recipe into mono 16-bit samples at
-//! 44 100 Hz, wrapped in a WAV file that stays in memory for the life of the
-//! process. The noise comes from the generator written below; no sample,
-//! table of data or code of a recipe comes from another program or sound
-//! library.
+//! Every sound is a WAV file in `sons/`: a short extract of a recording that
+//! its author dedicated to the public domain (CC0), cut, filtered, faded and
+//! scaled by `scripts/sons/preparer-les-sons.py` to the format and the rules
+//! of the tests of this module. `sons/PROVENANCE.md` says where each one
+//! comes from and what was done to it; `sons/notices.txt` credits them in the
+//! notices of the core. None comes from Tux Paint or EduPaint.
 //!
-//! The tools that touch the sheet — the brush, the pencil of the shapes,
-//! the stamp, the paint pot, the eraser and the typewriter — and the
-//! selection of an element play a recording instead: a WAV file in `sons/`,
-//! compiled in. Each one is a short extract of a recording that its author
-//! dedicated to the public domain (CC0), cut, filtered, faded and scaled by
-//! `scripts/sons/preparer-les-sons.py` to the format and the rules of the
-//! sounds rendered here. `sons/PROVENANCE.md` says where each one comes from
-//! and what was done to it; `sons/notices.txt` credits them in the notices
-//! of the core. None comes from Tux Paint or EduPaint.
+//! A tool that travels over the sheet has five sounds from one recording:
+//! its contact, heard when it touches the sheet, then four grains of about a
+//! quarter of a second, which the interface plays one after the other while
+//! the hand moves — the first two light, the last two pressed, chosen by the
+//! speed of the hand or the pressure of a stylus. The bricks and the
+//! confetti of the magic have sounds heard one by one as the wall rises or
+//! the confetti fly.
 //!
 //! Identifiers are positions in the catalogue and are used by the interface:
 //! sounds may be appended, never reordered or removed.
 //!
-//! Rendering uses additions, multiplications and divisions of `f64`, integer
-//! conversions and one rounding per sample; sine and exponential are short
-//! series written here, never the mathematical library of the system. IEEE
-//! 754 defines each of these operations exactly, so a sound has the same
-//! samples on x86-64 and ARM64, under every system and at every optimisation
-//! level. (A target that computes in x87 registers is not covered.) A
-//! recording is the same bytes everywhere by nature.
-//!
 //! Playing is offered where the interface has no player of its own: winmm
 //! on Windows, ALSA on Linux, AAudio on Android. Elsewhere the interface
-//! reads the WAV bytes and plays them itself. These functions touch no document and may be
-//! called from any thread.
+//! reads the WAV bytes and plays them itself. These functions touch no
+//! document and may be called from any thread.
 use super::*;
-use std::f64::consts::TAU;
-use std::sync::OnceLock;
 
 /// Frames per second of every sound: one channel, sixteen bits.
 const RATE: u32 = 44_100;
 /// RIFF, format and data headers in front of the samples of a WAV file.
 const WAV_HEADER_BYTES: usize = 44;
 /// No sound lasts longer than a second, nor asks for more memory than that.
+#[cfg(test)]
 const MAX_FRAMES: usize = RATE as usize;
 /// Answers of ep_sound_play, beside -1 for an unknown identifier.
 const STARTED: i32 = 0;
 const NO_PLAYER: i32 = 1;
 
-/// One sine of a timbre: its pitch as a multiple of the pitch of the voice,
-/// its level, and its decay time as a multiple of the decay of the voice.
-struct Partial(f64, f64, f64);
-
-enum Source {
-    Partials(&'static [Partial]),
-    /// Noise through a low-pass filter; the pitch of the voice is its cutoff.
-    Noise,
-}
-
-/// One layer of a sound. Times are milliseconds, pitches hertz.
-struct Voice {
-    source: Source,
-    /// From the beginning of the sound.
-    start: u32,
-    length: u32,
-    /// The pitch moves in a straight line from one to the other.
-    from: f64,
-    to: f64,
-    /// Share in the mix; the whole sound is then scaled to its peak.
-    level: f64,
-    /// Rise from silence. Never under 3 ms: a faster one is heard as a click.
-    attack: u32,
-    /// Time constant of the exponential fall; 0 holds the level.
-    decay: u32,
-}
-
-/// What a sound is made of.
-enum Making {
-    /// Voices rendered here, sample by sample.
-    Recipe(&'static [Voice]),
-    /// A complete WAV file prepared from a recording: a 44-byte header, then
-    /// mono 16-bit samples at RATE. See `sons/PROVENANCE.md`.
-    Recording(&'static [u8]),
-}
-
 struct Sound {
-    /// Stable ASCII name, for the interface and the catalogue checks.
+    /// Stable ASCII name, for the interface and the catalogue checks: small
+    /// letters, then the number of a grain.
     key: &'static str,
-    /// Largest absolute sample value: tonal sounds stay under -10 dBFS
-    /// (10 362), noise, recordings and the tick of a stroke under -16 dBFS
-    /// (5 193). A recording was scaled to it when it was prepared.
-    peak: i16,
-    making: Making,
+    /// A complete WAV file: a 44-byte header, then mono 16-bit samples at
+    /// RATE. See `sons/PROVENANCE.md`. Compiled into the core without the
+    /// `deflate` feature, and into the tests, which hold every packed sound
+    /// to its file.
+    #[cfg(any(test, not(feature = "deflate")))]
+    wav: &'static [u8],
+    /// The same file packed without loss (Color 1.4): what the cores of the
+    /// stores carry, half as large, unpacked the first time the sound is
+    /// asked for (`packed.rs`, `sons/emballes/`).
+    #[cfg(feature = "deflate")]
+    packed: &'static [u8],
 }
 
-const SINE: Source = Source::Partials(&[Partial(1.0, 1.0, 1.0)]);
-/// The first three terms of a triangle wave: hollow, without edge.
-const SOFT: Source = Source::Partials(&[
-    Partial(1.0, 1.0, 1.0),
-    Partial(3.0, -1.0 / 9.0, 1.0),
-    Partial(5.0, 1.0 / 25.0, 1.0),
-]);
-/// A small bell: the higher a partial, the weaker and the sooner gone.
-const BELL: Source = Source::Partials(&[
-    Partial(1.0, 1.0, 1.0),
-    Partial(2.0, 0.3, 0.6),
-    Partial(3.0, 0.12, 0.35),
-    Partial(4.0, 0.06, 0.2),
-]);
-/// A low hum and its harmonics up to the tenth. The third and fourth are the
-/// strongest: a small loudspeaker cannot play the fundamental, and the ear
-/// rebuilds it from them. Nothing above the tenth: a buzz without its edge.
-/// The fourth and the eighth are turned over, which the ear hardly tells
-/// but which keeps the ten from piling up into one spike at every turn.
-const BUZZ: Source = Source::Partials(&[
-    Partial(1.0, 0.5, 1.0),
-    Partial(2.0, 0.8, 1.0),
-    Partial(3.0, 1.0, 1.0),
-    Partial(4.0, -0.9, 1.0),
-    Partial(5.0, 0.7, 1.0),
-    Partial(6.0, 0.5, 1.0),
-    Partial(7.0, 0.35, 1.0),
-    Partial(8.0, -0.22, 1.0),
-    Partial(9.0, 0.12, 1.0),
-    Partial(10.0, 0.05, 1.0),
-]);
+#[cfg(feature = "deflate")]
+mod packed;
 
-// Notes of the equal temperament built on A4 = 440 Hz.
-const E4: f64 = 329.63;
-const G4: f64 = 392.0;
-const C5: f64 = 523.25;
-const E5: f64 = 659.26;
-const G5: f64 = 783.99;
-const C6: f64 = 1046.5;
-
-/// A voice that starts `start` ms into the sound and lasts `length` ms while
-/// its pitch goes `from` → `to`. Full level, 4 ms of attack and no decay
-/// unless the methods below say otherwise.
-const fn voice(source: Source, start: u32, length: u32, from: f64, to: f64) -> Voice {
-    Voice {
-        source,
-        start,
-        length,
-        from,
-        to,
-        level: 1.0,
-        attack: 4,
-        decay: 0,
-    }
+/// The sound of `sons/<key>.wav`.
+macro_rules! recording {
+    ($key:literal) => {
+        Sound {
+            key: $key,
+            #[cfg(any(test, not(feature = "deflate")))]
+            wav: include_bytes!(concat!("../sons/", $key, ".wav")),
+            #[cfg(feature = "deflate")]
+            packed: include_bytes!(concat!("../sons/emballes/", $key, ".son")),
+        }
+    };
 }
 
-impl Voice {
-    const fn level(mut self, level: f64) -> Self {
-        self.level = level;
-        self
-    }
-    const fn attack(mut self, ms: u32) -> Self {
-        self.attack = ms;
-        self
-    }
-    const fn decay(mut self, ms: u32) -> Self {
-        self.decay = ms;
-        self
-    }
-}
-
-static SOUNDS: [Sound; 18] = [
-    // A tool or a button is chosen: a short soft pop that goes up.
-    Sound {
-        key: "outil",
-        peak: 7300,
-        making: Making::Recipe(&[voice(SINE, 0, 70, 520.0, 780.0).decay(22)]),
-    },
-    // A colour is chosen: a round drop that goes down.
-    Sound {
-        key: "couleur",
-        peak: 6500,
-        making: Making::Recipe(&[voice(SINE, 0, 110, 660.0, 440.0).attack(6).decay(38)]),
-    },
-    // A brush passes once over a sheet: a soft swish. It is heard when the
-    // brush touches the sheet, then again and again while it travels, so it
-    // is the softest of all, and every one overlaps the next.
-    Sound {
-        key: "trait",
-        peak: 3400,
-        making: Making::Recording(include_bytes!("../sons/trait.wav")),
-    },
-    // A line, a rectangle or an oval is drawn: a pencil draws one quick
-    // line on paper.
-    Sound {
-        key: "forme",
-        peak: 4600,
-        making: Making::Recording(include_bytes!("../sons/forme.wav")),
-    },
-    // A stamp pressed on a letter: one dull, short thump.
-    Sound {
-        key: "tampon",
-        peak: 5000,
-        making: Making::Recording(include_bytes!("../sons/tampon.wav")),
-    },
-    // The paint pot fills something: a bucket is emptied, a trickle, then
-    // the flood.
-    Sound {
-        key: "pot",
-        peak: 5000,
-        making: Making::Recording(include_bytes!("../sons/pot.wav")),
-    },
-    // The eraser rubs the paper: a rubber eraser, back and forth.
-    Sound {
-        key: "gomme",
-        peak: 4800,
-        making: Making::Recording(include_bytes!("../sons/gomme.wav")),
-    },
-    // Undo: a glide down, back to where one was.
-    Sound {
-        key: "annuler",
-        peak: 5200,
-        making: Making::Recipe(&[voice(SINE, 0, 160, 700.0, 350.0).attack(8).decay(120)]),
-    },
-    // Redo: the same glide, up again.
-    Sound {
-        key: "retablir",
-        peak: 6000,
-        making: Making::Recipe(&[voice(SINE, 0, 160, 350.0, 700.0).attack(8).decay(120)]),
-    },
-    // A new sheet: paper drawn aside, noise that swells and brightens.
-    Sound {
-        key: "feuille",
-        peak: 5000,
-        making: Making::Recipe(&[voice(Source::Noise, 0, 250, 500.0, 4200.0).attack(170)]),
-    },
-    // The drawing was saved: three bells, C5 E5 G5, each left to ring.
-    Sound {
-        key: "enregistre",
-        peak: 8800,
-        making: Making::Recipe(&[
-            voice(BELL, 0, 600, C5, C5).decay(170),
-            voice(BELL, 130, 470, E5, E5).decay(160),
-            voice(BELL, 260, 340, G5, G5).decay(120),
-        ]),
-    },
-    // "This cannot be done here": two low notes going down a third, slow to
-    // rise and quieter than the rest. A remark, never an alarm.
-    Sound {
-        key: "oups",
-        peak: 6500,
-        making: Making::Recipe(&[
-            voice(SOFT, 0, 160, G4, G4).attack(12).decay(70),
-            voice(SOFT, 140, 160, E4, E4).attack(12).decay(80),
-        ]),
-    },
-    // The replay of the drawing starts: an arpeggio that climbs to C6.
-    Sound {
-        key: "film",
-        peak: 7600,
-        making: Making::Recipe(&[
-            voice(BELL, 0, 200, C5, C5).decay(60),
-            voice(BELL, 75, 200, E5, E5).decay(60),
-            voice(BELL, 150, 200, G5, G5).decay(60),
-            voice(BELL, 225, 225, C6, C6).decay(75),
-        ]),
-    },
-    // The replay is finished: three quick steps up, then the chord they
-    // lead to, held.
-    Sound {
-        key: "bravo",
-        peak: 8800,
-        making: Making::Recipe(&[
-            voice(BELL, 0, 110, G4, G4).decay(45),
-            voice(BELL, 90, 110, C5, C5).decay(45),
-            voice(BELL, 180, 110, E5, E5).decay(45),
-            voice(BELL, 270, 430, C5, C5).decay(170).level(0.7),
-            voice(BELL, 282, 418, E5, E5).decay(170).level(0.7),
-            voice(BELL, 294, 406, G5, G5).decay(170),
-        ]),
-    },
-    // First click of a gesture made of two: the smallest sound of all.
-    Sound {
-        key: "clic",
-        peak: 4100,
-        making: Making::Recipe(&[voice(SINE, 0, 30, 1500.0, 1300.0).attack(3).decay(5)]),
-    },
-    // A text is placed: three strokes of a typewriter, without its bell.
-    Sound {
-        key: "texte",
-        peak: 4950,
-        making: Making::Recording(include_bytes!("../sons/texte.wav")),
-    },
-    // An element is selected: a short, gentle click.
-    Sound {
-        key: "choisir",
-        peak: 3800,
-        making: Making::Recording(include_bytes!("../sons/choisir.wav")),
-    },
-    // A print was sent: two short low hums, like a small machine starting.
-    Sound {
-        key: "imprime",
-        peak: 3200,
-        making: Making::Recipe(&[
-            voice(BUZZ, 0, 130, 132.0, 126.0).attack(12),
-            voice(BUZZ, 170, 130, 132.0, 126.0).attack(12),
-        ]),
-    },
+static SOUNDS: [Sound; 71] = [
+    // 0. A tool or a button is chosen: the cap of a pen comes off.
+    recording!("outil"),
+    // 1. A colour is chosen: one drop of water.
+    recording!("couleur"),
+    // 2. The round brush, or the mirror of the magic, touches the sheet;
+    // pinceau1 to pinceau4 follow while it travels.
+    recording!("trait"),
+    // 3. The pencil of the lines, rectangles, ovals, shapes and of the magnet
+    // touches the sheet; crayon1 to crayon4 follow while it travels. Alone,
+    // the second click of a shape made of two.
+    recording!("forme"),
+    // 4. A stamp pressed on the paper.
+    recording!("tampon"),
+    // 5. The paint pot fills something: a bucket is emptied.
+    recording!("pot"),
+    // 6. The eraser touches the sheet; gomme1 to gomme4 follow while it rubs.
+    recording!("gomme"),
+    // 7. Undo: a page of a book turns.
+    recording!("annuler"),
+    // 8. Redo: another page turns.
+    recording!("retablir"),
+    // 9. A new sheet: a sheet of paper handled.
+    recording!("feuille"),
+    // 10. The drawing was saved: the G of a metallophone, the idea of the
+    // cartoons.
+    recording!("enregistre"),
+    // 11. "This cannot be done here": the boing of a jaw harp. A remark,
+    // never an alarm.
+    recording!("oups"),
+    // 12. The replay of the drawing starts: a film projector runs.
+    recording!("film"),
+    // 13. The replay is finished: applause.
+    recording!("bravo"),
+    // 14. First click of a gesture made of two: the smallest sound of all.
+    recording!("clic"),
+    // 15. A key of a typewriter: each letter typed in a text.
+    recording!("texte"),
+    // 16. An element is selected: a short, gentle click.
+    recording!("choisir"),
+    // 17. A print was sent: an inkjet printer at work.
+    recording!("imprime"),
+    // 18–21. The round brush travels: two light grains, two pressed ones.
+    recording!("pinceau1"),
+    recording!("pinceau2"),
+    recording!("pinceau3"),
+    recording!("pinceau4"),
+    // 22–26. The felt-tip pen: its contact, then its grains.
+    recording!("feutre"),
+    recording!("feutre1"),
+    recording!("feutre2"),
+    recording!("feutre3"),
+    recording!("feutre4"),
+    // 27–31. The nib (« Plume »).
+    recording!("plume"),
+    recording!("plume1"),
+    recording!("plume2"),
+    recording!("plume3"),
+    recording!("plume4"),
+    // 32–36. The chalk: each grain is one stroke, a tap and a scratch.
+    recording!("craie"),
+    recording!("craie1"),
+    recording!("craie2"),
+    recording!("craie3"),
+    recording!("craie4"),
+    // 37–41. The airbrush: the start of a jet, then its breath, heard as
+    // long as it is pressed, the four at the same level.
+    recording!("aerographe"),
+    recording!("aerographe1"),
+    recording!("aerographe2"),
+    recording!("aerographe3"),
+    recording!("aerographe4"),
+    // 42–45. The pencil travels (its contact is « forme »).
+    recording!("crayon1"),
+    recording!("crayon2"),
+    recording!("crayon3"),
+    recording!("crayon4"),
+    // 46–49. The eraser rubs (its contact is « gomme »).
+    recording!("gomme1"),
+    recording!("gomme2"),
+    recording!("gomme3"),
+    recording!("gomme4"),
+    // 50–54. The rainbow of the magic: a little chime, then all of them.
+    recording!("arcenciel"),
+    recording!("arcenciel1"),
+    recording!("arcenciel2"),
+    recording!("arcenciel3"),
+    recording!("arcenciel4"),
+    // 55–59. The grass of the magic: reeds rustling.
+    recording!("herbe"),
+    recording!("herbe1"),
+    recording!("herbe2"),
+    recording!("herbe3"),
+    recording!("herbe4"),
+    // 60–63. The bricks of the magic: one brick laid, then one more, and
+    // another.
+    recording!("briques"),
+    recording!("briques1"),
+    recording!("briques2"),
+    recording!("briques3"),
+    // 64–68. The confetti of the magic: bubbles of packing paper bursting.
+    recording!("confettis"),
+    recording!("confettis1"),
+    recording!("confettis2"),
+    recording!("confettis3"),
+    recording!("confettis4"),
+    // 69. The space bar of the typewriter.
+    recording!("espace"),
+    // 70. A text is placed: the bell of the typewriter.
+    recording!("sonnette"),
 ];
 
-/// The noise of this module: `state * a + c` on 64 bits. The two constants
-/// are ours. Any odd `c` with any `a` that leaves 5 when divided by 8 makes
-/// the state run through all its 2^64 values; its high bits are the good
-/// ones, and only they are used.
-struct Noise(u64);
-const NOISE_A: u64 = 0x9a3c_d1e5_27b4_f86d;
-const NOISE_C: u64 = 0x3b5f_0c8d_91e2_a467;
-
-impl Noise {
-    fn new(sound: u32) -> Self {
-        let mut noise = Self(u64::from(sound));
-        // The first states still look like the small seed they come from.
-        for _ in 0..4 {
-            noise.next();
-        }
-        noise
-    }
-
-    /// The next value, evenly spread over -1..1.
-    fn next(&mut self) -> f64 {
-        self.0 = self.0.wrapping_mul(NOISE_A).wrapping_add(NOISE_C);
-        (self.0 >> 40) as f64 / 8_388_608.0 - 1.0
-    }
-}
-
-/// sin(2πx) for x ≥ 0, in turns. The turn is folded into the quarter around
-/// zero, where seven terms of the series are right to 1e-9, a hundred
-/// thousand times finer than one step of a 16-bit sample.
-fn sine(turns: f64) -> f64 {
-    let turn = turns - (turns as i64) as f64;
-    let folded = if turn < 0.25 {
-        turn
-    } else if turn < 0.75 {
-        0.5 - turn
-    } else {
-        turn - 1.0
-    };
-    let angle = TAU * folded;
-    let square = angle * angle;
-    // x(1 - x²/(2·3)(1 - x²/(4·5)(1 - … x²/(12·13)))), from the inside out.
-    let mut series = 1.0;
-    let mut k = 12.0;
-    while k >= 2.0 {
-        series = 1.0 - series * square / (k * (k + 1.0));
-        k -= 2.0;
-    }
-    angle * series
-}
-
-/// e^x for x ≤ 0. e^x is the 1024th power of e^(x/1024), and x/1024 is small
-/// enough for eight terms of the series; ten squarings do the rest.
-fn exp(x: f64) -> f64 {
-    if x < -40.0 {
-        return 0.0;
-    }
-    let small = x / 1024.0;
-    let mut term = 1.0;
-    let mut sum = 1.0;
-    let mut n = 1.0;
-    while n <= 8.0 {
-        term *= small / n;
-        sum += term;
-        n += 1.0;
-    }
-    for _ in 0..10 {
-        sum *= sum;
-    }
-    sum
-}
-
-/// From 0 to 1 while `position` goes from 0 to `length`, without a corner at
-/// either end: a corner in an envelope is a click in the loudspeaker.
-fn ease(position: usize, length: usize) -> f64 {
-    if position >= length {
-        return 1.0;
-    }
-    let x = position as f64 / length as f64;
-    x * x * (3.0 - 2.0 * x)
-}
-
-fn frames(ms: u32) -> usize {
-    ms as usize * RATE as usize / 1000
-}
-
-/// First frame of a voice, and the number of steps to its last one.
-fn span(voice: &Voice) -> (usize, usize) {
-    (frames(voice.start), frames(voice.length))
-}
-
-/// Frames of a whole sound. A recipe lasts up to the end of its last voice,
-/// that final frame included, where every envelope is back at zero; a
-/// recording has the frames that follow its header.
-fn frame_count(sound: &Sound) -> usize {
-    match sound.making {
-        Making::Recipe(voices) => {
-            let end = voices.iter().map(|voice| {
-                let (first, steps) = span(voice);
-                first + steps
-            });
-            end.max().unwrap_or(0) + 1
-        }
-        Making::Recording(wav) => wav.len().saturating_sub(WAV_HEADER_BYTES) / 2,
-    }
-}
-
-/// Level of a voice at step `n` of `steps`, the exponential fall left aside:
-/// the attack, then a release that takes the last quarter of the voice (5 to
-/// 60 ms) down to exactly zero, which no exponential ever reaches.
-fn envelope(voice: &Voice, n: usize, steps: usize) -> f64 {
-    let release = (steps / 4).clamp(frames(5), frames(60));
-    voice.level * ease(n, frames(voice.attack)) * ease(steps - n, release)
-}
-
-/// Exponential fall after `n` frames, for a time constant in milliseconds.
-fn fall(n: usize, decay: f64) -> f64 {
-    if decay <= 0.0 {
-        return 1.0;
-    }
-    exp(-(n as f64) * 1000.0 / (decay * f64::from(RATE)))
-}
-
-fn add_partials(out: &mut [f64], voice: &Voice, partials: &[Partial]) {
-    let steps = out.len() - 1;
-    for (n, sample) in out.iter_mut().enumerate() {
-        let seconds = n as f64 / f64::from(RATE);
-        // Turns made so far by a pitch that moves in a straight line: the
-        // time multiplied by the mean of the first pitch and the present one.
-        let glide = (voice.to - voice.from) * (n as f64 / steps as f64);
-        let turns = seconds * (voice.from + glide / 2.0);
-        let mut value = 0.0;
-        for Partial(ratio, level, share) in partials {
-            value += level * fall(n, f64::from(voice.decay) * share) * sine(ratio * turns);
-        }
-        *sample += envelope(voice, n, steps) * value;
-    }
-}
-
-fn add_noise(out: &mut [f64], voice: &Voice, noise: &mut Noise) {
-    let steps = out.len() - 1;
-    // Under 200 Hz filtered noise is a slow heave that small loudspeakers
-    // cannot play and that would only take room from what they can.
-    let heave = 1.0 - exp(-TAU * 200.0 / f64::from(RATE));
-    let (mut soft, mut softer, mut slow) = (0.0, 0.0, 0.0);
-    for (n, sample) in out.iter_mut().enumerate() {
-        let cutoff = voice.from + (voice.to - voice.from) * (n as f64 / steps as f64);
-        let open = 1.0 - exp(-TAU * cutoff / f64::from(RATE));
-        // Two gentle low-pass filters in a row: hiss becomes breath.
-        soft += open * (noise.next() - soft);
-        softer += open * (soft - softer);
-        slow += heave * (softer - slow);
-        let value = fall(n, f64::from(voice.decay)) * (softer - slow);
-        *sample += envelope(voice, n, steps) * value;
-    }
-}
-
-/// The complete WAV file of a sound, or None for an unknown identifier or
-/// when memory is exhausted. Every sample of a recipe is a function of the
-/// recipe alone; a recording is copied as it was compiled in (the tests
-/// check its header, its length and its samples).
-fn render(id: u32) -> Option<Vec<u8>> {
-    let sound = SOUNDS.get(id as usize)?;
-    let count = frame_count(sound);
-    if !(2..=MAX_FRAMES).contains(&count) || sound.peak <= 0 {
-        return None;
-    }
-    let voices = match sound.making {
-        Making::Recipe(voices) => voices,
-        Making::Recording(file) => {
-            let mut wav = Vec::new();
-            wav.try_reserve_exact(file.len()).ok()?;
-            wav.extend_from_slice(file);
-            return Some(wav);
-        }
-    };
-    let mut mix: Vec<f64> = Vec::new();
-    mix.try_reserve_exact(count).ok()?;
-    mix.resize(count, 0.0);
-    let mut noise = Noise::new(id);
-    for voice in voices {
-        let (first, steps) = span(voice);
-        let Some(out) = mix.get_mut(first..=first + steps) else {
-            continue;
-        };
-        if steps == 0 {
-            // Nothing to divide a glide or an envelope by.
-            continue;
-        }
-        match voice.source {
-            Source::Partials(partials) => add_partials(out, voice, partials),
-            Source::Noise => add_noise(out, voice, &mut noise),
-        }
-    }
-    // A burst that swings more to one side than to the other pushes the
-    // loudspeaker without making a sound. Take the excess back along an arch
-    // that is flat at both ends: the samples then sum to zero, and the first
-    // and the last stay at zero.
-    let arch = |n: usize| {
-        let x = n as f64 / (count - 1) as f64;
-        let bow = 4.0 * x * (1.0 - x);
-        bow * bow
-    };
-    let excess = mix.iter().sum::<f64>() / (0..count).map(arch).sum::<f64>();
-    let mut loudest = 0.0;
-    for (n, value) in mix.iter_mut().enumerate() {
-        *value -= excess * arch(n);
-        if value.abs() > loudest {
-            loudest = value.abs();
-        }
-    }
-    if loudest <= 0.0 {
-        return None;
-    }
-    let peak = i32::from(sound.peak);
-    let scale = f64::from(peak) / loudest;
-    let data = count * 2;
-    let mut wav = Vec::new();
-    wav.try_reserve_exact(WAV_HEADER_BYTES + data).ok()?;
-    wav.extend_from_slice(b"RIFF");
-    wav.extend_from_slice(&((WAV_HEADER_BYTES - 8 + data) as u32).to_le_bytes());
-    wav.extend_from_slice(b"WAVEfmt ");
-    wav.extend_from_slice(&16u32.to_le_bytes()); // bytes of the format block
-    wav.extend_from_slice(&1u16.to_le_bytes()); // plain PCM
-    wav.extend_from_slice(&1u16.to_le_bytes()); // one channel
-    wav.extend_from_slice(&RATE.to_le_bytes());
-    wav.extend_from_slice(&(RATE * 2).to_le_bytes()); // bytes per second
-    wav.extend_from_slice(&2u16.to_le_bytes()); // bytes per frame
-    wav.extend_from_slice(&16u16.to_le_bytes()); // bits per sample
-    wav.extend_from_slice(b"data");
-    wav.extend_from_slice(&(data as u32).to_le_bytes());
-    for value in &mix {
-        // The only rounding: to the nearest step, a half going away from
-        // zero. The conversion itself cuts towards zero.
-        let scaled = value * scale;
-        let rounded = if scaled < 0.0 {
-            (scaled - 0.5) as i32
-        } else {
-            (scaled + 0.5) as i32
-        };
-        wav.extend_from_slice(&(rounded.clamp(-peak, peak) as i16).to_le_bytes());
-    }
-    Some(wav)
-}
-
-/// The WAV file of each sound, rendered (or copied, for a recording) at its
-/// first use. Windows plays these bytes after ep_sound_play has returned, and
-/// the Linux threads read them while the interface goes on: they are never
-/// moved nor freed.
-static RENDERED: [OnceLock<Vec<u8>>; SOUNDS.len()] = [const { OnceLock::new() }; SOUNDS.len()];
-
+/// The WAV file of a sound, as it was compiled in: Windows plays these
+/// bytes after ep_sound_play has returned, and the Linux threads read them
+/// while the interface goes on. They live as long as the process.
+#[cfg(not(feature = "deflate"))]
 fn wav(id: u32) -> Option<&'static [u8]> {
-    let slot = RENDERED.get(id as usize)?;
-    if slot.get().is_none() {
-        // Nothing is kept of a failure: the next call tries again. Two
-        // threads may both render; the bytes are the same and one copy stays.
-        let _ = slot.set(render(id)?);
+    SOUNDS.get(id as usize).map(|sound| sound.wav)
+}
+
+/// The WAV file of a sound, unpacked the first time it is asked for and kept
+/// for the life of the process: winmm reads it after its call has returned.
+/// None for an unknown identifier, or when the memory for it is missing —
+/// the next demand tries again.
+#[cfg(feature = "deflate")]
+fn wav(id: u32) -> Option<&'static [u8]> {
+    use std::sync::OnceLock;
+    static UNPACKED: [OnceLock<Box<[u8]>>; 71] = [const { OnceLock::new() }; 71];
+    let sound = SOUNDS.get(id as usize)?;
+    let cell = &UNPACKED[id as usize];
+    if let Some(wav) = cell.get() {
+        return Some(wav);
     }
-    slot.get().map(Vec::as_slice)
+    let wav = packed::unpacked(sound.packed)?.into_boxed_slice();
+    // Two threads that ask first at the same moment both unpack; what one of
+    // them unpacked is kept, the other released.
+    Some(cell.get_or_init(|| wav))
 }
 
 // One line per sound: `id|key`.
@@ -595,19 +239,16 @@ pub extern "C" fn ep_sound_names() -> *mut c_char {
 }
 
 /// Exact byte count of the WAV file of a sound (mono, 16 bits, 44 100 Hz),
-/// or 0 for an unknown identifier. Nothing is rendered or allocated.
+/// or 0 for an unknown identifier. Nothing is allocated.
 #[no_mangle]
 pub extern "C" fn ep_sound_wav_size(id: u32) -> usize {
-    SOUNDS
-        .get(id as usize)
-        .map_or(0, |sound| WAV_HEADER_BYTES + 2 * frame_count(sound))
+    wav(id).map_or(0, <[u8]>::len)
 }
 
 /// Copies the complete WAV file of a sound and returns its size. Returns 0
-/// and writes nothing for an unknown identifier, a NULL output, a capacity
-/// below ep_sound_wav_size, or when memory is exhausted. The first use of a
-/// sound renders it, in a few milliseconds (a recording is only copied); the
-/// bytes never change after.
+/// and writes nothing for an unknown identifier, a NULL output or a
+/// capacity below ep_sound_wav_size. The bytes are those compiled in: they
+/// never change.
 ///
 /// # Safety
 /// Non-null `out` must be writable for `capacity` bytes and exclusively
@@ -634,8 +275,8 @@ pub unsafe extern "C" fn ep_copy_sound_wav(id: u32, out: *mut u8, capacity: usiz
 /// Windows: PlaySoundW of winmm, from memory and asynchronously; a new sound
 /// interrupts the one that was playing (under Wine, the only place where it
 /// was measured, such a call waits a few milliseconds for winmm to stop the
-/// old sound). The first use of a sound renders it on the calling thread, in
-/// a few milliseconds; ep_copy_sound_wav at start-up does it beforehand.
+/// old sound): the interface never makes two grains of a gesture overlap
+/// there.
 ///
 /// Linux: ALSA, loaded at run time, on a short-lived thread per sound; the
 /// device is `default`, or the value that the environment variable
@@ -700,8 +341,8 @@ mod winmm {
         let Some(wav) = wav(id) else {
             return false;
         };
-        // Asynchronous: winmm reads these bytes after the call has returned,
-        // which the cache allows for as long as the process lives. Without
+        // Asynchronous: winmm reads these bytes after the call has returned;
+        // they were compiled in and live as long as the process. Without
         // SND_NODEFAULT a failure would play the system's own beep instead.
         let flags = SND_MEMORY | SND_ASYNC | SND_NODEFAULT;
         unsafe { PlaySoundW(wav.as_ptr().cast(), ptr::null_mut(), flags) != 0 }
@@ -1178,7 +819,7 @@ mod mixing {
 /// voices, and closes the stream three seconds after the last sound, or as
 /// soon as the system takes it away or it stops calling back. The stream's
 /// callback mixes the voices. The caller of `play` only hands its sound
-/// over: no binder call, no rendering of a sound, no wait on its thread,
+/// over: no binder call, no conversion of a sound, no wait on its thread,
 /// which is the thread of the interface. A stream that cannot be opened
 /// costs the sounds asked for meanwhile, and the next one tries again half a
 /// second later at the soonest. A telephone without AAudio is silent, never

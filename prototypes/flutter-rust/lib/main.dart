@@ -62,6 +62,7 @@ import 'studio_questions.dart';
 import 'studio_options.dart';
 import 'options_dialog.dart';
 import 'adult_gate.dart';
+import 'gesture_sounds.dart';
 import 'studio_sounds.dart';
 import 'replay_dialog.dart';
 import 'device_self_test.dart';
@@ -355,7 +356,11 @@ class _DrawingStudioState extends State<DrawingStudio>
   /// October 2026).
   final _drafting = SheetDraft();
   List<DocumentPoint> get _draft => _drafting.points;
-  set _draft(List<DocumentPoint> points) => _drafting.points = points;
+  set _draft(List<DocumentPoint> points) {
+    _drafting.points = points;
+    // A trait that ends lets go what the core kept of it.
+    if (points.isEmpty) _drafting.forgetLive();
+  }
   DraftStroke? get _draftStroke => _drafting.stroke;
   set _draftStroke(DraftStroke? stroke) => _drafting.stroke = stroke;
   DocumentPoint? _draftRawEnd;
@@ -422,24 +427,20 @@ class _DrawingStudioState extends State<DrawingStudio>
   bool _picking = false;
   // How many guarded dialogs are open: the guard falls with the last one.
   int _guardedDialogs = 0;
-  // The pointer is down with the eraser: every element it touches goes.
+  // The pointer is down with the eraser (Color 1.3): it erases where it
+  // passes, whatever is painted there, on every layer in its reach.
   bool _erasing = false;
   // Where the eraser was at its previous sample, in the canvas's own units.
   Offset? _eraserLast;
-  // What this eraser gesture has uncovered: out of its reach until it ends.
-  final _eraserShield = Set<StrokeData>.identity();
-  // Color 1.1: the eraser cuts traits as it rubs. Where the press began, and
-  // the traits under it, which a click takes whole; whether the press became
-  // a rub; whether this gesture already made its one step for Annuler.
-  DocumentPoint? _eraserPress;
-  List<int> _eraserPressCut = const [];
-  bool _eraserRubbed = false;
+  // Whether this gesture already made its one step for Annuler.
   bool _eraserCommitted = false;
-  Duration? _eraserHeardAt;
-  final _eraserClock = Stopwatch()..start();
+  // Passes of the eraser that changed the sheet without building the
+  // studio (Color 1.4): the end of the gesture builds it once.
+  bool _rubbedQuietly = false;
+  // The size of the eraser, of three (Color 1.3).
+  ObjectSize _eraserSize = ObjectSize.medium;
 
-  /// The radius of the eraser on the screen, in logical pixels.
-  static const _eraserPixels = 10.0;
+  double get _eraserPixels => eraserPixels(_eraserSize);
   // The panels are put away to leave the whole window to the sheet.
   bool _bigSheet = false;
   int? _selectedIndex;
@@ -450,12 +451,12 @@ class _DrawingStudioState extends State<DrawingStudio>
   final _selectionOffset = ValueNotifier<Offset>(Offset.zero);
   VectorKind get _draftKind => _drafting.kind;
   set _draftKind(VectorKind kind) => _drafting.kind = kind;
-  // The brush is heard when it touches the sheet, then again while it
-  // travels: when it was last heard, and how far it went since.
-  static const _brushHeardEvery = Duration(milliseconds: 340);
-  Duration? _brushHeardAt;
-  double _brushTravel = 0;
-  Offset? _brushLastPosition;
+  // A tool that travels over the sheet is heard when it touches it, then
+  // while it moves (Color 1.3): gesture_sounds.dart.
+  late final _gesture = GestureSounds(_sound);
+  // The pencil of a shape is heard once the press has become a drag; a
+  // shape heard so is not heard again when it is made.
+  bool _shapeHeard = false;
   // Where the pointer went down with the text tool; the dialog opens on release.
   DocumentPoint? _textAnchor;
   ObjectSize _textSize = ObjectSize.medium;
@@ -589,7 +590,7 @@ class _DrawingStudioState extends State<DrawingStudio>
   /// The child may change it: more than one to choose from, and no adult
   /// fixed one.
   bool get _choosesUniverse =>
-      !_options.universeFixed && UniverseCatalog.instance.universes.length > 1;
+      !_options.universeFixed && UniverseCatalog.instance.hasChoice;
 
   /// The decor as the frame of the sheet shows it; null without a decor.
   DecorPainting? _decorPainting;
@@ -868,6 +869,7 @@ class _DrawingStudioState extends State<DrawingStudio>
     appLanguage.removeListener(_sayStatusAgain);
     if (widget.options == null) _optionsStore.dispose();
     _bounceTimer?.cancel();
+    _gesture.dispose();
     _savedTimer?.cancel();
     _noticeTimer?.cancel();
     _nameTimer?.cancel();
@@ -878,6 +880,7 @@ class _DrawingStudioState extends State<DrawingStudio>
     _pourHintTimer?.cancel();
     _pourHintSerial++;
     _forgetInk();
+    _drafting.forgetLive();
     _hint.dispose();
     _recoveryScheduler.dispose();
     clearNativeExitHandler();
@@ -951,7 +954,7 @@ class _DrawingStudioState extends State<DrawingStudio>
   void _refreshAfterMutation({_HistoryChange change = _HistoryChange.edit}) {
     // Keep monotonic work invalidation independent from the reversible save point.
     _documentRevision++;
-    _forgetInk();
+    _changedUnderThePot();
     final document = _document!;
     final state = _saveState!;
     switch (change) {
@@ -1442,115 +1445,75 @@ class _DrawingStudioState extends State<DrawingStudio>
     inkOnly: inkOnly,
   );
 
-  /// The eraser (Color 1.1). A press on a filled shape, a text or a stamp
-  /// takes it whole, as a click on a trait does; rubbing cuts the traits and
-  /// the outlines it crosses, and takes whole what it would take with a
-  /// click. One gesture is one step for Annuler. What an element taken whole
-  /// was covering is uncovered, not erased: a click on a star keeps the sky
-  /// behind it. Those elements are out of the eraser's reach until the
-  /// gesture ends; the traits under a trait that is cut stay in reach, so
-  /// that a rub goes on through them. The page of a colouring page is never
-  /// in its reach.
-  void _eraseAt(DocumentPoint point, double scale) {
-    final targets = _eraserTargetsAt(point, scale);
-    _eraserPress = point;
-    _eraserPressCut = targets.cut;
-    final whole = targets.whole;
-    if (whole != null) _erase([point], scale, removed: [whole]);
-  }
-
-  ({List<int> cut, int? whole}) _eraserTargetsAt(
-    DocumentPoint point,
-    double scale,
-  ) => eraserTargets(
-    _document!.strokes,
-    point,
-    reach: _eraserPixels / scale,
-    paintOrder: _document!.unlockedPaintOrder,
-    preparedBounds: _boundsForObject,
-    shielded: _eraserShield.contains,
-  );
-
-  // A rub along [path], points of the sheet: what it cuts and what it takes
-  // whole, gathered at each of its points before anything changes.
-  void _rubAlong(List<DocumentPoint> path, double scale) {
-    final cut = <int>{};
-    final removed = <int>{};
-    for (final point in path) {
-      final targets = _eraserTargetsAt(point, scale);
-      cut.addAll(targets.cut);
-      if (targets.whole != null) removed.add(targets.whole!);
-    }
-    _erase(
+  /// The eraser (Color 1.3): it erases where it passes, as a real eraser
+  /// does — a trait is bitten, not cut through; a filled shape, a text, a
+  /// stamp, a zone of the paint pot keep the rest of themselves. Each element
+  /// it touches keeps a hole there, that moves, grows and turns with it; what
+  /// lay under it shows through, down to the paper or the photograph. The
+  /// layers that are locked or hidden, the page of a colouring page, the
+  /// photograph itself are out of its reach. One gesture is one step for
+  /// Annuler; at its end, what it erased all over leaves the drawing.
+  void _rub(List<DocumentPoint> path, double scale) {
+    final document = _document;
+    if (document == null || path.isEmpty) return;
+    final radius = _eraserPixels / scale;
+    final targets = eraserReach(
+      document.strokes,
       path,
-      scale,
-      cut: cut.difference(removed).toList(),
-      removed: removed.toList(),
+      radius: radius,
+      paintOrder: document.unlockedPaintOrder,
+      preparedBounds: _boundsForObject,
     );
-  }
-
-  void _erase(
-    List<DocumentPoint> path,
-    double scale, {
-    List<int> cut = const [],
-    List<int> removed = const [],
-  }) {
-    if (cut.isEmpty && removed.isEmpty) return;
-    final document = _document!;
-    // What lies behind what changes, before it changes: behind an element
-    // taken whole, everything; behind a trait that is cut, what would be
-    // taken whole.
-    final changing = {...cut, ...removed};
-    final behind = <StrokeData>[];
-    for (final other in document.unlockedPaintOrder) {
-      if (changing.contains(other)) continue;
-      final object = document.strokes[other];
-      final area = shownBounds(
-        object,
-        includeStroke: true,
-        points: _boundsForObject(other, object),
-      );
-      for (final index in changing) {
-        if (document.unlockedPaintOrder.indexOf(index) <
-            document.unlockedPaintOrder.indexOf(other)) {
-          continue;
-        }
-        final front = document.strokes[index];
-        final covers = shownBounds(
-          front,
-          includeStroke: true,
-          points: _boundsForObject(index, front),
-        ).overlaps(area);
-        if (covers && (removed.contains(index) || !erasesByCutting(object))) {
-          behind.add(object);
-          break;
-        }
-      }
-    }
+    if (targets.isEmpty) return;
     try {
       final before = document.undoCount;
-      final changed = document.erase(
+      final changed = document.rub(
         path,
-        _eraserPixels / scale,
-        cut: cut,
-        removed: removed,
+        radius,
+        targets: targets,
         merge: _eraserCommitted,
       );
       if (changed > 0) {
         _eraserCommitted = true;
-        _eraserShield.addAll(behind);
-        // After the first rub of a gesture, the core joins the others to its
-        // step: one Annuler takes the whole gesture back.
+        // After the first call of a gesture, the core joins the others to
+        // its step: one Annuler takes the whole gesture back.
         final change = document.undoCount == before
             ? _HistoryChange.amend
             : _HistoryChange.edit;
-        setState(() => _refreshAfterMutation(change: change));
-        final now = _eraserClock.elapsed;
-        final heard = _eraserHeardAt;
-        if (heard == null || now - heard >= _brushHeardEvery) {
-          _sound(StudioSound.erase);
-          _eraserHeardAt = now;
+        if (change == _HistoryChange.amend) {
+          // The rest of the gesture changes the sheet alone (Color 1.4):
+          // it is painted again where the eraser passed, and the studio is
+          // built again once, at the end of the gesture (_endRub).
+          _refreshAfterMutation(change: change);
+          _rubbedQuietly = true;
+          _canvasRepaint.value++;
+        } else {
+          setState(() => _refreshAfterMutation(change: change));
         }
+      }
+    } catch (error) {
+      _error(error);
+    }
+  }
+
+  /// The end of a gesture of the eraser: what it erased all over leaves the
+  /// drawing, in the same step for Annuler.
+  void _endRub() {
+    final document = _document;
+    final committed = _eraserCommitted;
+    final quiet = _rubbedQuietly;
+    _gesture.lift();
+    _erasing = false;
+    _eraserLast = null;
+    _eraserCommitted = false;
+    _rubbedQuietly = false;
+    try {
+      if (document != null && committed && document.endRub() > 0 && mounted) {
+        setState(() => _refreshAfterMutation(change: _HistoryChange.amend));
+      } else if (quiet && mounted) {
+        // What the passes changed without building the studio: all of it
+        // shows what the drawing now is.
+        setState(() {});
       }
     } catch (error) {
       _error(error);
@@ -1833,7 +1796,9 @@ class _DrawingStudioState extends State<DrawingStudio>
       return null;
     }
     final (x, y) = mask.pixelAt(point);
-    final zone = RustDocument.fillZone(
+    // Apart from the interface (Color 1.4): a zone as large as the sheet
+    // never stops its frames, nor the pointer that rests over it.
+    final zone = await RustDocument.fillZoneApart(
       mask.bytes,
       mask.width,
       mask.height,
@@ -1845,6 +1810,11 @@ class _DrawingStudioState extends State<DrawingStudio>
         closesGaps: potClosesGaps(_countrySigns, DateTime.now()),
       ),
     );
+    if (!mounted ||
+        !identical(_document, document) ||
+        revision != _documentRevision) {
+      return null;
+    }
     if (zone.onInk || zone.wholeSheet) {
       // On the edge of a line, nothing to pour but what is under it.
       return zone.wholeSheet || under != null ? _PotPaper.over(under) : null;
@@ -1884,29 +1854,57 @@ class _DrawingStudioState extends State<DrawingStudio>
   // The ink of the drawing as the paint pot reads it, kept while the
   // drawing stays what it is: the preview of the pot asks for it each time
   // the pointer rests, and the press that follows finds it made (Color
-  // 1.2). By the elements it holds, in their order.
-  final _inkMasks = <String, Future<InkMask>>{};
+  // 1.2). By the elements it holds, in their order: the same prepared
+  // elements, the same ink. Color 1.4: a zone that the pot pours changes no
+  // ink, and keeps the mask — the next press does not read the drawing
+  // again; anything else gives other elements, and another mask.
+  final _inkMasks = <(List<RenderedElement>, Future<InkMask>)>[];
+
+  /// The most masks kept, the oldest one let go first.
+  static const _keptInkMasks = 3;
 
   Future<InkMask> _inkMask(List<int> indices) {
     final document = _document!;
-    if (_inkMasks.length >= 3) _forgetInk();
-    return _inkMasks[indices.join(',')] ??= renderInkMask(
-      [for (final index in indices) _strokes[index]],
+    final elements = [for (final index in indices) _strokes[index]];
+    for (final (kept, mask) in _inkMasks) {
+      if (kept.length == elements.length &&
+          Iterable<int>.generate(kept.length)
+              .every((at) => identical(kept[at], elements[at]))) {
+        return mask;
+      }
+    }
+    if (_inkMasks.length >= _keptInkMasks) {
+      // The preview may be painted through the image that goes.
+      if (_hint.preview is PourPreview) _hint.preview = null;
+      _disposeInkMask(_inkMasks.removeAt(0).$2);
+    }
+    final mask = renderInkMask(
+      elements,
       sheetWidth: document.width,
       sheetHeight: document.height,
       keepImage: true,
     );
+    _inkMasks.add((elements, mask));
+    return mask;
   }
 
-  /// The drawing changed, or the pot is put down: its images go, and with
-  /// them the preview that was painted through one.
+  static void _disposeInkMask(Future<InkMask> mask) => unawaited(
+    mask.then<void>((mask) => mask.image?.dispose(), onError: (_) {}),
+  );
+
+  /// The drawing changed: what the pot showed is no longer what it would
+  /// do. The masks stay, known by the elements they hold.
+  void _changedUnderThePot() {
+    if (_hint.preview is PourPreview) _hint.preview = null;
+  }
+
+  /// Another drawing, or the pot is put down: its images go, and with them
+  /// the preview that was painted through one.
   void _forgetInk() {
     if (_inkMasks.isEmpty) return;
     if (_hint.preview is PourPreview) _hint.preview = null;
-    for (final mask in _inkMasks.values) {
-      unawaited(
-        mask.then<void>((mask) => mask.image?.dispose(), onError: (_) {}),
-      );
+    for (final (_, mask) in _inkMasks) {
+      _disposeInkMask(mask);
     }
     _inkMasks.clear();
   }
@@ -2614,20 +2612,22 @@ class _DrawingStudioState extends State<DrawingStudio>
         _pointer = event.pointer;
         _erasing = true;
         _eraserLast = event.localPosition;
-        _eraserShield.clear();
-        _eraserPress = null;
-        _eraserPressCut = const [];
-        _eraserRubbed = false;
         _eraserCommitted = false;
-        _eraserHeardAt = null;
         _pressPosition = event.localPosition;
         _pressByTouch = event.kind == PointerDeviceKind.touch;
       });
+      // A press erases a dot where it is, and the eraser is heard as it
+      // touches the sheet.
       if (onSheet) {
-        _eraseAt(
-          viewport.point(event.localPosition.dx, event.localPosition.dy),
-          viewport.scale,
+        _gesture.touch(
+          SoundVoice.eraser,
+          event.localPosition,
+          event.timeStamp,
+          pressure: _pressureOf(event),
         );
+        _rub([
+          viewport.point(event.localPosition.dx, event.localPosition.dy),
+        ], viewport.scale);
       }
       return;
     }
@@ -2714,6 +2714,7 @@ class _DrawingStudioState extends State<DrawingStudio>
       _pressTravel = 0;
       _pressByTouch = event.kind == PointerDeviceKind.touch;
       _draftFromAnchor = anchor != null;
+      _shapeHeard = false;
       if (anchor != null) {
         anchor
           ..end = null
@@ -2774,12 +2775,27 @@ class _DrawingStudioState extends State<DrawingStudio>
       _canvasRepaint.value++;
     }
     if (kind == VectorKind.stroke) {
-      _sound(StudioSound.stroke);
-      _brushHeardAt = event.timeStamp;
-      _brushTravel = 0;
-      _brushLastPosition = event.localPosition;
+      // The magnet draws its shapes with the pencil of the shapes.
+      final voice = _tool == StudioTool.magnet
+          ? SoundVoice.pencil
+          : SoundVoice.of(_drafting.tool);
+      _gesture.touch(
+        voice,
+        event.localPosition,
+        event.timeStamp,
+        pressure: _pressureOf(event),
+        step: _magicStep(voice, viewport.scale),
+      );
     }
   }
+
+  /// How far, in logical pixels, the bricks go from one brick heard to the
+  /// next — about a brick, two widths of the trait long — and the confetti
+  /// from one bubble to the next.
+  double _magicStep(SoundVoice voice, double scale) =>
+      voice == SoundVoice.confetti
+      ? (2.5 * _width * scale).clamp(36.0, 160.0)
+      : (2 * _width * scale).clamp(28.0, 140.0);
 
   // Where a shape that starts at [start] ends when the pointer is at [raw]:
   // Maj straightens a line and squares a rectangle or an oval.
@@ -2914,9 +2930,11 @@ class _DrawingStudioState extends State<DrawingStudio>
       final pressures = _drafting.pressures;
       if (pressures != null) pressures.add(pressure ?? pressures.last);
       _markDraft();
-      _hearBrush(position, at);
+      // The tool keeps sounding while it travels on the sheet.
+      _gesture.travel(position, at, pressure: pressure);
     } else {
       _draft[1] = _shapeEndFrom(_draft.first, raw, _draftKind);
+      _hearPencil(position, at);
     }
     _revision++;
     // Pointer samples repaint the page without rebuilding the toolbars.
@@ -2938,35 +2956,62 @@ class _DrawingStudioState extends State<DrawingStudio>
         drawn.marks.clear();
       }
       final from = points.length == 1 ? 0 : drawn.markedSegments;
-      final marks = RustDocument.strokeMarks(
-        points,
-        pressures: pressures == null ? null : Uint8List.fromList(pressures),
-        width: drawn.width,
-        rgb: drawn.rgb,
-        tool: drawn.tool,
-        seed: drawn.seed,
-        from: from,
-      );
-      if (marks != null) drawn.marks.addAll(markPaths(marks));
+      // The core keeps the trait (Color 1.4): each sample sends its new
+      // points alone, and the core reaches the new segments at once.
+      var live = drawn.live;
+      if (live == null || live.length > points.length) {
+        drawn.forgetLive();
+        live = drawn.live = RustDocument.liveStroke(
+          width: drawn.width,
+          rgb: drawn.rgb,
+          tool: drawn.tool,
+          seed: drawn.seed,
+          pressed: pressures != null,
+        );
+      }
+      final marks = live != null && live.addFrom(points, pressures)
+          ? live.marks(from)
+          : RustDocument.strokeMarks(
+              points,
+              pressures: pressures == null
+                  ? null
+                  : Uint8List.fromList(pressures),
+              width: drawn.width,
+              rgb: drawn.rgb,
+              tool: drawn.tool,
+              seed: drawn.seed,
+              from: from,
+            );
+      if (marks != null) {
+        addLiveMarks(
+          drawn.marks,
+          marks,
+          alongTheTrait: drawn.tool == BrushTool.rainbow,
+        );
+      }
       drawn.markedSegments = points.length - 1;
     } catch (_) {
       // Without the marks the trait is still drawn when it is finished.
     }
   }
 
-  /// The brush keeps sounding while it travels on the sheet: once more each
-  /// time its sound is nearly over, as long as the pointer has really moved.
-  void _hearBrush(Offset position, Duration? at) {
-    final last = _brushLastPosition;
-    if (last != null) _brushTravel += (position - last).distance;
-    _brushLastPosition = position;
-    final heard = _brushHeardAt;
-    if (at == null || heard == null) return;
-    if (at - heard >= _brushHeardEvery && _brushTravel >= 8) {
-      _sound(StudioSound.stroke);
-      _brushHeardAt = at;
-      _brushTravel = 0;
+  /// The pencil of a line, a rectangle, an oval or a shape touches the sheet
+  /// once the press has become a drag, and is heard while it goes on. A
+  /// stamp that is sized by a drag makes no sound before it is posed.
+  void _hearPencil(Offset position, Duration? at) {
+    if (_draftKind == VectorKind.stamp) return;
+    if (_shapeHeard) {
+      _gesture.travel(position, at);
+      return;
     }
+    final pressed = _pressPosition;
+    if (pressed == null ||
+        at == null ||
+        (position - pressed).distance < clickTravel(touch: _pressByTouch)) {
+      return;
+    }
+    _shapeHeard = true;
+    _gesture.touch(SoundVoice.pencil, position, at);
   }
 
   void _pointerMove(PointerEvent event, DocumentViewport viewport) {
@@ -2993,35 +3038,31 @@ class _DrawingStudioState extends State<DrawingStudio>
       return;
     }
     if (_pointer == event.pointer && _erasing) {
-      final pressed = _pressPosition;
-      // A press that stays where it began is a click: it takes a trait
-      // whole when it is released. One that travels rubs.
-      if (!_eraserRubbed &&
-          pressed != null &&
-          (event.localPosition - pressed).distance <
-              clickTravel(touch: _pressByTouch)) {
-        return;
-      }
-      _eraserRubbed = true;
-      // A quick hand leaves few samples: walk the whole way between two of
-      // them, so that a thin line in between is not jumped over.
+      // The eraser goes in a straight line from one sample to the next: a
+      // quick hand jumps over nothing. Beyond the edge of the sheet the
+      // core keeps only what can reach it.
       final from = _eraserLast ?? event.localPosition;
       final to = event.localPosition;
+      if (from == to) return;
       _eraserLast = to;
-      final steps = ((to - from).distance / 5).ceil().clamp(1, 400);
-      final path = <DocumentPoint>[];
-      for (var step = 0; step <= steps; step++) {
-        final position = Offset.lerp(from, to, step / steps)!;
-        // Outside the sheet nothing is touched: positions are not pulled
-        // back onto its edge, which would erase what lies there.
-        if (viewport.contains(position.dx, position.dy)) {
-          path.add(viewport.point(position.dx, position.dy));
-        } else if (path.isNotEmpty) {
-          _rubAlong(path, viewport.scale);
-          path.clear();
-        }
+      // It is heard while it rubs the sheet, from where it comes onto it,
+      // and falls silent beside it.
+      if (!viewport.contains(to.dx, to.dy)) {
+        _gesture.lift();
+      } else if (_gesture.voice == SoundVoice.eraser) {
+        _gesture.travel(to, event.timeStamp, pressure: _pressureOf(event));
+      } else {
+        _gesture.touch(
+          SoundVoice.eraser,
+          to,
+          event.timeStamp,
+          pressure: _pressureOf(event),
+        );
       }
-      if (path.isNotEmpty) _rubAlong(path, viewport.scale);
+      _rub([
+        viewport.pointBeyond(from.dx, from.dy),
+        viewport.pointBeyond(to.dx, to.dy),
+      ], viewport.scale);
       return;
     }
     if (_pointer == event.pointer && _potHeld) {
@@ -3143,6 +3184,8 @@ class _DrawingStudioState extends State<DrawingStudio>
   /// text dialog under its own.
   void _finishStroke({bool released = false}) {
     if (released && _beginLatch()) return;
+    // The tool leaves the sheet: what it plays ends by itself.
+    _gesture.lift();
     _latch = null;
     _endViewGesture();
     _finishSelectionDrag();
@@ -3169,21 +3212,7 @@ class _DrawingStudioState extends State<DrawingStudio>
       return;
     }
     if (_erasing) {
-      // A click on a trait takes it whole; a rub already did its work.
-      final press = _eraserPress;
-      if (released &&
-          !_eraserRubbed &&
-          press != null &&
-          _eraserPressCut.isNotEmpty) {
-        _erase([press], _view?.scale ?? 1, removed: [_eraserPressCut.first]);
-      }
-      _erasing = false;
-      _eraserLast = null;
-      _eraserShield.clear();
-      _eraserPress = null;
-      _eraserPressCut = const [];
-      _eraserRubbed = false;
-      _eraserCommitted = false;
+      _endRub();
       _pointer = null;
       return;
     }
@@ -3306,7 +3335,9 @@ class _DrawingStudioState extends State<DrawingStudio>
             fillRgb: _draftFillRgb,
           );
         }
-        _sound(StudioSound.shape);
+        // A shape drawn by a drag was heard while it was drawn; one made of
+        // two clicks is heard as it appears.
+        if (!_shapeHeard) _sound(StudioSound.shape);
       }
       _refreshAfterMutation();
     } catch (error) {
@@ -3533,6 +3564,7 @@ class _DrawingStudioState extends State<DrawingStudio>
         initialSize: _textSize,
         initialFont: _textFont,
         screenKeyboard: _options.screenKeyboard,
+        onKeyStruck: _keyStruck,
         problem: (text, choice, font) =>
             _placeText(text, sizeOf(choice), anchor, font: font) == null
             ? _textTooLarge
@@ -3558,11 +3590,17 @@ class _DrawingStudioState extends State<DrawingStudio>
         font: entry.font,
       );
       setState(_refreshAfterMutation);
-      _sound(StudioSound.text);
+      // The bell of the typewriter: the text is on the sheet.
+      _sound(StudioSound.bell);
     } catch (error) {
       _error(error, message: tr('Ce texte n’a pas pu être posé.'));
     }
   }
+
+  /// A key of the typewriter for each character typed in a text, its space
+  /// bar for a space or a new line (Color 1.3).
+  void _keyStruck(bool space) =>
+      _sound(space ? StudioSound.space : StudioSound.text);
 
   static String get _textTooLarge => tr(
     'Ce texte est trop grand pour la feuille. Choisis une taille plus petite ou un texte plus court.',
@@ -3597,6 +3635,7 @@ class _DrawingStudioState extends State<DrawingStudio>
         initialFont: object.font,
         editing: true,
         screenKeyboard: _options.screenKeyboard,
+        onKeyStruck: _keyStruck,
         problem: (text, choice, font) =>
             _placeText(text, sizeOf(choice), anchor, font: font) == null
             ? _textTooLarge
@@ -3630,6 +3669,7 @@ class _DrawingStudioState extends State<DrawingStudio>
         if (changed) _refreshAfterMutation();
         _reselect(index);
       });
+      if (changed) _sound(StudioSound.bell);
     } catch (error) {
       _error(error, message: tr('Ce texte n’a pas pu être changé.'));
     }
@@ -3832,6 +3872,7 @@ class _DrawingStudioState extends State<DrawingStudio>
       _selectionLayerTarget(direction) != null;
 
   void _cancelDraft() {
+    _gesture.lift();
     _latch = null;
     _endViewGesture();
     _draft = [];
@@ -3844,9 +3885,7 @@ class _DrawingStudioState extends State<DrawingStudio>
     _shapeAnchor = null;
     _draftFromAnchor = false;
     _pressPosition = null;
-    _erasing = false;
-    _eraserLast = null;
-    _eraserShield.clear();
+    if (_erasing) _endRub();
     _textAnchor = null;
     _potHeld = false;
     _potAt = null;
@@ -5702,20 +5741,28 @@ class _DrawingStudioState extends State<DrawingStudio>
   }
 
   /// What the size button sizes: nothing (null), the width of a trait, or
-  /// one of the three sizes of a text or of a stamp.
-  ({bool placed, bool forStamp})? get _galetSized {
-    if (_tool == StudioTool.fill || _tool == StudioTool.eraser) return null;
+  /// one of the three sizes of a text, of a stamp or of the eraser (Color
+  /// 1.3).
+  ({bool placed, bool forStamp, bool forEraser})? get _galetSized {
+    if (_tool == StudioTool.fill) return null;
+    if (_tool == StudioTool.eraser) {
+      return (placed: true, forStamp: false, forEraser: true);
+    }
     final kind = _styledKind;
     if (kind == VectorKind.text || kind == VectorKind.stamp) {
       // A chosen text changes size with its words (Modifier); a chosen
       // stamp keeps the size it was given.
       if (_choosing) return null;
-      return (placed: true, forStamp: kind == VectorKind.stamp);
+      return (
+        placed: true,
+        forStamp: kind == VectorKind.stamp,
+        forEraser: false,
+      );
     }
     if (_choosing && (_selectedObject == null || kind!.isBoxObject)) {
       return null;
     }
-    return (placed: false, forStamp: false);
+    return (placed: false, forStamp: false, forEraser: false);
   }
 
   /// The width the size button shows: that of the chosen element, or the
@@ -6833,8 +6880,17 @@ class _DrawingStudioState extends State<DrawingStudio>
     ];
     if (sized == null || sized.placed) {
       final forStamp = sized?.forStamp ?? false;
-      final value = sized == null ? null : (forStamp ? _stampSize : _textSize);
-      final what = forStamp ? tr('du tampon') : tr('du texte');
+      final forEraser = sized?.forEraser ?? false;
+      final value = sized == null
+          ? null
+          : forEraser
+          ? _eraserSize
+          : (forStamp ? _stampSize : _textSize);
+      final what = forEraser
+          ? tr('de la gomme')
+          : forStamp
+          ? tr('du tampon')
+          : tr('du texte');
       // Without anything to size, the simplest interface keeps its three
       // dots where they are, asleep: nothing moves on its line.
       if (sized == null && !simple) return const [];
@@ -6856,7 +6912,9 @@ class _DrawingStudioState extends State<DrawingStudio>
                 : () {
                     setState(() {
                       _galetPanel = null;
-                      if (forStamp) {
+                      if (forEraser) {
+                        _eraserSize = size;
+                      } else if (forStamp) {
                         _stampSize = size;
                       } else {
                         _textSize = size;
@@ -6865,7 +6923,9 @@ class _DrawingStudioState extends State<DrawingStudio>
                     _sound(StudioSound.tool);
                     _focus.requestFocus();
                   },
-            child: dot(math.min(most, 12.0 + 8 * size.index)),
+            child: forEraser
+                ? _eraserDot(math.min(most, 2 * eraserPixels(size) + 4))
+                : dot(math.min(most, 12.0 + 8 * size.index)),
           ),
       ]);
     }
@@ -6913,10 +6973,23 @@ class _DrawingStudioState extends State<DrawingStudio>
     ]);
   }
 
+  /// The size of the eraser as it shows on the sheet: a ring as wide as it.
+  Widget _eraserDot(double diameter) => Container(
+    width: diameter,
+    height: diameter,
+    decoration: BoxDecoration(
+      color: const Color(0xffffffff),
+      shape: BoxShape.circle,
+      border: Border.all(color: studioGreen, width: 2),
+    ),
+  );
+
   String get _galetSizeName {
     final sized = _galetSized;
     return sized == null
         ? tr('Rien à régler pour cet outil')
+        : sized.forEraser
+        ? tr('Taille de la gomme')
         : sized.placed
         ? (sized.forStamp ? tr('Taille du tampon') : tr('Taille du texte'))
         : tr('Taille du trait');
@@ -6975,6 +7048,8 @@ class _DrawingStudioState extends State<DrawingStudio>
     // the smallest and the largest of the five.
     final dot = sized == null
         ? 9.0
+        : sized.forEraser
+        ? 10.0 + 4 * _eraserSize.index.toDouble()
         : sized.placed
         ? 10.0 + 4 * (sized.forStamp ? _stampSize : _textSize).index.toDouble()
         : (5 +
@@ -8539,6 +8614,7 @@ class _DrawingStudioState extends State<DrawingStudio>
                             images: _sheetImages,
                             pixelRatio: MediaQuery.devicePixelRatioOf(context),
                             viewMoving: _paintedMoving = _viewMoving,
+                            currentStrokes: () => _strokes,
                           ),
                           size: Size.infinite,
                         ),

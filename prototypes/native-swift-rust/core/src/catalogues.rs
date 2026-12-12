@@ -13,15 +13,18 @@
 //!   the order of their identifiers, each one after its length as four
 //!   bytes, little-endian, the number of pages first, the same way;
 //! - `univers.txt`: the universes of the studio (Color 1.2), one after the
-//!   other, as universes.rs describes them; `ep_universe` hands over one;
+//!   other, as universes.rs describes them; `ep_universe` hands over one,
+//!   `ep_universe_heads` the first two lines of all of them (Color 1.4);
 //!
-//! A core with the `deflate` feature — those of the stores — carries the two
-//! large ones packed, and the two small ones as they are:
+//! A core with the `deflate` feature — those of the stores — carries the
+//! three large ones packed, and the small one as it is:
 //!
 //! - `univers.txt.packed` for `univers.txt`, a megabyte brought to a
-//!   quarter, and `pages.bin.packed` for `pages.bin`, brought to two
-//!   fifths: the length of the file as four bytes, little-endian, then the
-//!   file in raw DEFLATE (RFC 1951).
+//!   quarter, `pages.bin.packed` for `pages.bin`, brought to two fifths,
+//!   and `interface.txt.packed` for `interface.txt` (Color 1.3: the hands
+//!   of the logo and of the companion made it twice as large): the length
+//!   of the file as four bytes, little-endian, then the file in raw DEFLATE
+//!   (RFC 1951).
 //!
 //! That core unpacks each one once, at the first demand, and keeps it; a
 //! core without the feature, which has no dependency, carries the files as
@@ -40,7 +43,10 @@ use std::sync::OnceLock;
 /// Largest SVG text accepted from a caller.
 pub const MAX_SVG_BYTES: usize = 1024 * 1024;
 
+#[cfg(not(feature = "deflate"))]
 const INTERFACE: &str = include_str!("catalogues/interface.txt");
+#[cfg(feature = "deflate")]
+const PACKED_INTERFACE: &[u8] = include_bytes!("catalogues/interface.txt.packed");
 const PAGE_CATALOGUE: &str = include_str!("catalogues/pages.txt");
 #[cfg(not(feature = "deflate"))]
 const PAGE_PROJECTS: &[u8] = include_bytes!("catalogues/pages.bin");
@@ -120,6 +126,25 @@ fn universe_text(index: u32) -> Option<&'static str> {
     universes.text.get(start..end)
 }
 
+/// The text of `interface.txt`. A core with the `deflate` feature unpacks
+/// it at the first demand and keeps it for the life of the process; None
+/// only when the memory for it is missing, and the next demand tries again.
+fn interface() -> Option<&'static str> {
+    #[cfg(not(feature = "deflate"))]
+    {
+        Some(INTERFACE)
+    }
+    #[cfg(feature = "deflate")]
+    {
+        static READ: OnceLock<String> = OnceLock::new();
+        if let Some(text) = READ.get() {
+            return Some(text);
+        }
+        let text = String::from_utf8(unpacked(PACKED_INTERFACE)?).ok()?;
+        Some(READ.get_or_init(|| text))
+    }
+}
+
 /// The bytes of `pages.bin`. A core with the `deflate` feature unpacks them
 /// at the first demand and keeps them for the life of the process; None
 /// only when the memory for them is missing, and the next demand tries
@@ -170,13 +195,13 @@ pub(crate) fn owned_text(text: &str) -> *mut c_char {
     CString::from_vec_with_nul(bytes).map_or(ptr::null_mut(), CString::into_raw)
 }
 
-/// Number of pictures of the interface compiled into this core.
+/// Number of pictures of the interface compiled into this core; 0 when the
+/// memory to read them is missing.
 #[no_mangle]
 pub extern "C" fn ep_art_count() -> u32 {
-    INTERFACE
-        .lines()
-        .filter(|line| line.starts_with("P "))
-        .count() as u32
+    interface().map_or(0, |text| {
+        text.lines().filter(|line| line.starts_with("P ")).count() as u32
+    })
 }
 
 /// Returns the pictures of the interface as owned, NUL-terminated ASCII text,
@@ -185,7 +210,7 @@ pub extern "C" fn ep_art_count() -> u32 {
 /// ep_string_free only.
 #[no_mangle]
 pub extern "C" fn ep_art_catalog() -> *mut c_char {
-    owned_text(INTERFACE)
+    interface().map_or(ptr::null_mut(), owned_text)
 }
 
 /// Reads SVG text and returns its description, as ep_art_catalog does for
@@ -240,6 +265,41 @@ pub extern "C" fn ep_universe_count() -> u32 {
 #[no_mangle]
 pub extern "C" fn ep_universe(index: u32) -> *mut c_char {
     universe_text(index).map_or(ptr::null_mut(), owned_text)
+}
+
+/// Returns the first two lines of every universe, its `U` line and its `M`
+/// line as ep_universe gives them, one universe after the other in their
+/// order, as owned, NUL-terminated ASCII text; NULL when memory is short.
+/// What the interface reads of all of them when it starts (Color 1.4):
+/// about a twentieth of their text. The pictures of a universe come with
+/// ep_universe, once it is worn or shown. Release with ep_string_free only.
+#[no_mangle]
+pub extern "C" fn ep_universe_heads() -> *mut c_char {
+    let Some(universes) = universes() else {
+        return ptr::null_mut();
+    };
+    let mut heads = String::new();
+    for index in 0..universes.starts.len() {
+        let Some(text) = universe_text(index as u32) else {
+            return ptr::null_mut();
+        };
+        let head = head_of(text);
+        if heads.try_reserve(head.len()).is_err() {
+            return ptr::null_mut();
+        }
+        heads.push_str(head);
+    }
+    owned_text(&heads)
+}
+
+/// The `U` line and the `M` line that begin the text of a universe, with
+/// their line feeds: all of it, were there no second line.
+fn head_of(text: &str) -> &str {
+    let mut lines = text.match_indices('\n').map(|(at, _)| at + 1);
+    match (lines.next(), lines.next()) {
+        (Some(_), Some(end)) => &text[..end],
+        _ => text,
+    }
 }
 
 /// Number of colouring pages of this core; identifiers are 0..count. 0 when

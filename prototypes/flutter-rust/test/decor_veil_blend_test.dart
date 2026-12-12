@@ -273,6 +273,144 @@ void main() {
   );
 
   testWidgets(
+    'the light laid in the image of the room and on the live pieces apart '
+    'gives the picture of the light laid over all of it',
+    (tester) async {
+      // Color 1.4: the light of each moment is baked into the image of the
+      // still pieces, and laid at each image only on the live pieces, in a
+      // layer of their own. Every universe that has a light, at each of its
+      // moments, moving at its widest, around a sheet and looked at, in a
+      // frame that ends in the middle of a pixel: the picture is the one
+      // of before, but for the rounding of a level here and there.
+      var compared = 0;
+      var lit = 0;
+      var worst = 0;
+      var farthest = 0;
+      for (final universe in UniverseCatalog.instance.universes) {
+        final decor = universe.decor;
+        if (decor == null) continue;
+        for (final (gaze, frame, ratio) in [
+          (false, const Size(1001, 701), 1.5),
+          (true, const Size(900.5, 640), 1.0),
+        ]) {
+          final layout = gaze
+              ? DecorLayout.gaze(
+                  frame: frame,
+                  decor: decor.size,
+                  decorSheet: decor.sheet,
+                  middle: decor.middleBox,
+                )
+              : DecorLayout(
+                  frame: frame,
+                  sheetAtRest: Rect.fromCenter(
+                    center: frame.center(Offset.zero),
+                    width: frame.width * .5,
+                    height: frame.height * .7,
+                  ),
+                  decor: decor.size,
+                  decorSheet: decor.sheet,
+                );
+          final painting = DecorPainting(decor, layout);
+          for (final (hour, seconds) in [
+            (8, 1.3),
+            (14, 5.9),
+            (19, 3.7),
+            (22, 7.1),
+          ]) {
+            final time = DateTime(2026, 11, 12, hour, 10);
+            final moment = DayMoment.at(time);
+            Future<ByteData> picture({required bool apart}) => pixelsOf(
+              tester,
+              frame,
+              ratio,
+              (canvas) {
+                // As the view does: the image of the still pieces at the
+                // ratio of the screen, then the live pieces over it.
+                final recorder = ui.PictureRecorder();
+                final still = Canvas(recorder);
+                still.drawColor(decor.top.withValues(alpha: 1), BlendMode.src);
+                still.scale(ratio);
+                if (apart) {
+                  painting.paintStillLit(still, moment);
+                } else {
+                  painting.paintStill(still, moment);
+                }
+                final image = recorder.endRecording().toImageSync(
+                  (frame.width * ratio).ceil(),
+                  (frame.height * ratio).ceil(),
+                );
+                canvas.save();
+                canvas.scale(1 / ratio);
+                canvas.drawImage(
+                  image,
+                  Offset.zero,
+                  Paint()..blendMode = BlendMode.src,
+                );
+                canvas.restore();
+                image.dispose();
+                if (apart) {
+                  painting.paintLiveLit(
+                    canvas,
+                    seconds: seconds,
+                    time: time,
+                    motion: DecorMotion.high,
+                  );
+                } else {
+                  painting.paintLive(
+                    canvas,
+                    seconds: seconds,
+                    time: time,
+                    motion: DecorMotion.high,
+                    opaqueUnder: true,
+                  );
+                }
+              },
+            );
+
+            final before = await picture(apart: false);
+            final after = await picture(apart: true);
+            final (count, most) = differences(before, after);
+            // By more than two levels: a few pixels at the edges of the
+            // live pieces, half covered, whose colours are rounded once
+            // more in their layer, and along the long edge of the beam of
+            // the lamp, which the engine cuts at the edge of that layer.
+            // A piece cut short, or lit twice, or not lit, would differ by
+            // far more, on far more pixels.
+            var far = 0;
+            for (var index = 0; index < before.lengthInBytes; index++) {
+              if ((before.getUint8(index) - after.getUint8(index)).abs() > 2) {
+                far++;
+              }
+            }
+            final reason =
+                '${universe.key}, gaze $gaze, ${moment.name}: $count '
+                'pixels differ, by $most at most, $far by more than 2';
+            expect(most, lessThanOrEqualTo(24), reason: reason);
+            expect(
+              far,
+              lessThan(before.lengthInBytes ~/ 4 ~/ 400),
+              reason: reason,
+            );
+            if (most > worst) worst = most;
+            if (far > farthest) farthest = far;
+            compared++;
+            if (painting.lightsAt(moment)) lit++;
+          }
+        }
+      }
+      expect(compared, greaterThanOrEqualTo(60));
+      // The desk by the window, in the morning, the evening and the night.
+      expect(lit, greaterThanOrEqualTo(6));
+      // Measured on 12 December 2026: 17 levels at most, on 1 026 pixels
+      // at most of a picture.
+      expect(worst, greaterThan(0));
+      expect(farthest, greaterThan(0));
+    },
+    skip: !available,
+    timeout: const Timeout(Duration(minutes: 10)),
+  );
+
+  testWidgets(
     'the view shows the decor that multiply gave, at rest and moving',
     (tester) async {
       // The view itself, at night under the lamp and in the evening, in a

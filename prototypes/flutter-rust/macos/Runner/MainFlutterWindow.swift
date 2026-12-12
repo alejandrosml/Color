@@ -140,13 +140,15 @@ private final class EduPaintPrintJob: NSObject {
   }
 }
 
-/// The small sounds of the studio. The Rust core makes them and hands each of
-/// them here once, as the bytes of a WAV file; macOS plays them. The other
+/// The small sounds of the studio. The Rust core holds them and hands each of
+/// them here once, as the bytes of a WAV file; macOS plays them, several at
+/// once when the grains of a gesture overlap. The other
 /// side is lib/studio_sounds.dart. A sound is never worth an error: whatever
 /// fails here is silence, and the answer `false`.
 private final class EduPaintSounds {
-  /// More sounds, or longer ones, than Color has are not Color's.
-  private static let mostSounds = 64
+  /// More sounds, or longer ones, than Color has are not Color's: 71 since
+  /// Color 1.3, the grains of the gestures included.
+  private static let mostSounds = 128
   private static let mostBytes = 1 << 20
   private var sounds: [Int: NSSound] = [:]
 

@@ -143,7 +143,7 @@ jobs:
           } > notes.md
           gh release create "$tag" paquets/*.zip paquets/*.msix paquets/SHA256SUMS.txt \
             --target "$GITHUB_SHA" --prerelease \
-            --title "Color ${version%%+*} pour Windows (version expérimentale)" \
+            --title "Color ${version%%+*} pour Windows (version à dézipper)" \
             --notes-file notes.md
           echo "etiquette=$tag" >> "$GITHUB_OUTPUT"
 

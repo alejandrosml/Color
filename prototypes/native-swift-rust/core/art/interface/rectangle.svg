@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Color : le bouton « Rectangle », un rectangle et ses deux coins. Dessin original, grille de 64 unités. -->
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Color : le bouton « Rectangle » (Color 1.3), un rectangle orange et ses deux coins, d’où l’on glisse. Une teinte par outil, sans contour sombre. Dessin original, grille de 64 unités. Auteur : Alejandro San Martin Lamas — https://github.com/alejandrosml -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <title>Rectangle</title>
-  <rect x="12" y="16" width="40" height="32" rx="2" fill="none" stroke="#293d4b" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="12" y="16" width="40" height="32" rx="2" fill="none" stroke="#43ac9c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-  <ellipse cx="12" cy="16" rx="5.5" ry="5.5" fill="#ffcd62" stroke="#293d4b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <ellipse cx="52" cy="48" rx="5.5" ry="5.5" fill="#ed8c88" stroke="#293d4b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<title>Rectangle</title>
+<g transform="translate(4.76 4.76) scale(0.9730)">
+<rect x="6" y="12" width="44" height="32" rx="4" fill="#f28c28"/>
+<rect x="6" y="12" width="44" height="9" rx="4" fill="#ffb066"/>
+<rect x="6" y="17" width="44" height="4" fill="#ffb066"/>
+<circle cx="6" cy="12" r="5.4" fill="#d9541a"/>
+<circle cx="50" cy="44" r="5.4" fill="#d9541a"/>
+</g>
 </svg>

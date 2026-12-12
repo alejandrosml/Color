@@ -53,6 +53,9 @@ mod look;
 pub use look::*;
 // The eraser of Color 1.1, which cuts strokes.
 mod erase;
+// The eraser of Color 1.3, which erases where it passes: the holes it
+// leaves in the objects it touches.
+mod holes;
 pub use erase::*;
 // The zone the paint pot fills, small gaps closed.
 mod fill;
@@ -91,6 +94,12 @@ const MAX_TOTAL_POINTS: usize = 1_000_000;
 // At a limit, reject the edit; never silently discard the user's undo history.
 const MAX_HISTORY_STEPS: usize = 50_000;
 const MAX_RETAINED_POINTS: usize = 2_000_000;
+// The holes the eraser leaves (Color 1.3): at most this many in one object,
+// points in one hole, holes and hole points in the visible drawing.
+const MAX_HOLES_PER_OBJECT: usize = 4096;
+const MAX_HOLE_POINTS: usize = 100_000;
+const MAX_TOTAL_HOLES: usize = 100_000;
+const MAX_TOTAL_HOLE_POINTS: usize = 1_000_000;
 const MAX_RETAINED_OBJECTS: usize = 20_000;
 const PROJECT_MAGIC: &[u8; 8] = b"EDUPAINT";
 const PROJECT_VERSION: u16 = 2;
@@ -314,8 +323,36 @@ fn valid_look(kind: u32, fill_enabled: u32, look: &EpObjectLook) -> bool {
     turned && look.mirror <= 3 && tool && gradient
 }
 
+/// A pass of the eraser over an object (Color 1.3): where the object is no
+/// longer painted. Its points are in the object's own units, those of its
+/// points before its move, its resizing, its mirror and its rotation, so
+/// that the hole follows the object; so is its radius. `order` is the number
+/// of objects the drawing had when the eraser passed: the film shows the
+/// hole once it has revealed that many objects.
+struct Hole {
+    radius: f32,
+    order: u32,
+    points: Vec<EpPoint>,
+}
+
+impl Hole {
+    fn try_clone(&self) -> Result<Self, i32> {
+        let mut points = Vec::new();
+        points
+            .try_reserve_exact(self.points.len())
+            .map_err(|_| ALLOCATION_FAILURE)?;
+        points.extend_from_slice(&self.points);
+        Ok(Self {
+            radius: self.radius,
+            order: self.order,
+            points,
+        })
+    }
+}
+
 /// What version 6 adds to an object, beside its look: its pressures, the
-/// rings of a contour with holes, the fineness of its coordinates.
+/// rings of a contour with holes, the fineness of its coordinates; and what
+/// version 7 adds, the holes of the eraser.
 struct Extras {
     look: EpObjectLook,
     /// One byte per point (1 to 255) for a freehand stroke, or none.
@@ -325,6 +362,8 @@ struct Extras {
     rings: Vec<u32>,
     /// Coordinates are multiples of 1/2^quant unit, or exact (EXACT_QUANT).
     quant: u8,
+    /// The passes of the eraser over the object, oldest first (Color 1.3).
+    holes: Vec<Hole>,
 }
 
 impl Extras {
@@ -334,6 +373,7 @@ impl Extras {
             pressures: Vec::new(),
             rings: Vec::new(),
             quant: EXACT_QUANT,
+            holes: Vec::new(),
         }
     }
 
@@ -348,11 +388,19 @@ impl Extras {
             .try_reserve_exact(self.rings.len())
             .map_err(|_| ALLOCATION_FAILURE)?;
         rings.extend_from_slice(&self.rings);
+        let mut holes = Vec::new();
+        holes
+            .try_reserve_exact(self.holes.len())
+            .map_err(|_| ALLOCATION_FAILURE)?;
+        for hole in &self.holes {
+            holes.push(hole.try_clone()?);
+        }
         Ok(Self {
             look: self.look,
             pressures,
             rings,
             quant: self.quant,
+            holes,
         })
     }
 }
@@ -456,6 +504,12 @@ impl Stroke {
             || !self.extras.pressures.is_empty()
             || !self.extras.rings.is_empty()
             || (self.style.kind == KIND_TEXT && self.param != 0)
+            || !self.extras.holes.is_empty()
+    }
+
+    // The points of the holes of the eraser in the object (Color 1.3).
+    fn hole_points(&self) -> usize {
+        self.extras.holes.iter().map(|hole| hole.points.len()).sum()
     }
 
     fn extended(&self) -> bool {
@@ -677,6 +731,13 @@ enum Edit {
         position: usize,
         visible: bool,
     },
+    // A hole of the eraser (Color 1.3): Some while it is out of the object,
+    // which then lacks its last hole; None while the object has it last.
+    Hole {
+        index: usize,
+        hole: Option<Hole>,
+        revision: u64,
+    },
     // Several commands undone and redone as one (Color 1.1): a rub of the
     // eraser that cuts strokes, a stroke replaced by the shape it draws.
     // Kept in the order they apply next: undo info last command first; each
@@ -717,6 +778,13 @@ pub struct EpDocument {
     active_v6: usize,
     // Colour of the sheet under the drawing, 24-bit RGB. Not white needs v4.
     paper: u32,
+    // The holes of the eraser in the visible drawing and their points
+    // (Color 1.3); the points also count in `retained_points`.
+    active_holes: usize,
+    active_hole_points: usize,
+    // The rub of the eraser whose step is the last of the history, while it
+    // goes on: what its next call may join. Never saved, never undone.
+    rub: Option<holes::Rub>,
 }
 
 // Geometric growth avoids a realloc for each command while bounding requested
@@ -757,6 +825,9 @@ impl EpDocument {
             active_contours: 0,
             active_v6: 0,
             paper: WHITE_PAPER,
+            active_holes: 0,
+            active_hole_points: 0,
+            rub: None,
         }
     }
 
@@ -771,10 +842,13 @@ impl EpDocument {
                         detached: Some(stroke),
                         ..
                     } => (
-                        points + stroke.points.len(),
+                        points + stroke.points.len() + stroke.hole_points(),
                         objects + 1,
                         text + stroke.text.len(),
                     ),
+                    Edit::Hole {
+                        hole: Some(hole), ..
+                    } => (points + hole.points.len(), objects, text),
                     Edit::Text { text: other, .. } => (points, objects, text + other.len()),
                     Edit::Batch { edits, .. } => {
                         let (p, o, t) = payload(edits);
@@ -832,6 +906,8 @@ impl EpDocument {
         added_text: usize,
     ) {
         let (redo_points, redo_objects, redo_text) = self.redo_payload();
+        // A new step: the rub of the eraser that was the last one is over.
+        self.rub = None;
         self.history.truncate(self.cursor);
         self.retained_points = self.retained_points - redo_points + added_points;
         self.retained_objects = self.retained_objects - redo_objects + added_objects;
@@ -848,6 +924,8 @@ impl EpDocument {
         self.active_extended += usize::from(stroke.extended());
         self.active_contours += usize::from(stroke.style.kind == KIND_CONTOUR);
         self.active_v6 += usize::from(stroke.needs_v6());
+        self.active_holes += stroke.extras.holes.len();
+        self.active_hole_points += stroke.hole_points();
     }
 
     fn count_detached(&mut self, stroke: &Stroke) {
@@ -856,9 +934,13 @@ impl EpDocument {
         self.active_extended -= usize::from(stroke.extended());
         self.active_contours -= usize::from(stroke.style.kind == KIND_CONTOUR);
         self.active_v6 -= usize::from(stroke.needs_v6());
+        self.active_holes -= stroke.extras.holes.len();
+        self.active_hole_points -= stroke.hole_points();
     }
 
     fn apply_history(&mut self, slot: usize) {
+        // Undone or redone: no rub of the eraser goes on.
+        self.rub = None;
         // The command leaves its slot while it applies: a batch applies its
         // commands the same way. The stand-in is never applied.
         let mut edit = std::mem::replace(&mut self.history[slot], Edit::Order { from: 0, to: 0 });
@@ -966,6 +1048,36 @@ impl EpDocument {
                 std::mem::swap(&mut stroke.layer, layer);
                 std::mem::swap(&mut stroke.revision, revision);
                 std::mem::swap(from, to);
+            }
+            Edit::Hole {
+                index,
+                hole,
+                revision,
+            } => {
+                let stroke = &mut self.strokes[*index];
+                let before = usize::from(stroke.needs_v6());
+                let (holes, points) = match hole.take() {
+                    // Redone: the hole comes back, where room was kept for it.
+                    Some(back) => {
+                        let points = back.points.len();
+                        stroke.extras.holes.push(back);
+                        (1isize, points as isize)
+                    }
+                    None => match stroke.extras.holes.pop() {
+                        Some(out) => {
+                            let points = out.points.len();
+                            *hole = Some(out);
+                            (-1, -(points as isize))
+                        }
+                        // Never: the command was made with the hole last.
+                        None => (0, 0),
+                    },
+                };
+                std::mem::swap(&mut stroke.revision, revision);
+                let after = usize::from(stroke.needs_v6());
+                self.active_v6 = self.active_v6 - before + after;
+                self.active_holes = self.active_holes.wrapping_add_signed(holes);
+                self.active_hole_points = self.active_hole_points.wrapping_add_signed(points);
             }
             Edit::LayerPresence { .. } => self.apply_layer_presence(edit),
             Edit::LayerOrder { from, to } => {
@@ -1400,6 +1512,7 @@ fn new_stroke(doc: &EpDocument, object: &NewObject<'_>) -> Result<Stroke, i32> {
             pressures,
             rings,
             quant: object.quant,
+            holes: Vec::new(),
         },
     })
 }
@@ -1871,9 +1984,14 @@ pub unsafe extern "C" fn ep_duplicate_object(
     };
     let count = stroke.points.len();
     let text_bytes = stroke.text.len();
+    // The copy keeps the holes of the eraser (Color 1.3).
+    let holes = stroke.extras.holes.len();
+    let hole_points = stroke.hole_points();
     if doc.strokes.len() >= MAX_STROKES
         || count > MAX_TOTAL_POINTS - doc.active_points
         || text_bytes > MAX_TOTAL_TEXT_BYTES - doc.active_text_bytes
+        || holes > MAX_TOTAL_HOLES - doc.active_holes
+        || hole_points > MAX_TOTAL_HOLE_POINTS - doc.active_hole_points
     {
         return INVALID;
     }
@@ -1905,7 +2023,7 @@ pub unsafe extern "C" fn ep_duplicate_object(
         text,
         extras,
     };
-    if let Err(status) = doc.prepare_text_edit(count, 1, text_bytes, true) {
+    if let Err(status) = doc.prepare_text_edit(count + hole_points, 1, text_bytes, true) {
         return status;
     }
     let index = doc.strokes.len();
@@ -1920,7 +2038,7 @@ pub unsafe extern "C" fn ep_duplicate_object(
             index,
             detached: None,
         },
-        count,
+        count + hole_points,
         1,
         text_bytes,
     );
@@ -2215,7 +2333,17 @@ fn write_object_svg(result: &mut String, stroke: &Stroke, index: usize) -> Optio
         )
         .ok()?;
     }
+    // The holes of the eraser (Color 1.3): a mask in the frame of the plain
+    // drawing, inside the group of the turn, so that they turn with it.
+    let holed = !stroke.extras.holes.is_empty();
+    if holed {
+        holes::write_mask_svg(result, stroke, index)?;
+        writeln!(result, "<g mask=\"url(#gomme-{})\">", index + 1).ok()?;
+    }
     write_plain_object_svg(result, stroke, index)?;
+    if holed {
+        result.push_str("</g>\n");
+    }
     if turned {
         result.push_str("</g>\n");
     }
@@ -3317,7 +3445,9 @@ fn validate_project(bytes: &[u8]) -> Result<ProjectHeader, i32> {
 
 fn load_project(bytes: &[u8]) -> Result<EpDocument, i32> {
     if bytes.get(..8) == Some(PROJECT_MAGIC.as_slice())
-        && bytes.get(8..10) == Some(project_v6::VERSION.to_le_bytes().as_slice())
+        && [project_v6::VERSION, project_v6::HOLES_VERSION]
+            .iter()
+            .any(|version| bytes.get(8..10) == Some(version.to_le_bytes().as_slice()))
     {
         return project_v6::load(bytes);
     }
@@ -3342,6 +3472,9 @@ fn load_project(bytes: &[u8]) -> Result<EpDocument, i32> {
         active_contours: header.contours,
         active_v6: 0,
         paper: header.paper,
+        active_holes: 0,
+        active_hole_points: 0,
+        rub: None,
     };
     document
         .strokes

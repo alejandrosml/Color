@@ -72,12 +72,13 @@ fn every_picture_of_the_interface_reads_on_its_grid() {
         describe(key, svg, &mut out).unwrap_or_else(|refusal| panic!("{key}: {refusal:?}"));
         // The small pictures are drawn on a grid of 64. The logo and the
         // companion of the window are drawings of 512, made of groups that
-        // each keep their placement: their outlines are only asked to be
-        // finite numbers.
-        let (side, beyond): (f32, f32) = if matches!(*key, "logo" | "mascotte") {
-            (512.0, f32::MAX)
-        } else {
-            (64.0, 2.0)
+        // each keep their placement, and the card of the portrait (Color
+        // 1.3) shows the top of the logo through a clip: their outlines are
+        // only asked to be finite numbers.
+        let (side, beyond): (f32, f32) = match *key {
+            "logo" | "mascotte" => (512.0, f32::MAX),
+            "profil" => (64.0, f32::MAX),
+            _ => (64.0, 2.0),
         };
         let mut lines = out.lines();
         assert_eq!(

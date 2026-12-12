@@ -353,14 +353,25 @@ void main() {
       document.dispose();
       expect(trait.layer, _drawing);
 
-      // The eraser finds nothing of the page to take.
+      // The eraser erases nothing of the page.
       await studio.tap('tool-eraser');
       await studio.click(studio.at(onLine.dx, onLine.dy));
       await studio.click(studio.at(box.center.dx, box.center.dy));
       studio.expectCount(1);
-      // Where the trait passes under the line, the trait goes.
+      // Where the trait passes under the line, the eraser erases it there,
+      // through the page (Color 1.3: a hole in the trait).
       await studio.click(studio.at(crossing.dx, crossing.dy));
-      studio.expectCount(0);
+      studio.expectCount(1);
+      final erased = await studio.saved();
+      try {
+        expect(erased.strokes.last.holes, hasLength(1));
+        expect(
+          erased.strokes.where((object) => object.layer != _drawing),
+          everyElement(predicate<StrokeData>((object) => object.holes.isEmpty)),
+        );
+      } finally {
+        erased.dispose();
+      }
       await studio.tap('undo');
       studio.expectCount(1);
 

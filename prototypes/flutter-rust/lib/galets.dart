@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
+import 'baked_pictures.dart';
 import 'child_art.dart';
 import 'color_palette.dart' show NamedPaintColor, paletteTickColor;
 import 'decor.dart';
@@ -1027,8 +1028,10 @@ class _ChevronPainter extends CustomPainter {
   bool shouldRepaint(_ChevronPainter old) => old.up != up || old.color != color;
 }
 
-/// The portrait of the companion in the pebble of the drawing: the logo
-/// « De face ». When [cue] changes and the options let the companion
+/// The portrait of the companion in the pebble of the drawing (Color 1.3):
+/// a card standing up in a golden frame, the top of the bust of the official
+/// logo — a shape no tool has, so the button of the drawing is told from the
+/// tools at a glance. When [cue] changes and the options let the companion
 /// answer, it gives a little jump.
 class GaletPortrait extends StatefulWidget {
   const GaletPortrait({super.key, this.size = 42, this.cue});
@@ -1079,17 +1082,24 @@ class _GaletPortraitState extends State<GaletPortrait>
 
   @override
   Widget build(BuildContext context) {
-    final picture = VectorArtCatalog.instance?['logo'];
+    final picture = VectorArtCatalog.instance?['profil'];
     // The hat of the universe the studio wears, over the head of the
-    // companion (step 4 of Color 1.2).
+    // companion (step 4 of Color 1.2): drawn for the grid of the logo, it is
+    // carried onto the card, and may rise above its frame.
     final hat = wornUniverse?.decor?.hat;
     final portrait = picture == null
         ? EduIllustration(art: EduArt.mascot, size: widget.size)
         : SizedBox.square(
             dimension: widget.size,
             child: CustomPaint(
-              painter: _PicturePainter(picture),
-              foregroundPainter: hat == null ? null : _PicturePainter(hat),
+              painter: _PicturePainter(picture, ratio: pixelRatioOf(context)),
+              foregroundPainter: hat == null
+                  ? null
+                  : _PicturePainter(
+                      hat,
+                      place: portraitHatPlace,
+                      ratio: pixelRatioOf(context),
+                    ),
             ),
           );
     return ExcludeSemantics(
@@ -1106,16 +1116,49 @@ class _GaletPortraitState extends State<GaletPortrait>
   }
 }
 
+/// Where a hat, drawn on the grid of 512 of the official logo, lies on the
+/// card of the portrait, in units of its grid of 64: the card shows the logo
+/// from (170, 38), 0.2140 times, inside its frame at (13.6, 5.6), and the
+/// logo itself draws the character 0.96 times, moved by (4.24, 8.57).
+const portraitHatPlace = Rect.fromLTWH(-23.716, -4.44, 114.108, 114.108);
+
 class _PicturePainter extends CustomPainter {
-  const _PicturePainter(this.picture);
+  const _PicturePainter(this.picture, {this.place, this.ratio = 1});
   final VectorPicture picture;
 
-  @override
-  void paint(Canvas canvas, Size size) =>
-      picture.paint(canvas, Offset.zero & size);
+  /// Where the picture lies on a grid of 64 units; the whole box if null.
+  final Rect? place;
+
+  /// The pixels of the screen per logical pixel: the picture is laid from
+  /// an image made at that density (Color 1.4, baked_pictures.dart).
+  final double ratio;
 
   @override
-  bool shouldRepaint(_PicturePainter old) => !identical(old.picture, picture);
+  void paint(Canvas canvas, Size size) {
+    final where = place;
+    final unit = size.width / 64;
+    final bounds = where == null
+        ? Offset.zero & size
+        : Rect.fromLTWH(
+            where.left * unit,
+            where.top * unit,
+            where.width * unit,
+            where.height * unit,
+          );
+    BakedPictures.paint(
+      canvas,
+      picture,
+      bounds,
+      ratio,
+      (canvas, size) => picture.paint(canvas, Offset.zero & size),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_PicturePainter old) =>
+      !identical(old.picture, picture) ||
+      old.place != place ||
+      old.ratio != ratio;
 }
 
 /// Whether [rgb] is so light that it would be lost on the surface of a
@@ -1883,7 +1926,10 @@ class GaletColourField extends StatelessWidget {
                 : null,
             child: CustomPaint(
               size: Size(width, high),
-              painter: _ColourFieldPainter(greys: high == greys),
+              painter: _ColourFieldPainter(
+                greys: high == greys,
+                ratio: pixelRatioOf(context),
+              ),
             ),
           ),
         );
@@ -1908,11 +1954,23 @@ class GaletColourField extends StatelessWidget {
 }
 
 class _ColourFieldPainter extends CustomPainter {
-  const _ColourFieldPainter({required this.greys});
+  const _ColourFieldPainter({required this.greys, this.ratio = 1});
   final bool greys;
 
+  /// The pixels of the screen per logical pixel: the field is laid from an
+  /// image made at that density, its bands of hues drawn once (Color 1.4).
+  final double ratio;
+
   @override
-  void paint(Canvas canvas, Size size) {
+  void paint(Canvas canvas, Size size) => BakedPictures.paint(
+    canvas,
+    (_ColourFieldPainter, greys),
+    Offset.zero & size,
+    ratio,
+    _draw,
+  );
+
+  void _draw(Canvas canvas, Size size) {
     final frame = Offset.zero & size;
     if (greys) {
       canvas.drawRect(
@@ -1949,7 +2007,8 @@ class _ColourFieldPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_ColourFieldPainter old) => old.greys != greys;
+  bool shouldRepaint(_ColourFieldPainter old) =>
+      old.greys != greys || old.ratio != ratio;
 }
 
 /// The ground of a decor, plain, in the band that the line covers at the

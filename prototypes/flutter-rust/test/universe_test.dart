@@ -73,6 +73,62 @@ void main() {
     expect(catalog.first.look, same(StudioLook.classic));
   }, skip: !available);
 
+  test('Color starts with two lines of each universe: it reads the one it '
+      'wears, and its pictures when they are painted', () {
+    // Color 1.4: what the core hands over at the start, a twentieth of the
+    // whole; the pictures of a universe only once they are asked for.
+    final heads = RustDocument.readUniverseHeads()!;
+    final asked = <int>[];
+    final catalog = UniverseCatalog.fromHeads(heads, (index) {
+      asked.add(index);
+      return RustDocument.readUniverse(index);
+    });
+    expect(catalog.hasChoice, isTrue);
+    final savanna = catalog.named('savane');
+    expect(savanna.frenchName, 'La savane');
+    expect(asked, isEmpty);
+    // Its pictures: asked of the core when its decor is painted, once.
+    final pictures = savanna.decor!.pictures;
+    expect(asked, [9]);
+    expect(savanna.decor!.pictures, same(pictures));
+    expect(asked, [9]);
+    // They are those of the whole text, read at once as before.
+    final whole = Universe.parse(RustDocument.readUniverse(9)!)!;
+    expect(pictures.keys, whole.decor!.pictures.keys);
+    for (final key in pictures.keys) {
+      expect(pictures[key]!.width, whole.decor!.pictures[key]!.width);
+      expect(pictures[key]!.inkBounds, whole.decor!.pictures[key]!.inkBounds);
+    }
+    // The list that the child chooses from reads every description, and no
+    // picture more; the same universes as the catalogue of the process.
+    expect(
+      [for (final universe in catalog.universes) universe.key],
+      [for (final universe in UniverseCatalog.instance.universes) universe.key],
+    );
+    expect(asked, [9]);
+    expect(catalog.named('savane'), same(savanna));
+
+    // Read one at a time, a universe that cannot be read is still left out
+    // alone, and one whose key an earlier one has.
+    const fine = '{"key":"a","name":"A"}';
+    final odd = UniverseCatalog.fromHeads(
+      'U a\nM {pas du json}\nU b\nM {"key":"b","name":"B"}\n'
+      'U a\nM $fine\nU b\nM {"key":"b","name":"Autre"}\nU c\n',
+      (_) => fail('no picture is asked for'),
+    );
+    expect(odd.named('a').frenchName, 'A');
+    expect(odd.named('b').frenchName, 'B');
+    expect([for (final universe in odd.universes) universe.key], ['b', 'a']);
+    expect(odd.first.key, 'b');
+    expect(odd.hasChoice, isTrue);
+    // Nothing to read: the studio of before.
+    final none = UniverseCatalog.fromHeads('', (_) => null);
+    expect(none.universes.single, same(Universe.plain));
+    expect(none.named('a'), same(Universe.plain));
+    expect(none.hasChoice, isFalse);
+    expect(UniverseCatalog([Universe.plain]).hasChoice, isFalse);
+  }, skip: !available);
+
   test('whoever names no universe gets that of the device', () {
     final catalog = UniverseCatalog.instance;
     addTearDown(() => debugTouchFirstOverride = null);

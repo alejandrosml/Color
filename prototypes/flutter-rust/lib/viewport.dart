@@ -32,4 +32,12 @@ class DocumentViewport {
     final p = transform.toDocument(x, y, clampToPage: true);
     return DocumentPoint(p.x, p.y);
   }
+
+  /// The point of the drawing under (x, y), beyond the edges of the sheet
+  /// too: where the eraser goes (Color 1.3), which a point pulled back onto
+  /// the edge would make erase what lies there.
+  DocumentPoint pointBeyond(double x, double y) {
+    final p = transform.toDocument(x, y, clampToPage: false);
+    return DocumentPoint(p.x, p.y);
+  }
 }

@@ -101,6 +101,7 @@ static INTERFACE: &[(&str, &str)] = &[
         "pointeur-remplir",
         include_str!("../art/interface/pointeur-remplir.svg"),
     ),
+    ("profil", include_str!("../art/interface/profil.svg")),
     ("rectangle", include_str!("../art/interface/rectangle.svg")),
     ("remplir", include_str!("../art/interface/remplir.svg")),
     ("retablir", include_str!("../art/interface/retablir.svg")),

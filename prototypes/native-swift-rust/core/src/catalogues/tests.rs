@@ -17,11 +17,11 @@ fn text(pointer: *mut c_char) -> String {
 
 #[test]
 fn every_core_serves_the_pictures_and_the_pages() {
-    assert_eq!(ep_art_count(), 43);
+    assert_eq!(ep_art_count(), 44);
     let art = text(ep_art_catalog());
     assert_eq!(
         art.lines().filter(|line| line.starts_with("P ")).count(),
-        43
+        44
     );
     assert!(art.is_ascii() && art.ends_with("X\n"));
     let count = ep_page_count();
@@ -123,6 +123,34 @@ fn every_core_serves_the_universes() {
     assert!(ep_universe(u32::MAX).is_null());
 }
 
+#[test]
+fn the_heads_of_the_universes_are_their_first_two_lines() {
+    // Color 1.4: what the interface reads of every universe when it starts.
+    let heads = text(ep_universe_heads());
+    let mut expected = String::new();
+    for index in 0..ep_universe_count() {
+        let universe = text(ep_universe(index));
+        let lines: Vec<&str> = universe.split_inclusive('\n').take(2).collect();
+        assert_eq!(lines.len(), 2, "universe {index}");
+        assert!(lines[0].starts_with("U ") && lines[1].starts_with("M "));
+        expected.extend(lines);
+    }
+    assert_eq!(heads, expected);
+    assert!(heads.is_ascii());
+    assert_eq!(
+        heads.lines().filter(|line| line.starts_with("U ")).count(),
+        ep_universe_count() as usize
+    );
+    // About a twentieth of the whole: less than a fifteenth.
+    let whole: usize = (0..ep_universe_count())
+        .map(|index| text(ep_universe(index)).len())
+        .sum();
+    assert!(heads.len() * 15 < whole, "{} of {whole}", heads.len());
+    assert_eq!(head_of("U a\nM {}\nP b 1 1\nX\n"), "U a\nM {}\n");
+    assert_eq!(head_of("U a\nM {}"), "U a\nM {}");
+    assert_eq!(head_of(""), "");
+}
+
 #[cfg(not(feature = "svg"))]
 #[test]
 fn a_core_without_svg_reads_no_svg() {
@@ -155,6 +183,7 @@ fn packed_catalogue(raw: &[u8]) -> Vec<u8> {
 /// `univers.txt`, the text that is read and reviewed, and `pages.bin`,
 /// whatever this core carries.
 const UNIVERSES_TEXT: &str = include_str!("univers.txt");
+const INTERFACE_TEXT: &str = include_str!("interface.txt");
 const PAGE_PROJECTS_FILE: &[u8] = include_bytes!("pages.bin");
 
 #[cfg(any(feature = "svg", feature = "deflate"))]
@@ -181,6 +210,11 @@ fn the_catalogues_are_those_that_the_files_make() {
                 packed_catalogue(&projects),
             )
             .unwrap();
+            std::fs::write(
+                "src/catalogues/interface.txt.packed",
+                packed_catalogue(interface.as_bytes()),
+            )
+            .unwrap();
         }
         std::fs::write("src/catalogues/interface.txt", &interface).unwrap();
         std::fs::write("src/catalogues/pages.txt", &pages).unwrap();
@@ -189,7 +223,7 @@ fn the_catalogues_are_those_that_the_files_make() {
     }
     let again = WRITTEN_AGAIN;
     assert!(
-        INTERFACE == interface,
+        INTERFACE_TEXT == interface,
         "interface.txt is not what the files make: {again}"
     );
     assert!(
@@ -615,4 +649,31 @@ fn a_page_opens_as_the_document_that_its_file_makes() {
             }
         }
     }
+}
+
+/// What the core hands over of the pictures is `interface.txt` to the byte,
+/// whether it carries the text or unpacks it, read once.
+#[test]
+fn the_pictures_are_the_text_to_the_byte() {
+    assert!(text(ep_art_catalog()) == INTERFACE_TEXT);
+    let read = interface().expect("the pictures are read");
+    assert!(std::ptr::eq(read, interface().unwrap()));
+}
+
+/// `interface.txt.packed` is `interface.txt`, as `univers.txt.packed` is
+/// `univers.txt`.
+#[cfg(feature = "deflate")]
+#[test]
+fn the_packed_pictures_are_the_text() {
+    let again = WRITTEN_AGAIN;
+    let raw = unpacked(PACKED_INTERFACE).expect("interface.txt.packed unpacks");
+    assert!(
+        raw == INTERFACE_TEXT.as_bytes(),
+        "interface.txt.packed is not interface.txt: {again}"
+    );
+    assert!(
+        packed_catalogue(INTERFACE_TEXT.as_bytes()) == PACKED_INTERFACE,
+        "interface.txt.packed is not interface.txt as it is packed today: {again}"
+    );
+    assert!(PACKED_INTERFACE.len() * 3 < INTERFACE_TEXT.len());
 }

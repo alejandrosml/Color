@@ -547,7 +547,7 @@ def ios(journal, sources, version, team_id):
     journal.say('\nColor pour iPhone et iPad')
     work = stage_app(journal, sources, MOBILES / ('app-store-ios-%s-work' % version.replace('+', '-')))
     cargo, rust_env = ensure_rust(journal, IOS_TARGETS)
-    rust_env['IPHONEOS_DEPLOYMENT_TARGET'] = '18.0'
+    rust_env['IPHONEOS_DEPLOYMENT_TARGET'] = '16.0'
     # The core of the stores reads no SVG: neither usvg nor the readers (R-01).
     run(journal, 'coeur-ios', cargo + ['rustc', '--release', '--lib', '--offline', '--frozen',
                                        '--no-default-features', '--features', 'deflate',

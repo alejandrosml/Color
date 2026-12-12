@@ -136,39 +136,86 @@ List<Color> _gradientColours(int a, int b) {
 List<(Path, Paint)> markPaths(ObjectMarks marks, {int end = -1}) {
   final count = end < 0 ? marks.length : math.min(end, marks.length);
   final groups = <(Path, Paint)>[];
-  final p = marks.points;
   var start = 0;
   while (start < count) {
     final group = marks.groups[start];
     final path = Path();
     var index = start;
     while (index < count && marks.groups[index] == group) {
-      final first = marks.firsts[index] * 2;
-      if (marks.shapes[index] == 1) {
-        path.addOval(
-          Rect.fromCircle(
-            center: Offset(p[first], p[first + 1]),
-            radius: marks.radii[index],
-          ),
-        );
-      } else {
-        path.moveTo(p[first], p[first + 1]);
-        for (var k = 1; k < marks.counts[index]; k++) {
-          path.lineTo(p[first + 2 * k], p[first + 2 * k + 1]);
-        }
-        path.close();
-      }
+      _addMark(path, marks, index);
       index++;
     }
     groups.add((
       path,
-      Paint()
-        ..color = Color(marks.alphas[start] << 24 | marks.rgbs[start])
-        ..isAntiAlias = true,
+      _markPaint(marks.alphas[start] << 24 | marks.rgbs[start]),
     ));
     start = index;
   }
   return groups;
+}
+
+/// Adds the marks that a trait being drawn gained with its last segments to
+/// the paths of the trait so far, [paths], one for each group of one colour
+/// and opacity (Color 1.4): the trait shows the groups of the object it is
+/// becoming, each filled once, and no seam where two samples meet. With
+/// every tool but the rainbow, the object puts all its marks of one colour
+/// and opacity in one group, in an order that the marks of every sample
+/// follow; the colours of the rainbow follow the trait ([alongTheTrait]),
+/// a group after the other.
+void addLiveMarks(
+  List<(Path, Paint)> paths,
+  ObjectMarks marks, {
+  required bool alongTheTrait,
+}) {
+  // Where the next colour that is new goes, among the paths.
+  var next = 0;
+  var index = 0;
+  while (index < marks.length) {
+    final colour = marks.alphas[index] << 24 | marks.rgbs[index];
+    final group = marks.groups[index];
+    int at;
+    if (alongTheTrait) {
+      if (paths.isEmpty || paths.last.$2.color.toARGB32() != colour) {
+        paths.add((Path(), _markPaint(colour)));
+      }
+      at = paths.length - 1;
+    } else {
+      at = paths.indexWhere((entry) => entry.$2.color.toARGB32() == colour);
+      if (at < 0) {
+        at = next;
+        paths.insert(at, (Path(), _markPaint(colour)));
+      }
+      next = at + 1;
+    }
+    final path = paths[at].$1;
+    while (index < marks.length && marks.groups[index] == group) {
+      _addMark(path, marks, index);
+      index++;
+    }
+  }
+}
+
+Paint _markPaint(int colour) => Paint()
+  ..color = Color(colour)
+  ..isAntiAlias = true;
+
+void _addMark(Path path, ObjectMarks marks, int index) {
+  final p = marks.points;
+  final first = marks.firsts[index] * 2;
+  if (marks.shapes[index] == 1) {
+    path.addOval(
+      Rect.fromCircle(
+        center: Offset(p[first], p[first + 1]),
+        radius: marks.radii[index],
+      ),
+    );
+  } else {
+    path.moveTo(p[first], p[first + 1]);
+    for (var k = 1; k < marks.counts[index]; k++) {
+      path.lineTo(p[first + 2 * k], p[first + 2 * k + 1]);
+    }
+    path.close();
+  }
 }
 
 /// A private cached path and paints, independent of the Rust document handle.
@@ -405,15 +452,60 @@ final class RenderedElement {
   /// Shared catalogue artwork of a stamp, scaled into the box when painted.
   final StampArt? _stamp;
 
-  void paint(Canvas canvas) {
+  /// Paints the element where the sheet shows it, without the passes of
+  /// the eraser over it (Color 1.3). The film shows only the passes made
+  /// once [holesUpTo] elements were drawn: see [ObjectHole.order].
+  void paint(Canvas canvas, {int holesUpTo = allHoles}) {
+    final holes = _holesUpTo(holesUpTo);
+    if (holes.isNotEmpty) canvas.saveLayer(_holedBounds, Paint());
     final transform = _transform;
     if (transform != null) {
       canvas.save();
       canvas.transform(transform);
     }
     _paintUntransformed(canvas);
+    if (holes.isNotEmpty) _paintHoles(canvas, holes);
     if (transform != null) canvas.restore();
+    if (holes.isNotEmpty) canvas.restore();
   }
+
+  /// Every pass of the eraser, whatever its order.
+  static const allHoles = 0x7fffffff;
+
+  /// The passes of the eraser, as what takes paint away: one path a run of
+  /// passes of the same radius and order — a gesture — with the dots of the
+  /// presses apart, filled. Made once, at the first paint.
+  late final List<_HoleGroup> _holeGroups = _groupHoles(data.holes);
+
+  List<_HoleGroup> _holesUpTo(int count) {
+    final groups = _holeGroups;
+    if (groups.isEmpty || count >= allHoles) return groups;
+    return [
+      for (final group in groups)
+        if (group.order <= count) group,
+    ];
+  }
+
+  void _paintHoles(Canvas canvas, List<_HoleGroup> groups) {
+    for (final group in groups) {
+      if (group.line != null) canvas.drawPath(group.line!, group.linePaint);
+      if (group.dots != null) canvas.drawPath(group.dots!, _dotPaint);
+    }
+  }
+
+  /// Where the element may paint, as the sheet shows it, in units of the
+  /// drawing: what a change of it may change of the sheet (Color 1.4,
+  /// sheet_images.dart).
+  Rect get paintBounds => _holedBounds;
+
+  /// Where the element may paint, as the sheet shows it: the layer that
+  /// its holes are taken out of. Its box, grown by how far its paint goes
+  /// past its points, then turned.
+  late final Rect _holedBounds = transformedBounds(
+    data.look,
+    controlBounds.inflate(_paintReach(data)),
+    controlBounds,
+  );
 
   /// Paints the inside of a rectangle, an oval or a contour with [paint],
   /// whether it has one or not, where the sheet shows it: what the paint pot
@@ -482,27 +574,41 @@ final class RenderedElement {
   ///
   /// Called for every frame of the element being drawn: the path was
   /// measured once, and a frame makes no more than the piece of it to draw.
-  void paintProgress(Canvas canvas, double progress, {bool overshoot = true}) {
+  void paintProgress(
+    Canvas canvas,
+    double progress, {
+    bool overshoot = true,
+    int holesUpTo = allHoles,
+  }) {
     // A progress that is not a number paints nothing either.
     if (!(progress > 0)) return;
     if (progress >= 1) {
-      paint(canvas);
+      paint(canvas, holesUpTo: holesUpTo);
       return;
     }
+    final holes = _holesUpTo(holesUpTo);
+    if (holes.isNotEmpty) canvas.saveLayer(_holedBounds, Paint());
     final transform = _transform;
     if (transform != null) {
       canvas.save();
       canvas.transform(transform);
     }
-    _paintProgressUntransformed(canvas, progress, overshoot);
+    _paintProgressUntransformed(canvas, progress, overshoot, holes);
     if (transform != null) canvas.restore();
+    if (holes.isNotEmpty) canvas.restore();
   }
 
   void _paintProgressUntransformed(
     Canvas canvas,
     double progress,
-    bool overshoot,
-  ) {
+    bool overshoot, [
+    List<_HoleGroup> holes = const [],
+  ]) {
+    if (holes.isNotEmpty) {
+      _paintProgressUntransformed(canvas, progress, overshoot);
+      _paintHoles(canvas, holes);
+      return;
+    }
     if (_markGroups != null) {
       // The marks appear in the order of the stroke.
       final marks = data.marks;
@@ -686,4 +792,72 @@ double _easeOutBack(double t) {
   const back = 1.70158;
   final rest = t - 1;
   return 1 + (back + 1) * rest * rest * rest + back * rest * rest;
+}
+
+/// Passes of the eraser of one gesture over an element: their lines, as one
+/// path stroked as wide as the eraser, and the dots of its presses.
+final class _HoleGroup {
+  _HoleGroup(this.order, this.radius);
+  final int order;
+  final double radius;
+  Path? line;
+  Path? dots;
+  late final Paint linePaint = Paint()
+    ..blendMode = BlendMode.dstOut
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 2 * radius
+    ..strokeCap = StrokeCap.round
+    ..strokeJoin = StrokeJoin.round
+    ..isAntiAlias = true;
+}
+
+/// What a dot of the eraser takes away: all that lies under it.
+final Paint _dotPaint = Paint()
+  ..blendMode = BlendMode.dstOut
+  ..isAntiAlias = true;
+
+List<_HoleGroup> _groupHoles(List<ObjectHole> holes) {
+  final groups = <_HoleGroup>[];
+  for (final hole in holes) {
+    var group = groups.isEmpty ? null : groups.last;
+    if (group == null ||
+        group.order != hole.order ||
+        group.radius != hole.radius) {
+      group = _HoleGroup(hole.order, hole.radius);
+      groups.add(group);
+    }
+    final c = hole.coordinates;
+    if (c.length == 2) {
+      (group.dots ??= Path()).addOval(
+        Rect.fromCircle(center: Offset(c[0], c[1]), radius: hole.radius),
+      );
+      continue;
+    }
+    final line = group.line ??= Path();
+    line.moveTo(c[0], c[1]);
+    for (var i = 2; i < c.length; i += 2) {
+      line.lineTo(c[i], c[i + 1]);
+    }
+  }
+  return List.unmodifiable(groups);
+}
+
+/// How far past its points an element may paint, in units of the sheet:
+/// half its width, more for the tools whose marks spread or repeat a pattern
+/// past the line, the letters of a text a little past its box; and a pixel
+/// for the smoothing of the edges. What the core measures holes against.
+double _paintReach(StrokeData data) {
+  final width = data.width;
+  return switch (data.kind) {
+    VectorKind.stroke => switch (data.look.tool) {
+      BrushTool.round || BrushTool.calligraphy => width / 2 + 2,
+      // Square ends: half the width times √2 at their corners.
+      BrushTool.felt => width * .75 + 2,
+      BrushTool.chalk || BrushTool.airbrush => width * .8 + 2,
+      _ => width * 3 + 3,
+    },
+    VectorKind.text => width / 2 + 2,
+    VectorKind.stamp => 2,
+    _ => width * .75 + 2,
+  };
 }

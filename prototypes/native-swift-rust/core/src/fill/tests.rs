@@ -461,3 +461,92 @@ fn a_large_sheet_is_filled_in_good_time() {
         );
     }
 }
+
+/// Color 1.4 (lot B): the zone found in the piece of paper the point
+/// touches is the zone the whole sheet gives, point for point — on drawings
+/// of lines and rings at random, from points at random, for the radii the
+/// interface uses.
+#[test]
+#[cfg_attr(miri, ignore = "hundreds of whole-sheet zones")]
+fn the_piece_gives_the_zone_of_the_whole_sheet() {
+    let (width, height) = (160usize, 120usize);
+    let mut state = 0x9e37_79b9_u32;
+    let mut next = move |limit: usize| {
+        state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (state >> 8) as usize % limit.max(1)
+    };
+    let mut compared = 0;
+    for drawing in 0..24 {
+        let mut mask = Mask::new(width, height);
+        // Straight lines, 1 to 3 pixels thick, and rings, some with gaps.
+        for _ in 0..(4 + drawing % 6) {
+            let (x0, y0) = (next(width), next(height));
+            let (x1, y1) = (next(width), next(height));
+            let thick = 1 + next(3);
+            let steps = x0.abs_diff(x1).max(y0.abs_diff(y1)).max(1);
+            for step in 0..=steps {
+                let fx = x0 as f32 + (x1 as f32 - x0 as f32) * step as f32 / steps as f32;
+                let fy = y0 as f32 + (y1 as f32 - y0 as f32) * step as f32 / steps as f32;
+                let (px, py) = (fx as usize, fy as usize);
+                mask.ink(
+                    px,
+                    py,
+                    (px + thick - 1).min(width - 1),
+                    (py + thick - 1).min(height - 1),
+                );
+            }
+        }
+        for _ in 0..(drawing % 4) {
+            let size = 12 + next(40);
+            let (x0, y0) = (next(width - size - 1), next(height - size - 1));
+            mask.square(
+                x0,
+                y0,
+                size,
+                1 + next(3),
+                if next(2) == 0 { 0 } else { 3 + next(9) },
+            );
+        }
+        let paper = mask.bytes.iter().filter(|&&byte| byte < 128).count();
+        for _ in 0..12 {
+            let (x, y) = (next(width), next(height));
+            for radius in [0u32, 2, 4, 8] {
+                let piece = zone(
+                    &mask.bytes,
+                    width as u32,
+                    height as u32,
+                    x as u32,
+                    y as u32,
+                    radius,
+                )
+                .unwrap();
+                let sheet = if mask.bytes[y * width + x] >= 128 {
+                    Zone::OnInk
+                } else if paper == width * height {
+                    Zone::WholeSheet
+                } else {
+                    zone_in(
+                        &mask.bytes,
+                        width,
+                        height,
+                        y * width + x,
+                        radius as usize,
+                        paper,
+                    )
+                    .unwrap()
+                };
+                match (piece, sheet) {
+                    (Zone::OnInk, Zone::OnInk) | (Zone::WholeSheet, Zone::WholeSheet) => {}
+                    (Zone::Rings(a), Zone::Rings(b)) => {
+                        assert_eq!(a, b, "drawing {drawing}, ({x}, {y}), radius {radius}")
+                    }
+                    _ => panic!(
+                        "drawing {drawing}, ({x}, {y}), radius {radius}: not the same answer"
+                    ),
+                }
+                compared += 1;
+            }
+        }
+    }
+    assert_eq!(compared, 24 * 12 * 4);
+}

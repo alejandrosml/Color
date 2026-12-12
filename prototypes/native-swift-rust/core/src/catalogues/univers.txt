@@ -1892,12 +1892,14 @@ D f #ffffff29,n #ffffffcc,1.6,bm,4 M 250 150 C 250 153.3137 247.3137 156 244 156
 D f #ffffff29,n #ffffffcc,1.6,bm,4 M 35 150 C 35 152.76143 32.761425 155 30 155 C 27.238577 155 25 152.76143 25 150 C 25 147.23857 27.238577 145 30 145 C 32.761425 145 35 147.23857 35 150 Z
 X
 P chapeau 512 512
+G 1 0.96;0;0;0.96;3.76;-9.36
 D f - #293d4bff,10,rm,4 M 192 112 Q 256 96 320 112
 D f #ff8a3dff,n #293d4bff,6,rr,4 M 224 74 L 288 74 C 296.83655 74 304 81.163445 304 90 L 304 98 C 304 106.836555 296.83655 114 288 114 L 224 114 C 215.16344 114 208 106.836555 208 98 L 208 90 C 208 81.163445 215.16344 74 224 74 Z
 D f #c7ecf8ff,n #293d4bff,4,rr,4 M 226 81 L 242 81 C 247.52284 81 252 85.47715 252 91 L 252 97 C 252 102.52285 247.52284 107 242 107 L 226 107 C 220.47716 107 216 102.52285 216 97 L 216 91 C 216 85.47715 220.47716 81 226 81 Z
 D f #c7ecf8ff,n #293d4bff,4,rr,4 M 270 81 L 286 81 C 291.52286 81 296 85.47715 296 91 L 296 97 C 296 102.52285 291.52286 107 286 107 L 270 107 C 264.47714 107 260 102.52285 260 97 L 260 91 C 260 85.47715 264.47714 81 270 81 Z
 D f - #293d4bff,16,rm,4 M 330 150 L 330 70 Q 330 56 344 56
 D f - #ffd166ff,9,rm,4 M 330 150 L 330 70 Q 330 56 344 56
+E
 X
 P droite 1061 407
 G 1 0.9;0;0;0.9;934;58
@@ -2546,9 +2548,11 @@ D f - #9fc4ffff,1.8,rr,4 M -5 -56 C -3 -58 1 -58.6 4.4 -58
 E
 X
 P chapeau 512 512
+G 1 0.96;0;0;0.96;3.76;-9.36
 D f #d8ecff47,n #293d4bff,6,rr,4 M 352 140 C 352 193.01933 309.01935 236 256 236 C 202.98067 236 160 193.01933 160 140 C 160 86.98067 202.98067 44 256 44 C 309.01935 44 352 86.98067 352 140 Z
 D f - #ffffffff,8,rm,4 M 196 76 Q 222 56 252 54
 D f #dfe3eaff,n #293d4bff,6,rr,4 M 190 214 Q 256 238 322 214 L 318 230 Q 256 252 194 230 Z
+E
 X
 P droite 1061 407
 G 1 1;0;0;1;992;96
@@ -4460,9 +4464,11 @@ E
 E
 X
 P chapeau 512 512
+G 1 0.96;0;0;0.96;3.76;-9.36
 D f #4f7f35ff,n #293d4bff,6,rr,4 M 176 108 Q 256 96 336 108 L 328 122 Q 256 112 184 122 Z
 D f #5f9440ff,n #293d4bff,6,rr,4 M 200 104 Q 198 56 256 52 Q 314 56 312 104 Q 256 96 200 104 Z
 D f - #7fb05aff,5,rm,4 M 204 92 Q 256 84 308 92
+E
 X
 P chene 1061 407
 G 1 -0.13052619;0.9914449;-0.9914449;-0.13052619;84.3;221.2
@@ -7125,10 +7131,12 @@ E
 D f #7a5a3cff,n #293d4bff,2.2,rr,4 M 88 82 C 88 85.313705 85.313705 88 82 88 C 78.686295 88 76 85.313705 76 82 C 76 78.686295 78.686295 76 82 76 C 85.313705 76 88 78.686295 88 82 Z
 X
 P chapeau 512 512
+G 1 0.96;0;0;0.96;3.76;-9.36
 D f #e8c66aff,n #293d4bff,6,rr,4 M 360 106 C 360 115.941124 313.43762 124 256 124 C 198.5624 124 152 115.941124 152 106 C 152 96.058876 198.5624 88 256 88 C 313.43762 88 360 96.058876 360 106 Z
 D f #efd27cff,n #293d4bff,6,rr,4 M 206 104 Q 204 58 256 54 Q 308 58 306 104 Q 256 112 206 104 Z
 D f #c8473cff,n - M 207 92 Q 256 99 305 92 L 306 102 Q 256 110 206 102 Z
 D f - #c9a54eff,4,rm,4 M 170 106 Q 256 122 342 106
+E
 X
 P droite 1061 407
 D f R:1016:56:34:1016:56:0:p:-:0=#fffbe8ff/0.2=#ffeea0d9/0.5=#ffeea04d/1=#ffeea000,n - M 1050 56 C 1050 74.77768 1034.7777 90 1016 90 C 997.2223 90 982 74.77768 982 56 C 982 37.222317 997.2223 22 1016 22 C 1034.7777 22 1050 37.222317 1050 56 Z
@@ -8692,9 +8700,11 @@ D f #5f8fb3ff,n #293d4bff,0.2,rr,4 M 5.14 -4.2 L 8 -4.2 L 8 -3.65 L 5.14 -3.65 Z
 E
 X
 P chapeau 512 512
+G 1 0.96;0;0;0.96;3.76;-9.36
 D f #2b3a55ff,n #293d4bff,6,rr,4 M 190 98 Q 186 58 248 50 Q 318 46 334 82 Q 338 100 306 102 Q 250 108 190 98 Z
 D f - #293d4bff,6,rr,4 M 258 50 Q 262 38 270 36
 D f - #3f5175ff,5,rm,4 M 196 96 Q 256 104 318 98
+E
 X
 P droite 1061 407
 G 1 1.5;0;0;1.5;826;341.8
@@ -9972,10 +9982,12 @@ D f - #fbf4e2ff,4,rr,4 M 21 66 L 79 66
 D f - #ffffffff,1.6,rr,4 M 28 45 C 32 43 37 43 40 44
 X
 P chapeau 512 512
+G 1 0.96;0;0;0.96;3.76;-9.36
 D f #c8473cff,n #293d4bff,6,rr,4 M 196 112 Q 190 52 256 48 Q 322 52 316 112 Z
 D f #f4f1eaff,n #293d4bff,6,rr,4 M 194 96 Q 256 88 318 96 L 318 116 Q 256 108 194 116 Z
 D f - #a83a2fff,5,rm,4 M 222 60 L 222 92 M 246 52 L 246 90 M 270 52 L 270 90 M 294 60 L 294 92
 D f #f4f1eaff,n #293d4bff,6,rr,4 M 273 40 C 273 49.38884 265.38885 57 256 57 C 246.61116 57 239 49.38884 239 40 C 239 30.611158 246.61116 23 256 23 C 265.38885 23 273 30.611158 273 40 Z
+E
 X
 P droite 1061 407
 D f #8fa3b5ff,n #293d4bff,2.2,rr,4 M 796.4 322 L 928 40 L 1055.4 322 Z
@@ -10966,9 +10978,11 @@ X
 U savane
 M {"key":"savane","name":"La savane","about":"Une girafe, un \u00e9l\u00e9phant, un z\u00e8bre et un lion.","look":{"colours":{"ink":"#3a2c22","accent":"#8f4424","background":"#f1dfb6","line":"#dcc08a","surface":"#fffaf0","selected":"#ffe4bd","sheetBackdrop":"#f6d9a6","previewBox":"#f6ecd4","caption":"#5f4c3a","statusText":"#3a2c22","sheetTitle":"#3a2c22","sheetCaption":"#3a2c22","quietMark":"#8a7358","swatchRing":"#a8552f","shadow":"#3a2c22"},"shapes":{"stageRadius":16,"stageBorder":2}},"decor":{"size":[1061,407],"sheet":[266,26,526,351],"top":"#f3d9a4","front":["#d6b062","#cea758","#b28e45"],"hat":"chapeau","pieces":[{"picture":"fond","role":"ground"},{"picture":"gauche","anchor":"left"},{"picture":"droite","anchor":"right"},{"picture":"vautour","anchor":"left","at":[40,84,16,16],"move":{"name":"plane","seconds":18,"origin":[48.0,92.0]}},{"picture":"vautour","anchor":"right","at":[884,124,12.8,12.8],"move":{"name":"plane","seconds":22,"delay":-7,"origin":[890.4,130.4]},"level":2},{"picture":"herbes","anchor":"left","at":[6,347.0,36,38],"move":{"name":"herbe","seconds":6,"origin":[24.0,384.0]}},{"picture":"herbes-droite","anchor":"right","at":[1018,347.0,36,38],"move":{"name":"herbe","seconds":7,"delay":-2,"origin":[1036.0,384.0]}}],"names":[{"key":"baobab","anchor":"left","at":[18.8,223.0,90.5,114.5],"name":"Le baobab","text":"Un arbre \u00e9norme, qui garde l\u2019eau de pluie dans son gros tronc pour tenir pendant la saison s\u00e8che.","source":"Encyclopaedia Britannica \u2014 baobab \u2014 https://www.britannica.com/plant/baobab-tree-genus ; AGRIS (FAO) \u2014 Chapotin et al., New Phytologist, 2006 : Baobab trees (Adansonia) in Madagascar use stored water to flush new leaves but not to support stomatal opening before the rainy season \u2014 https://agris.fao.org/search/en/records/65df25c74c5aef494fe045ca"},{"key":"girafe","anchor":"left","at":[152.8,269.2,52.8,78.2],"name":"La girafe","text":"L\u2019animal terrestre le plus haut du monde. Son long cou lui permet de manger les feuilles tr\u00e8s haut dans les arbres.","source":"Encyclopaedia Britannica \u2014 Giraffe \u2014 https://www.britannica.com/animal/giraffe ; San Diego Zoo Wildlife Alliance \u2014 Giraffe \u2014 https://animals.sandiegozoo.org/animals/giraffe"},{"key":"termitiere","anchor":"left","at":[211.5,320.0,45.2,38.8],"name":"La termiti\u00e8re","text":"Un ch\u00e2teau de terre b\u00e2ti par des milliers, parfois des millions de termites, des insectes minuscules.","source":"Larousse (encyclop\u00e9die, vie sauvage) \u2014 termite \u2014 https://www.larousse.fr/encyclopedie/vie-sauvage/termite/184043 ; CNRTL (TLFi) \u2014 D\u00e9finition de TERMITE \u2014 https://www.cnrtl.fr/definition/termite"},{"key":"suricate","anchor":"left","at":[201.8,365.5,7.5,13.0],"name":"Le suricate","text":"Il se dresse sur ses pattes arri\u00e8re pour monter la garde pendant que sa famille cherche \u00e0 manger.","source":"San Diego Zoo Wildlife Alliance \u2014 Meerkat \u2014 https://animals.sandiegozoo.org/animals/meerkat"},{"key":"acacia","anchor":"right","at":[815.0,295.0,62.5,43.0],"name":"L\u2019acacia","text":"Son feuillage tout plat fait comme un parasol, o\u00f9 les animaux viennent chercher l\u2019ombre.","source":"SANBI (PlantZAfrica) \u2014 Vachellia tortilis \u2014 https://pza.sanbi.org/node/9642 ; SANBI (PlantZAfrica) \u2014 Vachellia erioloba \u2014 https://pza.sanbi.org/node/9634"},{"key":"lion","anchor":"right","at":[811.8,327.8,103.2,40.0],"name":"Le lion","text":"On l\u2019appelle le roi des animaux. Il dort ou se repose presque toute la journ\u00e9e.","source":"Larousse (encyclop\u00e9die, vie sauvage) \u2014 lion \u2014 https://www.larousse.fr/encyclopedie/vie-sauvage/lion/178160 ; Encyclopaedia Britannica \u2014 lion \u2014 https://www.britannica.com/animal/lion"},{"key":"elephant","anchor":"right","at":[916.8,297.0,66.0,50.5],"name":"L\u2019\u00e9l\u00e9phant","text":"Sa trompe lui sert de nez et de main : il s\u2019en sert pour boire, sentir et attraper.","source":"Encyclopaedia Britannica \u2014 elephant \u2014 https://www.britannica.com/animal/elephant-mammal ; San Diego Zoo Wildlife Alliance \u2014 Elephant \u2014 https://animals.sandiegozoo.org/animals/elephant"},{"key":"zebre","anchor":"right","at":[998.5,312.2,49.8,42.2],"name":"Le z\u00e8bre","text":"Chaque z\u00e8bre a ses rayures \u00e0 lui : il n\u2019y en a pas deux pareils.","source":"San Diego Zoo Wildlife Alliance \u2014 Zebra \u2014 https://animals.sandiegozoo.org/animals/zebra ; Encyclopaedia Britannica \u2014 zebra \u2014 https://www.britannica.com/animal/zebra"},{"key":"soleil","anchor":"right","at":[993.6,45.6,40.8,40.8],"name":"Le soleil de la savane","text":"Ici il fait souvent tr\u00e8s chaud. Beaucoup d\u2019animaux se reposent \u00e0 l\u2019ombre pendant les heures les plus chaudes.","source":"Encyclopaedia Britannica \u2014 savanna \u2014 https://www.britannica.com/science/savanna ; University of Cape Town, FitzPatrick Institute \u2014 Shady Dealings \u2014 https://science.uct.ac.za/media/16178"}]}}
 P chapeau 512 512
+G 1 0.96;0;0;0.96;3.76;-9.36
 D f #b8975eff,n #293d4bff,6,rr,4 M 170 110 Q 256 92 342 110 Q 336 124 256 118 Q 176 124 170 110 Z
 D f #c9a96eff,n #293d4bff,6,rr,4 M 208 106 Q 204 60 256 54 Q 308 60 304 106 Q 256 100 208 106 Z
 D f #7a5a3eff,n - M 208 92 Q 256 86 304 92 L 305 102 Q 256 96 207 102 Z
+E
 X
 P droite 1061 407
 D f R:1014:66:34:1014:66:0:p:-:0=#fffbe8ff/0.2=#ffe7a0d9/0.5=#ffe7a04d/1=#ffe7a000,n - M 1048 66 C 1048 84.77768 1032.7777 100 1014 100 C 995.2223 100 980 84.77768 980 66 C 980 47.222317 995.2223 32 1014 32 C 1032.7777 32 1048 47.222317 1048 66 Z

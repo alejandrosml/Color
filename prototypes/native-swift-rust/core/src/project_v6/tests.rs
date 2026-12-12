@@ -336,6 +336,76 @@ fn compression_makes_a_large_drawing_several_times_smaller() {
     }
 }
 
+/// Color 1.4: the copy of recovery compresses at the quickest level of
+/// DEFLATE (compress 2). Its file reads back as the drawing, any reader of
+/// DEFLATE reads it, and it is never larger than with no compression at all;
+/// anything beyond 2 is refused. On points drawn by a hand it is about as
+/// small as level 6; on lines as regular as these, larger.
+#[test]
+#[cfg_attr(
+    miri,
+    ignore = "thousands of points through DEFLATE: too long under Miri"
+)]
+fn the_quick_compression_of_the_copy_of_recovery_reads_back_the_same_drawing() {
+    let doc = rich();
+    for row in 0..6 {
+        let points: Vec<EpPoint> = (0..2000)
+            .map(|i| {
+                let t = i as f32 / 2000.0;
+                point(
+                    40.0 + 900.0 * t,
+                    60.0 + row as f32 * 70.0 + 9.0 * (t * 40.0).sin(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            doc.add(&Spec {
+                points: &points,
+                ..Spec::default()
+            }),
+            0
+        );
+    }
+    let write = |compress: u32| unsafe {
+        let mut bytes = vec![0; ep_project_bound(doc.0)];
+        let mut length = 0;
+        let status = ep_write_project(
+            doc.0,
+            bytes.as_mut_ptr(),
+            bytes.len(),
+            compress,
+            &mut length,
+        );
+        bytes.truncate(length);
+        (status, bytes)
+    };
+    let (status, quick) = write(2);
+    assert_eq!(status, 0);
+    let (_, saved) = write(1);
+    let (_, stored) = write(0);
+    let read = Owned::from_project(&quick);
+    read.assert_accounting();
+    assert_eq!(read.count(), doc.count());
+    assert_eq!(read.svg(), doc.svg());
+    for index in 0..doc.count() {
+        assert_eq!(read.points(index), doc.points(index), "object {index}");
+    }
+    // What it reads is written again as Enregistrer writes it.
+    assert_eq!(read.v6(true), saved);
+    if cfg!(feature = "deflate") {
+        assert_ne!(quick, saved);
+        assert!(
+            quick.len() < stored.len(),
+            "{} -> {}",
+            stored.len(),
+            quick.len()
+        );
+    } else {
+        assert_eq!(quick, stored);
+    }
+    assert_eq!(write(3).0, -1);
+}
+
 #[test]
 fn a_background_is_kept_whole_beside_the_blocks() {
     let doc = Owned::from_png(RGB_PNG);

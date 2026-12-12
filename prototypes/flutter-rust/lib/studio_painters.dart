@@ -87,13 +87,23 @@ final class SheetDraft {
   /// null without one.
   List<int>? pressures;
 
-  /// The marks of the trait so far, as the core makes them, group by group:
-  /// those of a tool of 1.1 or of a stylus. Empty for a trait painted as a
-  /// line.
+  /// The marks of the trait so far, as the core makes them, group by group
+  /// as the object will have them (addLiveMarks): those of a tool of 1.1 or
+  /// of a stylus. Empty for a trait painted as a line.
   final List<(Path, Paint)> marks = [];
 
   /// How many segments of the trait already have their marks in [marks].
   int markedSegments = 0;
+
+  /// The trait as the core keeps it while it grows (Color 1.4): each sample
+  /// sends its new points alone. Null for a trait painted as a line.
+  RustLiveStroke? live;
+
+  /// Lets the trait kept by the core go.
+  void forgetLive() {
+    live?.dispose();
+    live = null;
+  }
 
   /// The width of the sheet when the trait is drawn twice, the second time
   /// in the mirror of the middle of the sheet; null otherwise.
@@ -109,6 +119,7 @@ final class SheetDraft {
     pressures = null;
     marks.clear();
     markedSegments = 0;
+    forgetLive();
     mirrorWidth = null;
     shape = null;
   }
@@ -137,8 +148,16 @@ class DocumentPainter extends CustomPainter {
     this.images,
     this.pixelRatio = 1,
     this.viewMoving = false,
+    this.currentStrokes,
   }) : super(repaint: repaint);
   final DocumentViewport viewport;
+
+  /// The elements as they are now, read at every frame, when the studio
+  /// changes them without being built again — each pass of the eraser
+  /// after the first one of a gesture (Color 1.4); [strokes] otherwise.
+  final List<RenderedElement> Function()? currentStrokes;
+
+  List<RenderedElement> get _strokes => currentStrokes?.call() ?? strokes;
 
   /// The images that keep the drawing from one frame to the next, made for
   /// [pixelRatio] pixels of the screen per logical pixel; null paints every
@@ -241,7 +260,7 @@ class DocumentPainter extends CustomPainter {
           viewMoving: viewMoving,
           paperRgb: paperRgb,
           background: background,
-          strokes: strokes,
+          strokes: _strokes,
           paintOrder: paintOrder,
           split: dragging
               ? taken
@@ -277,9 +296,11 @@ class DocumentPainter extends CustomPainter {
     if (waiting != null) {
       // The little circle of the first click, and the one that follows the
       // pointer, in the colours of the picture of the tool.
-      final colours = waiting.kind == VectorKind.ellipse
-          ? ShapeMarkColours.oval
-          : ShapeMarkColours.line;
+      final colours = switch (waiting.kind) {
+        VectorKind.ellipse => ShapeMarkColours.oval,
+        VectorKind.rectangle => ShapeMarkColours.rectangle,
+        _ => ShapeMarkColours.line,
+      };
       final end = anchorDrawn
           ? (draft.points.length == 2 ? draft.points.last : null)
           : hovered;
@@ -322,10 +343,10 @@ class DocumentPainter extends CustomPainter {
     if (index == selectedIndex) {
       canvas.save();
       canvas.translate(selectionOffset.value.dx, selectionOffset.value.dy);
-      strokes[index].paint(canvas);
+      _strokes[index].paint(canvas);
       canvas.restore();
     } else {
-      strokes[index].paint(canvas);
+      _strokes[index].paint(canvas);
     }
   }
 

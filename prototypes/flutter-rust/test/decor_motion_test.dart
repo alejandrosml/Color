@@ -52,6 +52,39 @@ void main() {
     expect(DecorPose.rest.matrixAbout(10, 20), isNull);
   });
 
+  test('the eased curve is the solved one, to a millionth', () {
+    // The curve of the mock-ups, solved here by many halvings: the pose of
+    // a sway follows it between its two ends (Color 1.4: the view reads it
+    // from a table).
+    double solved(double t) {
+      double x(double s) =>
+          3 * (1 - s) * (1 - s) * s * .42 +
+          3 * (1 - s) * s * s * .58 +
+          s * s * s;
+      var low = 0.0;
+      var high = 1.0;
+      for (var step = 0; step < 60; step++) {
+        final middle = (low + high) / 2;
+        if (x(middle) < t) {
+          low = middle;
+        } else {
+          high = middle;
+        }
+      }
+      final s = (low + high) / 2;
+      return 3 * (1 - s) * s * s + s * s * s;
+    }
+
+    var farthest = 0.0;
+    for (var index = 0; index <= 4001; index++) {
+      final seconds = 4.5 * index / 4001;
+      final turn = sway.poseAt(seconds, DecorMotion.low).turn;
+      final expected = -.5 + solved(seconds / 4.5);
+      farthest = math.max(farthest, (turn - expected).abs());
+    }
+    expect(farthest, lessThan(1e-6));
+  });
+
   test('a sway goes half a degree each way, wider at each level', () {
     // The ends and the middle of a period, as the mock-up writes them.
     expect(sway.poseAt(0, DecorMotion.low).turn, closeTo(-.5, 1e-9));

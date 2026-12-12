@@ -1,10 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Color : le bouton « Pinceau », le pinceau, sa pointe trempée de couleur. Dessin original, grille de 64 unités. -->
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Color : le bouton « Pinceau » (Color 1.3), un pinceau à manche bleu et virole d’acier, ses poils en haut à gauche. Une teinte par outil, sans contour sombre. Dessin original, grille de 64 unités. Auteur : Alejandro San Martin Lamas — https://github.com/alejandrosml -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <title>Pinceau</title>
-  <path d="M 29 33 L 45 9 C 49 3 58 10 54 15 L 37 39 Z" fill="#9a82c9" stroke="#293d4b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M 27 31 L 39 40 L 33 47 L 21 39 Z" fill="#ffcd62" stroke="#293d4b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M 22 39 C 9 37 15 52 6 54 C 22 61 33 54 33 47 Z" fill="#43ac9c" stroke="#293d4b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M 14 52 Q 21 53 25 47" fill="none" stroke="#b7e6d2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="48" cy="13" r="1.7" fill="#fffcf0"/>
+<title>Pinceau</title>
+<g transform="translate(28.97 28.29) scale(1.2101)">
+<g transform="rotate(-45)">
+ <rect x="-4.6" y="5" width="9.2" height="27" rx="4.6" fill="#2d7ff9"/>
+ <rect x="-4.6" y="5" width="4" height="27" rx="2" fill="#6aa8ff"/>
+ <rect x="-6.4" y="-5" width="12.8" height="11" rx="1.6" fill="#c3ccd6"/>
+ <rect x="-6.4" y="-1" width="12.8" height="2.4" fill="#8f9ba8"/>
+ <path d="M-6.4 -5 C-8.6 -13 -3.4 -19 0 -27 C3.4 -19 8.6 -13 6.4 -5 Z" fill="#1b4fa8"/>
+ <path d="M-2.4 -8 C-3.4 -13 -1.4 -17 0 -21" fill="none" stroke="#6aa8ff" stroke-width="2" stroke-linecap="round"/>
+</g>
+</g>
 </svg>

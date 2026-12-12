@@ -17,6 +17,7 @@ extern "C" {
  */
 typedef struct EpDocument EpDocument;
 typedef struct EpExportSnapshot EpExportSnapshot;
+typedef struct EpLiveStroke EpLiveStroke;
 typedef struct EpPoint { float x; float y; } EpPoint;
 typedef struct EpStrokeInfo {
     uint32_t rgb;       /* 0x00RRGGBB, opaque sRGB for this demo */
@@ -96,6 +97,16 @@ typedef struct EpMark {
     uint32_t count;
     float radius;
 } EpMark;
+
+/* One hole of the eraser of Color 1.3, as ep_copy_holes gives it: its radius
+ * in units of the sheet, the number of objects the drawing had when it was
+ * made (the film shows it once that many are revealed), and how many of the
+ * points copied with it are its own. */
+typedef struct EpHole {
+    float radius;
+    uint32_t order;
+    uint32_t point_count;
+} EpHole;
 
 /* Immutable normalized PNG background, separate from vector object indices. */
 typedef struct EpBackgroundInfo {
@@ -494,16 +505,20 @@ EpDocument *ep_document_from_project(const uint8_t *bytes, size_t length, int32_
 
 /* VERSION 6 (Color 1.1, docs/FORMAT-PROJET.md). ep_project_size and
  * ep_copy_project keep writing versions 2 to 5, and refuse (0, -1) a drawing
- * that only version 6 keeps; ep_document_from_project reads 1 to 6.
+ * that only version 6 keeps; ep_document_from_project reads 1 to 7. Version
+ * 7 (Color 1.3) is version 6 with the holes of the eraser: ep_write_project
+ * writes it only for a drawing that has some, version 6 otherwise.
  * EP_MAX_READ_PROJECT_BYTES bounds every file the readers accept. */
-#define EP_MAX_READ_PROJECT_BYTES ((size_t)85778977)
+#define EP_MAX_READ_PROJECT_BYTES ((size_t)95228985)
 /* Capacity ep_write_project may need: a little more than it writes; 0 NULL. */
 size_t ep_project_bound(const EpDocument *document);
 /* Writes version 6 into out_bytes (capacity >= ep_project_bound) and its
  * length into out_length. compress 1 compresses each layer's objects when that
  * makes them smaller (memory is borrowed for it; without it a block is kept as
- * it is); 0 writes every block as it is, allocating nothing. 0 success, -1
- * NULL / capacity below the bound / compress not 0 or 1. */
+ * it is); 2 does the same at the quickest level of DEFLATE, for the copy of
+ * recovery (Color 1.4: about six times quicker, rarely much larger); 0 writes
+ * every block as it is, allocating nothing. 0 success, -1 NULL / capacity
+ * below the bound / compress not 0, 1 or 2. */
 int32_t ep_write_project(const EpDocument *document, uint8_t *out_bytes,
                          size_t capacity, uint32_t compress, size_t *out_length);
 /* Reads again a version 6 file whose final CRC fails: header, document and
@@ -564,6 +579,29 @@ int32_t ep_stroke_marks(const EpPoint *points, size_t count, const uint8_t *pres
                         size_t from, EpMark *out_marks, size_t mark_capacity,
                         EpPoint *out_points, size_t point_capacity,
                         size_t *out_mark_count, size_t *out_point_count);
+/* THE STROKE BEING DRAWN (Color 1.4): the core keeps its points as they
+ * come, and the length travelled to each, so that every sample of the
+ * pointer brings its new points alone and the marks of its new segments are
+ * made without going over the others: those that ep_stroke_marks gives for
+ * all the points. NULL for an unknown tool, a width outside 0.1..512, a
+ * colour above 0xFFFFFF, pressed other than 0 or 1, or memory missing.
+ * Release with ep_live_stroke_free (NULL is nothing). */
+EpLiveStroke *ep_live_stroke_new(float width, uint32_t rgb, uint32_t tool, uint32_t seed,
+                                 uint32_t pressed);
+void ep_live_stroke_free(EpLiveStroke *stroke);
+/* Adds count points, and their pressures (count bytes) to a stroke made with
+ * pressed 1, NULL otherwise. 0; -1 NULL, no point, pressures missing or
+ * unwanted, more than 100 000 points in all; -2 memory; nothing added unless
+ * 0. */
+int32_t ep_live_stroke_add(EpLiveStroke *stroke, const EpPoint *points,
+                           const uint8_t *pressures, size_t count);
+/* The marks from segment `from` on, as ep_stroke_marks gives them, with its
+ * contract for the outputs: made once for a `from`, kept until a point is
+ * added. -1 also for NULL or a stroke without points. */
+int32_t ep_live_stroke_marks(EpLiveStroke *stroke, size_t from, EpMark *out_marks,
+                             size_t mark_capacity, EpPoint *out_points,
+                             size_t point_capacity, size_t *out_mark_count,
+                             size_t *out_point_count);
 
 /* COLOURS. a and b mixed as paint (Kubelka-Munk of one constant, reflectance
  * curves under D65): amount 0 is a, 1 is b; blue and yellow give green. A
@@ -587,6 +625,34 @@ int32_t ep_gradient_colours(uint32_t a, uint32_t b, uint32_t count, uint32_t *ou
 int32_t ep_erase(EpDocument *document, const EpPoint *path, size_t count, float radius,
                  const size_t *cut, size_t cut_count, const size_t *removed,
                  size_t removed_count, uint32_t merge);
+
+/* THE ERASER THAT ERASES WHERE IT PASSES (Color 1.3). One call of a rub along
+ * path (count centres, radius 0 < r <= 4096 in units of the sheet): each
+ * object of targets that it really reaches — any kind, on an unlocked and
+ * visible layer, else -1 for all — keeps a hole there: the pass, kept in the
+ * object's own units, so that it moves, grows, turns and mirrors with it.
+ * The interface names the objects whose boxes the eraser may reach; the
+ * core decides. merge = 1 joins the rub whose step is the last of the
+ * history and that ep_rub_end has not ended: one undo for the gesture, and a
+ * hole that this call continues from the end of the last grows. Returns the
+ * number of objects changed (0 reached nothing), -1 invalid / limits, -2
+ * memory; on error nothing changes. targets may be NULL when its count is 0.
+ * ep_rub_end ends the rub: the objects it changed that are erased all over
+ * leave the drawing, in its step; returns how many (0 without a rub). */
+int32_t ep_rub(EpDocument *document, const EpPoint *path, size_t count, float radius,
+               const size_t *targets, size_t target_count, uint32_t merge);
+int32_t ep_rub_end(EpDocument *document);
+/* The holes of the object at index: their count (0 none, NULL, out of the
+ * drawing) and, when out_point_count is not NULL, their points'. */
+size_t ep_object_hole_count(const EpDocument *document, size_t index,
+                            size_t *out_point_count);
+/* Copies its holes, oldest first, and their points one hole after the other,
+ * where the sheet shows them before the object's mirror and rotation, as
+ * ep_copy_points does. A hole covers the points within its radius of its
+ * line (of its point, for one point). Returns the hole count, 0 none, -1
+ * NULL, out of the drawing or capacities too small (nothing written). */
+int32_t ep_copy_holes(const EpDocument *document, size_t index, EpHole *out_holes,
+                      size_t hole_capacity, EpPoint *out_points, size_t point_capacity);
 
 /* THE PAINT POT THAT CLOSES SMALL GAPS. mask: width x height bytes (1..4096
  * each side), the drawing's ink at 128 or more; (x, y) the touched pixel;
@@ -829,6 +895,12 @@ uint32_t ep_universe_count(void);
  * ask the name of (src/universes.rs); the interface reads it. NULL for an
  * unknown index or on allocation failure. Release ONLY with ep_string_free. */
 char *ep_universe(uint32_t index);
+/* The first two lines of every universe, its `U` line and its `M` line as
+ * ep_universe gives them, one universe after the other in their order: what
+ * the interface reads of all of them when it starts (Color 1.4), about a
+ * twentieth of their text; the pictures of one come with ep_universe.
+ * ASCII. NULL on allocation failure. Release ONLY with ep_string_free. */
+char *ep_universe_heads(void);
 /* The description of one SVG text of len bytes, with the key `-`. NULL for a
  * NULL pointer, more than 1 MiB, text that is not UTF-8, an SVG that cannot
  * be read or that uses what is not drawn, or exhausted memory; always NULL in

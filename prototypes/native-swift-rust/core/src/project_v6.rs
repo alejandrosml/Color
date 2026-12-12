@@ -15,11 +15,17 @@
 use super::*;
 
 pub(crate) const VERSION: u16 = 6;
+/// Version 7 (Color 1.3) is version 6 with the holes of the eraser: written
+/// only for a drawing that has some, so that one never erased stays
+/// readable by Color 1.1 and 1.2. Its document block also counts the holes.
+pub(crate) const HOLES_VERSION: u16 = 7;
 const HEADER_BYTES: usize = 32;
 const BLOCK_HEADER_BYTES: usize = 20;
 const DOC_BYTES: usize = 24;
+const DOC7_BYTES: usize = DOC_BYTES + 8;
 
 const TAG_DOC: [u8; 4] = *b"DOC6";
+const TAG_DOC7: [u8; 4] = *b"DOC7";
 const TAG_LAYERS: [u8; 4] = *b"LAYS";
 const TAG_OBJECTS: [u8; 4] = *b"OBJS";
 const TAG_BACKGROUND: [u8; 4] = *b"BKGD";
@@ -37,6 +43,17 @@ const SEED: u32 = 1 << 5;
 const PRESSURES: u32 = 1 << 6;
 const RINGS: u32 = 1 << 7;
 const KNOWN_FLAGS: u32 = (1 << 8) - 1;
+// Version 7: the object has holes of the eraser.
+const HOLES: u32 = 1 << 8;
+const KNOWN_FLAGS_7: u32 = (1 << 9) - 1;
+// The bytes of a hole beside its points: radius, order, point count; and
+// of the hole count of an object. A hole point is two float32.
+const HOLE_FIXED_BYTES: usize = 4 + 5 + 5;
+const HOLE_COUNT_BYTES: usize = 5;
+const HOLE_POINT_BYTES: usize = 8;
+/// The largest coordinate and radius a hole may have, in either sign: every
+/// integer up to it is a float32. Far beyond any sheet.
+pub(crate) const HOLE_LIMIT: f32 = 16_777_216.0;
 
 // The most an object record takes beside its points, its rings and its text:
 // place, type, flags, colour, width, parameter, fineness, point count, fill,
@@ -57,7 +74,11 @@ pub(crate) const MAX_BYTES: usize = HEADER_BYTES
     + 5 * (MAX_TOTAL_POINTS / 3)
     + MAX_TOTAL_TEXT_BYTES
     + MAX_BACKGROUND_BYTES
-    + 4;
+    + 4
+    + (DOC7_BYTES - DOC_BYTES)
+    + MAX_STROKES * HOLE_COUNT_BYTES
+    + MAX_TOTAL_HOLES * HOLE_FIXED_BYTES
+    + MAX_TOTAL_HOLE_POINTS * HOLE_POINT_BYTES;
 
 // ---------------------------------------------------------------- writing
 
@@ -78,6 +99,10 @@ pub(crate) fn bound(doc: &EpDocument) -> usize {
         + doc.active_text_bytes
         + background
         + 4
+        + (DOC7_BYTES - DOC_BYTES)
+        + doc.strokes.len() * HOLE_COUNT_BYTES
+        + doc.active_holes * HOLE_FIXED_BYTES
+        + doc.active_hole_points * HOLE_POINT_BYTES
 }
 
 struct Output<'a> {
@@ -194,6 +219,9 @@ fn flags_of(stroke: &Stroke) -> u32 {
     if !stroke.extras.rings.is_empty() {
         flags |= RINGS;
     }
+    if !stroke.extras.holes.is_empty() {
+        flags |= HOLES;
+    }
     flags
 }
 
@@ -277,6 +305,28 @@ fn put_object(
         output.varint(stroke.text.len() as u32)?;
         output.put(&stroke.text)?;
     }
+    if flags & HOLES != 0 {
+        // As the object's points: where the sheet shows them, before the
+        // mirror and the rotation; read back, the object has no transform.
+        output.varint(stroke.extras.holes.len() as u32)?;
+        for hole in &stroke.extras.holes {
+            let radius = (f64::from(hole.radius) * stroke.scale) as f32;
+            if !(radius > 0.0 && radius <= HOLE_LIMIT) {
+                return Err(INVALID);
+            }
+            output.f32(radius)?;
+            output.varint(hole.order)?;
+            output.varint(hole.points.len() as u32)?;
+            for &point in &hole.points {
+                let point = Stroke::transformed(point, stroke.scale, stroke.translation);
+                if !(point.x.abs() <= HOLE_LIMIT && point.y.abs() <= HOLE_LIMIT) {
+                    return Err(INVALID);
+                }
+                output.f32(point.x)?;
+                output.f32(point.y)?;
+            }
+        }
+    }
     Ok(())
 }
 
@@ -296,11 +346,39 @@ fn block_header(
     output.u32(crc)
 }
 
+/// How the blocks of objects are written: as they are, or compressed.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Packing {
+    /// Every block as it is: nothing borrowed.
+    Stored,
+    /// DEFLATE at level 6, as Color has written since 1.1: what Enregistrer
+    /// writes.
+    Compressed,
+    /// DEFLATE at level 1, for the copy of recovery, written again and again
+    /// while the child draws (Color 1.4): about six times quicker, for
+    /// blocks hardly any larger — the points of the strokes, which are most
+    /// of them, compress no better at level 6 (lot A of the review of
+    /// December 2026).
+    Quick,
+}
+
+impl Packing {
+    /// What the C contract's `compress` names: 0, 1 or 2.
+    pub(crate) fn of(compress: u32) -> Option<Self> {
+        match compress {
+            0 => Some(Self::Stored),
+            1 => Some(Self::Compressed),
+            2 => Some(Self::Quick),
+            _ => None,
+        }
+    }
+}
+
 /// Compresses `raw` in raw DEFLATE when that makes it smaller: the
 /// compressed bytes, or None to keep the block as it is — also when the
 /// memory for them is missing.
 #[cfg(feature = "deflate")]
-fn deflated(raw: &[u8]) -> Option<Vec<u8>> {
+fn deflated(raw: &[u8], packing: Packing) -> Option<Vec<u8>> {
     use miniz_oxide::deflate::core::{
         compress, create_comp_flags_from_zip_params, CompressorOxide, TDEFLFlush, TDEFLStatus,
     };
@@ -310,9 +388,11 @@ fn deflated(raw: &[u8]) -> Option<Vec<u8>> {
     let mut compressed = Vec::new();
     compressed.try_reserve_exact(raw.len() - 1).ok()?;
     compressed.resize(raw.len() - 1, 0);
-    // Level 6, raw DEFLATE (window bits < 0): deterministic for one version
-    // of miniz_oxide, so that writing what was read gives the same bytes.
-    let mut compressor = CompressorOxide::new(create_comp_flags_from_zip_params(6, -15, 0));
+    // Level 6, or 1 for the copy of recovery; raw DEFLATE (window bits < 0):
+    // deterministic for one version of miniz_oxide, so that writing what was
+    // read gives the same bytes.
+    let level = if packing == Packing::Quick { 1 } else { 6 };
+    let mut compressor = CompressorOxide::new(create_comp_flags_from_zip_params(level, -15, 0));
     let (status, read, written) =
         compress(&mut compressor, raw, &mut compressed, TDEFLFlush::Finish);
     if status != TDEFLStatus::Done || read != raw.len() || written >= raw.len() {
@@ -323,21 +403,22 @@ fn deflated(raw: &[u8]) -> Option<Vec<u8>> {
 }
 
 #[cfg(not(feature = "deflate"))]
-fn deflated(_raw: &[u8]) -> Option<Vec<u8>> {
+fn deflated(_raw: &[u8], _packing: Packing) -> Option<Vec<u8>> {
     None
 }
 
 /// Writes the project of version 6 into `bytes` (at least `bound(doc)` of
-/// them) and returns its length. `compress` false keeps every block as it
+/// them) and returns its length. [`Packing::Stored`] keeps every block as it
 /// is: the file is then larger, still valid, and written without borrowing
 /// memory.
-pub(crate) fn write(doc: &EpDocument, bytes: &mut [u8], compress: bool) -> Result<usize, i32> {
+pub(crate) fn write(doc: &EpDocument, bytes: &mut [u8], packing: Packing) -> Result<usize, i32> {
     let mut output = Output { bytes, cursor: 0 };
     let background = doc.background.as_ref();
     let blocks = 2 + doc.layer_count + usize::from(background.is_some());
     // The header, whose size and CRC come last.
+    let holes = doc.active_holes != 0;
     output.put(PROJECT_MAGIC)?;
-    output.put(&VERSION.to_le_bytes())?;
+    output.put(&(if holes { HOLES_VERSION } else { VERSION }).to_le_bytes())?;
     output.put(&0u16.to_le_bytes())?;
     output.u32(0)?;
     output.u32(doc.width)?;
@@ -345,7 +426,7 @@ pub(crate) fn write(doc: &EpDocument, bytes: &mut [u8], compress: bool) -> Resul
     output.u32(blocks as u32)?;
     output.u32(0)?;
 
-    let mut document = [0u8; DOC_BYTES];
+    let mut document = [0u8; DOC7_BYTES];
     document[0..4].copy_from_slice(&(doc.strokes.len() as u32).to_le_bytes());
     document[4..8].copy_from_slice(&(doc.active_points as u32).to_le_bytes());
     document[8..12].copy_from_slice(&(doc.active_text_bytes as u32).to_le_bytes());
@@ -354,15 +435,22 @@ pub(crate) fn write(doc: &EpDocument, bytes: &mut [u8], compress: bool) -> Resul
     document[17] = doc.layer_count as u8;
     document[20..24]
         .copy_from_slice(&(background.map_or(0, |b| b.bytes.len()) as u32).to_le_bytes());
+    document[24..28].copy_from_slice(&(doc.active_holes as u32).to_le_bytes());
+    document[28..32].copy_from_slice(&(doc.active_hole_points as u32).to_le_bytes());
+    let (tag, document) = if holes {
+        (TAG_DOC7, &document[..])
+    } else {
+        (TAG_DOC, &document[..DOC_BYTES])
+    };
     block_header(
         &mut output,
-        TAG_DOC,
-        DOC_BYTES,
-        DOC_BYTES,
+        tag,
+        document.len(),
+        document.len(),
         STORED,
-        crc32(&document),
+        crc32(document),
     )?;
-    output.put(&document)?;
+    output.put(document)?;
 
     let mut layers = [0u8; 2 * MAX_LAYERS];
     for (position, layer) in doc.layers().iter().enumerate() {
@@ -401,10 +489,10 @@ pub(crate) fn write(doc: &EpDocument, bytes: &mut [u8], compress: bool) -> Resul
             previous = Some(index);
         }
         let raw = output.cursor - payload;
-        let compressed = if compress {
-            deflated(&output.bytes[payload..output.cursor])
-        } else {
+        let compressed = if packing == Packing::Stored {
             None
+        } else {
+            deflated(&output.bytes[payload..output.cursor], packing)
         };
         let (stored, compression) = match compressed {
             Some(compressed) => {
@@ -591,13 +679,16 @@ struct DocumentBlock {
     objects: usize,
     points: usize,
     text_bytes: usize,
+    // Version 7: the holes of the eraser and their points; else zero.
+    holes: usize,
+    hole_points: usize,
     paper: u32,
     active_layer: u8,
     layer_count: usize,
     background_bytes: usize,
 }
 
-fn read_document_block(raw: &[u8]) -> Result<DocumentBlock, i32> {
+fn read_document_block(raw: &[u8], version: u16) -> Result<DocumentBlock, i32> {
     let mut input = Input {
         bytes: raw,
         cursor: 0,
@@ -610,6 +701,11 @@ fn read_document_block(raw: &[u8]) -> Result<DocumentBlock, i32> {
     let layer_count = usize::from(input.u8()?);
     let reserved = [input.u8()?, input.u8()?];
     let background_bytes = input.u32()? as usize;
+    let (holes, hole_points) = if version == HOLES_VERSION {
+        (input.u32()? as usize, input.u32()? as usize)
+    } else {
+        (0, 0)
+    };
     // One spelling per colour, as in version 4: white is the zero word.
     let paper = if word == 0 {
         WHITE_PAPER
@@ -618,7 +714,16 @@ fn read_document_block(raw: &[u8]) -> Result<DocumentBlock, i32> {
     } else {
         return Err(INVALID);
     };
-    if raw.len() != DOC_BYTES
+    let expected = if version == HOLES_VERSION {
+        DOC7_BYTES
+    } else {
+        DOC_BYTES
+    };
+    // A drawing of version 7 has holes: one without is written as version 6.
+    if raw.len() != expected
+        || (version == HOLES_VERSION && !(1..=MAX_TOTAL_HOLES).contains(&holes))
+        || hole_points > MAX_TOTAL_HOLE_POINTS
+        || hole_points < holes
         || objects > MAX_STROKES
         || points > MAX_TOTAL_POINTS
         || text_bytes > MAX_TOTAL_TEXT_BYTES
@@ -632,6 +737,8 @@ fn read_document_block(raw: &[u8]) -> Result<DocumentBlock, i32> {
         objects,
         points,
         text_bytes,
+        holes,
+        hole_points,
         paper,
         active_layer,
         layer_count,
@@ -679,6 +786,7 @@ fn read_object(
     layer: u8,
     width: u32,
     height: u32,
+    known_flags: u32,
 ) -> Result<ReadObject, i32> {
     let step = input.varint()? as usize;
     let place = match previous_place {
@@ -696,7 +804,7 @@ fn read_object(
     let quant = input.u8()?;
     let count = input.varint()? as usize;
     if kind > KIND_CONTOUR
-        || flags & !KNOWN_FLAGS != 0
+        || flags & !known_flags != 0
         || !(quant <= MAX_QUANT || quant == EXACT_QUANT)
         || !(1..=MAX_STROKE_POINTS).contains(&count)
         || !valid_width(kind, stroke_width)
@@ -809,6 +917,11 @@ fn read_object(
             .map_err(|_| ALLOCATION_FAILURE)?;
         text.extend_from_slice(bytes);
     }
+    let holes = if flags & HOLES != 0 {
+        read_holes(input)?
+    } else {
+        Vec::new()
+    };
     if !valid_style(style)
         || !valid_look(kind, style.fill_enabled, &look)
         || !valid_extras(kind, count, &pressures, &rings)
@@ -840,9 +953,57 @@ fn read_object(
                 pressures,
                 rings,
                 quant,
+                holes,
             },
         },
     })
+}
+
+/// The holes of an object of version 7, checked: at least one, each of one
+/// point or more, finite, within HOLE_LIMIT; the totals are checked against
+/// the document block by the caller.
+fn read_holes(input: &mut Input<'_>) -> Result<Vec<Hole>, i32> {
+    let count = input.varint()? as usize;
+    if !(1..=MAX_HOLES_PER_OBJECT).contains(&count) {
+        return Err(INVALID);
+    }
+    let mut holes = Vec::new();
+    holes
+        .try_reserve_exact(count)
+        .map_err(|_| ALLOCATION_FAILURE)?;
+    for _ in 0..count {
+        let radius = input.f32()?;
+        let order = input.varint()?;
+        let length = input.varint()? as usize;
+        if !(radius > 0.0 && radius <= HOLE_LIMIT)
+            || order as usize > MAX_STROKES
+            || !(1..=MAX_HOLE_POINTS).contains(&length)
+        {
+            return Err(INVALID);
+        }
+        // Each point takes eight bytes: a short file cannot ask for more.
+        if length > (input.bytes.len() - input.cursor) / HOLE_POINT_BYTES {
+            return Err(INVALID);
+        }
+        let mut points = Vec::new();
+        points
+            .try_reserve_exact(length)
+            .map_err(|_| ALLOCATION_FAILURE)?;
+        for _ in 0..length {
+            let x = input.f32()?;
+            let y = input.f32()?;
+            if !(x.abs() <= HOLE_LIMIT && y.abs() <= HOLE_LIMIT) {
+                return Err(INVALID);
+            }
+            points.push(EpPoint { x, y });
+        }
+        holes.push(Hole {
+            radius,
+            order,
+            points,
+        });
+    }
+    Ok(holes)
 }
 
 // The most raw bytes the objects of a drawing can take, from its totals.
@@ -851,6 +1012,13 @@ fn objects_limit(document: &DocumentBlock) -> usize {
         + document.points * POINT_BYTES
         + 5 * (document.points / 3)
         + document.text_bytes
+        + if document.holes == 0 {
+            0
+        } else {
+            document.objects * HOLE_COUNT_BYTES
+                + document.holes * HOLE_FIXED_BYTES
+                + document.hole_points * HOLE_POINT_BYTES
+        }
 }
 
 fn read_objects(
@@ -858,6 +1026,7 @@ fn read_objects(
     layer: u8,
     width: u32,
     height: u32,
+    known_flags: u32,
     objects: &mut Vec<ReadObject>,
 ) -> Result<(), i32> {
     let mut input = Input {
@@ -874,7 +1043,7 @@ fn read_objects(
     objects.try_reserve(count).map_err(|_| ALLOCATION_FAILURE)?;
     let mut previous = None;
     for _ in 0..count {
-        let object = read_object(&mut input, previous, layer, width, height)?;
+        let object = read_object(&mut input, previous, layer, width, height, known_flags)?;
         previous = Some(object.place);
         objects.push(object);
     }
@@ -902,7 +1071,7 @@ fn read(bytes: &[u8], reading: Reading) -> Result<(EpDocument, u32), i32> {
     let block_count = input.u32()? as usize;
     let header_crc = input.u32()?;
     if magic != PROJECT_MAGIC
-        || version != VERSION
+        || !(version == VERSION || version == HOLES_VERSION)
         || flags != 0
         || size != bytes.len()
         || !(1..=MAX_DIMENSION).contains(&width)
@@ -917,13 +1086,23 @@ fn read(bytes: &[u8], reading: Reading) -> Result<(EpDocument, u32), i32> {
     input.bytes = &bytes[..body_end];
 
     let document_block = read_block(&mut input)?;
-    if document_block.tag != TAG_DOC
+    let document_tag = if version == HOLES_VERSION {
+        TAG_DOC7
+    } else {
+        TAG_DOC
+    };
+    if document_block.tag != document_tag
         || document_block.compression != STORED
         || !document_block.intact
     {
         return Err(INVALID);
     }
-    let document = read_document_block(document_block.stored)?;
+    let document = read_document_block(document_block.stored, version)?;
+    let known_flags = if version == HOLES_VERSION {
+        KNOWN_FLAGS_7
+    } else {
+        KNOWN_FLAGS
+    };
     let has_background = document.background_bytes != 0;
     if block_count != 2 + document.layer_count + usize::from(has_background) {
         return Err(INVALID);
@@ -944,8 +1123,9 @@ fn read(bytes: &[u8], reading: Reading) -> Result<(EpDocument, u32), i32> {
         }
         let mut found = Vec::new();
         let result = if block.intact {
-            raw_bytes(&block, limit)
-                .and_then(|raw| read_objects(&raw, layer.id, width, height, &mut found))
+            raw_bytes(&block, limit).and_then(|raw| {
+                read_objects(&raw, layer.id, width, height, known_flags, &mut found)
+            })
         } else {
             Err(INVALID)
         };
@@ -1013,11 +1193,15 @@ fn read(bytes: &[u8], reading: Reading) -> Result<(EpDocument, u32), i32> {
     objects.sort_unstable_by_key(|object| object.place);
     let points: usize = objects.iter().map(|o| o.stroke.points.len()).sum();
     let text_bytes: usize = objects.iter().map(|o| o.stroke.text.len()).sum();
+    let holes: usize = objects.iter().map(|o| o.stroke.extras.holes.len()).sum();
+    let hole_points: usize = objects.iter().map(|o| o.stroke.hole_points()).sum();
     if objects
         .windows(2)
         .any(|pair| pair[0].place == pair[1].place)
         || points > MAX_TOTAL_POINTS
         || text_bytes > MAX_TOTAL_TEXT_BYTES
+        || holes > MAX_TOTAL_HOLES
+        || hole_points > MAX_TOTAL_HOLE_POINTS
     {
         return Err(INVALID);
     }
@@ -1027,7 +1211,9 @@ fn read(bytes: &[u8], reading: Reading) -> Result<(EpDocument, u32), i32> {
                 .last()
                 .is_some_and(|last| last.place + 1 != objects.len())
             || points != document.points
-            || text_bytes != document.text_bytes)
+            || text_bytes != document.text_bytes
+            || holes != document.holes
+            || hole_points != document.hole_points)
     {
         return Err(INVALID);
     }
@@ -1060,7 +1246,7 @@ fn read(bytes: &[u8], reading: Reading) -> Result<(EpDocument, u32), i32> {
         }
     }
     built.cursor = built.history.len();
-    built.retained_points = built.active_points;
+    built.retained_points = built.active_points + built.active_hole_points;
     built.retained_objects = built.strokes.len();
     built.retained_text_bytes = built.active_text_bytes;
     built.next_revision = built.strokes.len() as u64 + 1;
@@ -1129,11 +1315,14 @@ pub(crate) unsafe fn write_into(
     out_length: *mut usize,
 ) -> i32 {
     let needed = bound(doc);
-    if out_bytes.is_null() || out_length.is_null() || capacity < needed || compress > 1 {
+    let Some(packing) = Packing::of(compress) else {
+        return INVALID;
+    };
+    if out_bytes.is_null() || out_length.is_null() || capacity < needed {
         return INVALID;
     }
     let output = unsafe { slice::from_raw_parts_mut(out_bytes, needed) };
-    match write(doc, output, compress == 1) {
+    match write(doc, output, packing) {
         Ok(length) => {
             unsafe { out_length.write(length) };
             0

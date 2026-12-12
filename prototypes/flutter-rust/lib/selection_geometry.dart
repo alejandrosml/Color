@@ -85,6 +85,11 @@ bool _covers(
   // mirrors keep distances.
   position = untransformedPoint(object.look, bounds, position);
   if (!bounds.inflate(radius + .000001).contains(position)) return false;
+  // Where the eraser passed, the element is no longer there (Color 1.3): a
+  // click in a hole goes to what shows through it.
+  for (final hole in object.holes) {
+    if (hole.covers(position.dx, position.dy)) return false;
+  }
   // x then y of each point, read in place.
   final c = object.coordinates;
   final count = c.length >> 1;
@@ -396,44 +401,41 @@ double reachPixels({required bool touch, required bool touchScreen}) {
   return (touch ? 3.5 : 2.0) * perMillimetre;
 }
 
-/// Whether the eraser cuts [object] rather than taking it whole: a trait, a
-/// line, the outline of a hollow rectangle, oval or shape (Color 1.1).
-/// Filled shapes, the zones of the paint pot, texts and stamps go whole.
-bool erasesByCutting(StrokeData object) => switch (object.kind) {
-  VectorKind.stroke || VectorKind.line => true,
-  VectorKind.rectangle || VectorKind.ellipse => object.fillRgb == null,
-  VectorKind.contour => object.fillRgb == null && object.rings == null,
-  VectorKind.text || VectorKind.stamp => false,
-};
-
-/// What the eraser reaches at [point], [reach] units around it, frontmost
-/// first: the traits and outlines it cuts, down to the first element it
-/// would take whole, which hides what lies behind it; that element is
-/// [whole] when nothing in front of it is cut. What [shielded] says is out of
-/// reach is passed over. [paintOrder] as for [hitTestObjects].
-({List<int> cut, int? whole}) eraserTargets(
+/// The elements that the eraser may reach going along [path] (points of the
+/// sheet) with [radius] (Color 1.3): those of [paintOrder] whose painted box
+/// comes within [radius] of the box of the path. The core decides which ones
+/// it really reaches, and leaves a hole in each of them, whatever its kind.
+/// What [paintOrder] holds is in reach: the visible layers that are not
+/// locked. [preparedBounds] as for [hitTestObjects].
+List<int> eraserReach(
   List<StrokeData> objects,
-  DocumentPoint point, {
-  required double reach,
+  List<DocumentPoint> path, {
+  required double radius,
   required List<int> paintOrder,
   Rect? Function(int index, StrokeData object)? preparedBounds,
-  bool Function(StrokeData object)? shielded,
 }) {
-  final position = Offset(point.x, point.y);
-  final cut = <int>[];
-  for (var rank = paintOrder.length - 1; rank >= 0; rank--) {
-    final index = paintOrder[rank];
-    final object = objects[index];
-    if (shielded?.call(object) ?? false) continue;
-    final bounds = preparedBounds?.call(index, object) ?? objectBounds(object);
-    if (!_covers(object, bounds, position, reach, boxes: true)) continue;
-    if (erasesByCutting(object)) {
-      cut.add(index);
-    } else {
-      return (cut: cut, whole: cut.isEmpty ? index : null);
-    }
+  if (path.isEmpty) return const [];
+  var left = double.infinity, top = double.infinity;
+  var right = double.negativeInfinity, bottom = double.negativeInfinity;
+  for (final point in path) {
+    left = math.min(left, point.x);
+    top = math.min(top, point.y);
+    right = math.max(right, point.x);
+    bottom = math.max(bottom, point.y);
   }
-  return (cut: cut, whole: null);
+  final swept = Rect.fromLTRB(left, top, right, bottom).inflate(radius);
+  final reached = <int>[];
+  for (final index in paintOrder) {
+    final object = objects[index];
+    final points = preparedBounds?.call(index, object) ?? objectBounds(object);
+    // The paint of a tool may go past half its width: the core measures
+    // it exactly, this only leaves out what is surely too far.
+    final painted = shownBounds(object, points: points).inflate(
+      object.kind.isBoxObject ? object.width / 2 + 2 : object.width * 3 + 3,
+    );
+    if (painted.overlaps(swept)) reached.add(index);
+  }
+  return reached;
 }
 
 /// The colour seen on [object] at [point], which lies on it: the outline of a
