@@ -2,7 +2,9 @@
 
 Une seule fiche dans App Store Connect pour le Mac, l'iPhone et l'iPad : les trois portent l'identifiant `fr.aisml.color`. Les textes sont en français ; jusqu'à la 1.0.1, Color n'existe qu'en français. La 1.1 parle aussi anglais : sa fiche reçoit une localisation anglaise, prête plus bas.
 
-## Où en est la fiche (12 décembre 2026, 10 h 10)
+## Où en est la fiche (12 décembre 2026, 12 h 35)
+
+**La 1.4.0 (45) est envoyée à la vérification d'Apple, pour le Mac et pour l'iPhone et l'iPad** (« en attente de vérification »), en publication automatique dès l'accord, avec l'accord du propriétaire (« Oui, partout », 12 décembre vers 12 h 15). Les builds 45 envoyés par « Envoyer Color vers l'App Store » (Mac à 12 h 23, iPhone et iPad à 12 h 25, « VALID »), après la mise à jour de ses deux scripts sur le Mac (`construction-mac/envoyer-app-store.py` et `mobiles_communs.py`, ceux de la 1.3 : le cœur d'iOS compilé pour iOS 16, comme l'app ; les anciens, qui le compilaient encore pour iOS 18, dans `construction-mac/anciens-1.4.0+45/`) ; les deux versions 1.4.0 créées et remplies par `app_store_connect.py preparer --fiche` (les textes de « La version 1.4 », plus bas), puis envoyées par `envoyer --accord-du-proprietaire` vers 12 h 30. Les captures de la 1.3 sont reprises par les nouvelles versions. **La 1.3.0 (44) reste publiée partout** jusqu'à l'accord.
 
 **La 1.3.0 (44) est acceptée par Apple et publiée partout** : pour l'iPhone et l'iPad (« prête pour la distribution », constaté le 10 décembre à 18 h 07), puis pour le Mac (vérifiée le 11 décembre, constatée publiée le 12 décembre à 10 h 07). Les deux ont été envoyées avec leurs captures, avec l'accord du propriétaire (« Oui, dans les deux boutiques »). Le 9 décembre : les builds 44 envoyés par « Envoyer Color vers l'App Store » (Mac à 23 h 05, iPhone et iPad à 23 h 09, « VALID ») ; les deux versions 1.3.0 créées et remplies par `app_store_connect.py preparer --fiche` (les textes de « La version 1.3 », plus bas, en `fr-FR`, `en-US` et `en-GB`) ; envoyées par `envoyer --accord-du-proprietaire` vers 23 h 15, d'abord avec les captures de la 1.2. Puis, à la demande du propriétaire (« mets à jour les 2 choses qui restent en 1.2 ») : les deux versions reprises de la vérification par `retirer --accord-du-proprietaire` avant qu'Apple ne la commence, **les 45 captures de la 1.3** chargées par `captures` (Mac : 5 par langue ; iPhone et iPad 13 pouces : 5 et 5 par langue ; voir « Les captures d'écran »), et les deux versions renvoyées par `envoyer --accord-du-proprietaire` à 23 h 32. La 1.2.0 (43) est remplacée partout.
 
@@ -93,12 +95,12 @@ Facultatif : « Accessibilité de l'app » affiche sur la page produit les aides
 
 | Champ | À mettre |
 |---|---|
-| Texte promotionnel (170) | Jusqu'à la 1.1.1 : Dessine, colorie, tamponne, puis regarde ton dessin se refaire tout seul. Sans publicité, sans compte, sans Internet. Pour la 1.2 et la 1.3 : voir « La version 1.2 » et « La version 1.3 ». |
+| Texte promotionnel (170) | Jusqu'à la 1.1.1 : Dessine, colorie, tamponne, puis regarde ton dessin se refaire tout seul. Sans publicité, sans compte, sans Internet. Pour la 1.2, la 1.3 et la 1.4 : voir « La version 1.2 », « La version 1.3 » et « La version 1.4 ». |
 | Mots-clés (100 octets) | dessin,enfant,coloriage,peinture,pinceau,tampon,colorier,atelier,crayon,maternelle,art |
 | URL d'assistance | `https://alejandrosml.github.io/Color/` |
 | URL marketing | `https://alejandrosml.github.io/Color/` |
 | Copyright | 2026 Alejandro San Martin Lamas |
-| Version | 1.0.0, 1.0.1 (Mac seulement), 1.1.1, 1.2.0, puis **1.3.0** ; la 1.1.0 n'a jamais été envoyée à la vérification |
+| Version | 1.0.0, 1.0.1 (Mac seulement), 1.1.1, 1.2.0, 1.3.0, puis **1.4.0** ; la 1.1.0 n'a jamais été envoyée à la vérification |
 
 ### Description (jusqu'à la 1.1.1)
 
