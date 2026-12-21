@@ -170,6 +170,59 @@ void main() {
     expect(await storage.readRecovery(), [2]);
   });
 
+  test(
+    'a copy set aside leaves the place free; the three last are kept',
+    () async {
+      final names = <String>[];
+      for (var day = 1; day <= 5; day++) {
+        await storage.writeRecovery(Uint8List.fromList([day]));
+        await storage.setRecoveryAside(
+          now: DateTime.utc(2026, 12, day, 9, 5, 7),
+        );
+        names.add('illisible-2026120${day}090507.edupaint');
+        expect(await storage.readRecovery(), isNull);
+      }
+      // Something else of this folder is nobody's to remove.
+      final other = File('${storage.recoveryDirectory.path}/illisible.txt');
+      await other.writeAsString('keep');
+      // Nothing to set aside: nothing happens.
+      await storage.setRecoveryAside(now: DateTime.utc(2026, 12, 9));
+      final left = [
+        await for (final item in storage.recoveryDirectory.list())
+          item.uri.pathSegments.last,
+      ]..sort();
+      expect(left, ['illisible.txt', ...names.skip(2)]..sort());
+      expect(
+        await File('${storage.recoveryDirectory.path}/${names.last}')
+            .readAsBytes(),
+        [5],
+      );
+    },
+  );
+
+  test(
+    'what an interrupted write left long ago goes at the next start',
+    () async {
+      await storage.writeRecovery(Uint8List.fromList([1]));
+      File named(String name) =>
+          File('${storage.recoveryDirectory.path}/$name');
+      final old = named('.edupaint-${'ab' * 16}.tmp');
+      final fresh = named('.edupaint-${'cd' * 16}.tmp');
+      final stranger = named('.edupaint-notes.tmp');
+      final long = DateTime.now().subtract(const Duration(days: 30));
+      for (final file in [old, fresh, stranger]) {
+        await file.writeAsBytes([1, 2, 3]);
+      }
+      await old.setLastModified(long);
+      await stranger.setLastModified(long);
+      await storage.clearRecovery();
+      expect(await storage.readPreparedRecovery(), isNull);
+      expect(old.existsSync(), isFalse);
+      expect(fresh.existsSync(), isTrue, reason: 'it may still be written');
+      expect(stranger.existsSync(), isTrue);
+    },
+  );
+
   test('recovery I/O errors are not reported as absent recovery', () async {
     await storage.recoveryDirectory.create();
     await Directory('${storage.recoveryDirectory.path}/recovery.edupaint')

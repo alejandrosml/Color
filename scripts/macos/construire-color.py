@@ -42,14 +42,15 @@ import sys
 import time
 import zipfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from outils import local_build  # noqa: E402
+
 SOURCES_NAME = re.compile(r'^Color-(\d+)\.(\d+)\.(\d+)\+(\d+)-sources$')
 PINNED_FLUTTER = '9584c6713b324636289d067944a46fd6b49df14b'
 MINIMUM_FREE_BYTES = 4 * 1024 ** 3
 # Where the previous builds of this Mac keep the pinned SDK, the dependency
-# cache and their working folders. Another place can be named for a trial.
-LOCAL = Path(os.environ.get(
-    'COLOR_LOCAL_BUILD',
-    os.path.expanduser('~/Color-construction')))
+# cache and their working folders: outils.py. A trial names another place.
+LOCAL = local_build()
 SDK = LOCAL / 'flutter-toolchain' / 'flutter'
 PUB_CACHE = LOCAL / 'macos-clean-pub-cache'
 CARGO_TARGET = LOCAL / 'macos-color-cargo-target'

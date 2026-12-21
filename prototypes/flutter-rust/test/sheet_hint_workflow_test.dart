@@ -405,6 +405,43 @@ void main() {
   );
 
   testWidgets(
+    'short of memory, the pot lets go of what it read, and reads again',
+    (tester) async {
+      final studio = StudioDriver(tester);
+      await studio.start();
+      final hint = hintOf(tester);
+      await studio.tap('tool-stroke');
+      await drawBox(studio, 300, 200, 600, 500);
+      await studio.tap('tool-fill');
+      await studio.tap('color-eebf4e');
+      final inBox = studio.sheetCenter + studio.at(450, 350);
+      final mouse = await mouseAt(tester, inBox);
+      await mouse.moveTo(inBox);
+      await tester.pump();
+      await rest(tester);
+      expect(hint.preview, isA<PourPreview>());
+      // What the preview is painted through goes, and the preview with it.
+      tester.binding.handleMemoryPressure();
+      expect(hint.preview, isNull);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      // The pointer moves on: the drawing is read again.
+      await mouse.moveTo(studio.sheetCenter + studio.at(460, 360));
+      await tester.pump();
+      await rest(tester);
+      expect((hint.preview as PourPreview).zone, isNotNull);
+      // Asked for while a preview is being made: it is not shown.
+      await mouse.moveTo(studio.sheetCenter + studio.at(900, 650));
+      await tester.pump(const Duration(milliseconds: 200));
+      tester.binding.handleMemoryPressure();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await studio.finish();
+    },
+    skip: !available,
+  );
+
+  testWidgets(
     'a finger holds the pot: it shows, follows, and pours when lifted',
     (tester) async {
       final studio = StudioDriver(tester);

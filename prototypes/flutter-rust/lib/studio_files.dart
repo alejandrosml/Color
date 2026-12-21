@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import 'app_folders.dart';
 import 'native_project_writer.dart';
+import 'own_drawings.dart';
 import 'platform_words.dart';
 import 'project_storage.dart';
 import 'rust_document.dart';
@@ -132,16 +133,23 @@ class StudioFiles {
     return folder;
   }
 
+  /// That folder on a tablet or a telephone; null on a computer, where the
+  /// person chooses the place of each file.
+  Future<Directory?> ownDrawingsHere() async =>
+      _mobile ? await ownDrawings() : null;
+
   static Future<String?> _applicationDocuments() async =>
       (await applicationDocumentsFolder()).path;
 
   /// Where a drawing is saved without a panel: where it already is when it
-  /// was saved there, otherwise under its name, made free with a number.
+  /// was saved there, even under the path the folder had before an update
+  /// (Color 1.4.1); otherwise under its name, made free with a number.
   Future<String> _ownDrawingPath(String? currentPath) async {
     final folder = await ownDrawings();
-    if (currentPath != null &&
-        File(currentPath).parent.absolute.path == folder.absolute.path) {
-      return currentPath;
+    if (currentPath != null) {
+      final drawings = OwnDrawings(folder);
+      final name = drawings.nameOf(currentPath);
+      if (name != null) return drawings.pathOf(name);
     }
     return _freeName(folder.path, drawingName(currentPath), '.edupaint');
   }

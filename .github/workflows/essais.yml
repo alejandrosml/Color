@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: MIT
+# Les essais de Color à chaque changement de « main » et à chaque proposition
+# de changement : les tests du cœur en Rust et ceux de l'interface en Flutter,
+# sur une machine Linux de GitHub. Rien n'est construit pour être publié : les
+# paquets de Windows viennent du flux « Windows ».
+name: Essais
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', '**.md']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: essais-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Cœur et interface
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      FLUTTER_SUPPRESS_ANALYTICS: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust de la référence
+        run: |
+          version="$(python3 scripts/rust-reference.py --version)"
+          rustup toolchain install "$version" --profile minimal -c clippy -c rustfmt
+          echo "RUSTUP_TOOLCHAIN=$version" >> "$GITHUB_ENV"
+          python3 scripts/rust-reference.py --verify "$(rustup which --toolchain "$version" rustc)"
+      - name: Sources de tiers
+        run: python3 scripts/check-vendored-sources.py prototypes/native-swift-rust/core
+      - name: Le cœur
+        working-directory: prototypes/native-swift-rust/core
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/coeur
+        run: |
+          cargo fmt --check
+          cargo clippy --offline --frozen --all-targets -- -D warnings
+          cargo test --offline --frozen
+          cargo rustc --release --lib --offline --frozen --crate-type cdylib
+          echo "EDUPAINT_CORE_LIBRARY=$CARGO_TARGET_DIR/release/libedupaint_core.so" >> "$GITHUB_ENV"
+      - name: Flutter épinglé
+        run: |
+          git clone --quiet --depth 1 --branch 3.47.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = 9584c6713b324636289d067944a46fd6b49df14b
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: L'interface
+        working-directory: prototypes/flutter-rust
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter analyze --no-pub
+          flutter test --no-pub --reporter expanded

@@ -623,6 +623,9 @@ class DamagedProjectRescue {
   final int lostLayers;
   final bool lostImage;
 
+  /// Whether the drawing had an image, lost or not.
+  bool get hadImage => lostImage || document.backgroundInfo != null;
+
   /// How many layers were emptied.
   int get lostLayerCount {
     var count = 0;

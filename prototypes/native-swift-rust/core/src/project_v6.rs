@@ -638,6 +638,26 @@ fn read_block<'a>(input: &mut Input<'a>) -> Result<Block<'a>, i32> {
     })
 }
 
+/// The next block of a file, or None once a file that was [cut] has no whole
+/// one left; a file of its full length must hold every block it announces.
+fn block_before_cut<'a>(
+    input: &mut Input<'a>,
+    cut: bool,
+    ended: &mut bool,
+) -> Result<Option<Block<'a>>, i32> {
+    if *ended {
+        return Ok(None);
+    }
+    match read_block(input) {
+        Ok(block) => Ok(Some(block)),
+        Err(_) if cut => {
+            *ended = true;
+            Ok(None)
+        }
+        Err(status) => Err(status),
+    }
+}
+
 /// The bytes of a block once decompressed: exactly its raw length, from a
 /// stream that ends exactly with its stored bytes.
 fn raw_bytes(block: &Block<'_>, limit: usize) -> Result<Vec<u8>, i32> {
@@ -1073,16 +1093,30 @@ fn read(bytes: &[u8], reading: Reading) -> Result<(EpDocument, u32), i32> {
     if magic != PROJECT_MAGIC
         || !(version == VERSION || version == HOLES_VERSION)
         || flags != 0
-        || size != bytes.len()
+        || (reading == Reading::Whole && size != bytes.len())
         || !(1..=MAX_DIMENSION).contains(&width)
         || !(1..=MAX_DIMENSION).contains(&height)
         || crc32(&bytes[..28]) != header_crc
     {
         return Err(INVALID);
     }
-    let body_end = bytes.len() - 4;
-    let stored_crc = u32::from_le_bytes(bytes[body_end..].try_into().map_err(|_| INVALID)?);
     let whole = reading == Reading::Whole;
+    // Color 1.4.1: a damaged file shorter than it says was cut, and its last
+    // bytes are not its CRC; a longer one holds nothing after its own size.
+    let cut = bytes.len() < size;
+    let resized = bytes.len() != size;
+    if size < HEADER_BYTES + 4 {
+        return Err(INVALID);
+    }
+    let bytes = &bytes[..size.min(bytes.len())];
+    let body_end = if cut { bytes.len() } else { bytes.len() - 4 };
+    let stored_crc = if cut {
+        None
+    } else {
+        Some(u32::from_le_bytes(
+            bytes[body_end..].try_into().map_err(|_| INVALID)?,
+        ))
+    };
     input.bytes = &bytes[..body_end];
 
     let document_block = read_block(&mut input)?;
@@ -1116,8 +1150,13 @@ fn read(bytes: &[u8], reading: Reading) -> Result<(EpDocument, u32), i32> {
     let limit = objects_limit(&document);
     let mut objects: Vec<ReadObject> = Vec::new();
     let mut lost = 0u32;
+    // Where a cut file ends: the block that does not fit, and all after it.
+    let mut ended = false;
     for (position, layer) in layers[..document.layer_count].iter().enumerate() {
-        let block = read_block(&mut input)?;
+        let Some(block) = block_before_cut(&mut input, cut, &mut ended)? else {
+            lost |= 1 << position;
+            continue;
+        };
         if block.tag != TAG_OBJECTS {
             return Err(INVALID);
         }
@@ -1143,11 +1182,16 @@ fn read(bytes: &[u8], reading: Reading) -> Result<(EpDocument, u32), i32> {
     }
     let mut background = None;
     if has_background {
-        let block = read_block(&mut input)?;
-        if block.tag != TAG_BACKGROUND || block.compression != STORED {
+        let block = block_before_cut(&mut input, cut, &mut ended)?;
+        if block
+            .as_ref()
+            .is_some_and(|block| block.tag != TAG_BACKGROUND || block.compression != STORED)
+        {
             return Err(INVALID);
         }
-        let checked = if block.intact && block.stored.len() == document.background_bytes {
+        let sound =
+            block.filter(|block| block.intact && block.stored.len() == document.background_bytes);
+        let checked = if let Some(block) = sound {
             validate_canonical_png(block.stored).and_then(|(info, crc)| {
                 if info.width != width || info.height != height {
                     Err(INVALID)
@@ -1165,13 +1209,18 @@ fn read(bytes: &[u8], reading: Reading) -> Result<(EpDocument, u32), i32> {
             Err(_) => lost |= LOST_BACKGROUND,
         }
     }
-    if input.cursor != body_end {
+    if !cut && input.cursor != body_end {
+        return Err(INVALID);
+    }
+    // Nothing of a cut file is left when every layer that held something was
+    // after the cut: an empty sheet would be no rescue.
+    if ended && objects.is_empty() && background.is_none() {
         return Err(INVALID);
     }
     // A damaged file whose every block is intact is whole but for its last
     // four bytes: it is read as a whole one, and given back entire.
     let complete = whole || lost == 0;
-    if complete {
+    if let (true, Some(stored_crc)) = (complete, stored_crc) {
         // Every byte once more, for the CRC of the file: the blocks were
         // each checked, this says that nothing else changed between them.
         let computed = match &background {
@@ -1182,8 +1231,9 @@ fn read(bytes: &[u8], reading: Reading) -> Result<(EpDocument, u32), i32> {
             ),
             None => crc32(&bytes[..body_end]),
         };
-        // A sound file is the other reader's: it is not damaged.
-        if (computed == stored_crc) != whole {
+        // A sound file is the other reader's: it is not damaged, unless
+        // something was added after its end.
+        if (computed == stored_crc) != (whole || resized) {
             return Err(INVALID);
         }
     }
@@ -1262,7 +1312,9 @@ pub(crate) fn load(bytes: &[u8]) -> Result<EpDocument, i32> {
 /// document and layer blocks must be intact; the objects of a damaged layer
 /// and a damaged image are left out and said in the returned mask, empty
 /// when only the last four bytes, the CRC of the file, were damaged. A file
-/// that is not damaged, or not of version 6, is refused here.
+/// that was cut gives what lies before the cut, and one that something was
+/// added to, what lies before that (Color 1.4.1). A file that is not
+/// damaged, or not of version 6, is refused here.
 pub(crate) fn load_damaged(bytes: &[u8]) -> Result<(EpDocument, u32), i32> {
     read(bytes, Reading::Damaged)
 }
@@ -1335,7 +1387,8 @@ pub(crate) unsafe fn write_into(
 /// the objects of every intact layer, in their order, and the image if it is
 /// intact. `out_lost` (optional) receives bit i for the layer at position i
 /// of the table whose objects were lost, and bit 16 for a lost image; 0 when
-/// only the CRC of the file was damaged, the drawing being whole. NULL
+/// only the CRC of the file was damaged, the drawing being whole. A file cut
+/// short gives the layers before the cut (Color 1.4.1). NULL
 /// when nothing can be saved — header, document or layer block damaged — or
 /// when the file is not damaged (ep_document_from_project reads it), with
 /// `out_status` -1; -2 when memory is missing.
