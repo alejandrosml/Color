@@ -143,7 +143,9 @@ void main() {
     bool Function() done, {
     String? what,
   }) async {
-    for (var turn = 0; turn < 600; turn++) {
+    // A Mac makes sure of each file on its disk, which takes its time.
+    final patience = Stopwatch()..start();
+    while (patience.elapsed < const Duration(seconds: 90)) {
       if (done()) return;
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 5)),

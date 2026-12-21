@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 """What the launchers for iPhone, iPad, Android and the stores share.
 
-Everything they install lives in one folder of the Mac, MOBILES below, beside
-the working folders of the Mac build: rustup and the Rust of Homebrew's
+Everything they install lives in one folder, MOBILES below, beside the working
+folders of the Mac build, where outils.py says: rustup and the Rust of Homebrew's
 release with the targets of the telephones, a JDK, the Android SDK with its
 NDK, its emulator and one system image, the emulators made from it, the
 caches of Gradle. What Xcode downloads itself, the simulator of iOS, is
@@ -25,9 +25,10 @@ import sys
 import time
 import traceback
 
-LOCAL = Path(os.environ.get(
-    'COLOR_LOCAL_BUILD',
-    os.path.expanduser('~/Color-construction')))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from outils import local_build  # noqa: E402
+
+LOCAL = local_build()
 FLUTTER_SDK = LOCAL / 'flutter-toolchain' / 'flutter'
 PUB_CACHE = LOCAL / 'macos-clean-pub-cache'
 FLUTTER_CONFIG = LOCAL / 'flutter-config'

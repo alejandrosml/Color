@@ -24,11 +24,15 @@ Color-travail/
   Color <version> pour Mac/       la remise : Color.app, son ZIP, une notice
 ```
 
-Le programme construit le dossier `Color-<version>-sources` dont le numéro de version est le plus élevé ; un autre peut être nommé en second argument. Chaque version a ses propres dossiers de travail, `macos-color-<version>-work` et `-release`, dans le dossier de construction local (`~/Color-construction`, ou celui que nomme la variable `COLOR_LOCAL_BUILD`), qui contient déjà le SDK Flutter épinglé et le cache des dépendances.
+Le programme construit le dossier `Color-<version>-sources` dont le numéro de version est le plus élevé ; un autre peut être nommé en second argument. Chaque version a ses propres dossiers de travail, `macos-color-<version>-work` et `-release`, dans le dossier des outils, qui contient déjà le SDK Flutter épinglé et le cache des dépendances.
+
+**Où sont les outils** (`outils.py`, depuis la 1.4.1) : dans le dossier que nomme la variable `COLOR_LOCAL_BUILD`, sinon dans celui de `construction-mac/outils.json`, sinon dans `~/Color-construction`. Sur le Mac du projet, `outils.json` nomme une image disque du SSD externe (`{ "image": "….sparsebundle", "dossier": "/Volumes/Color-outils/build" }`) : les outils ont besoin de liens et de droits que l'exFAT de ce disque ne garde pas. Chaque lanceur ouvre l'image, travaille, puis la referme.
+
+**Après chaque version publiée, on range** (`ranger.py`, règle du propriétaire du 21 décembre 2026) : `python3 construction-mac/ranger.py .` dit ce qui partirait ; avec `--publiee`, il retire les sources, l'application et les journaux des versions précédentes, les produits de construction et les Rust dépassés. Les clés, les paquets Git, les outils et les archives Xcode de la dernière version envoyée ne sont jamais touchés. `essai-du-rangement.py` l'éprouve sur de faux dossiers.
 
 ## Ce qu'il lui faut
 
-- Le disque « Extreme SSD » branché : le SDK Dart du projet s'y trouve.
+- Le disque « Extreme SSD » branché : les outils du projet s'y trouvent.
 - Xcode, et Rust installé par Homebrew. Color suit le Rust de Homebrew, quelle qu'en soit la version ([`scripts/rust-reference.json`](../rust-reference.json)) : le programme lit ce que Homebrew propose sur ce Mac, sans rien installer ni mettre à jour. Il le signale d'une ligne, sans s'arrêter, quand une version plus récente y attend — « brew upgrade rust » la prend — ou quand le Rust trouvé n'est pas celui de Homebrew.
 - Au moins 4 Go libres. Chaque version construite occupe environ 1 Go dans le dossier de construction local.
 
@@ -48,7 +52,7 @@ Le lanceur n'a pas changé : les trois fichiers installés sur le Mac le 4 octob
 - **cargo au lieu de `rustc` seul.** cargo vient avec le Rust de Homebrew : rien de plus à installer. Sans cargo, la recette s'arrête en le disant.
 - **Rien n'est téléchargé.** Les sources des 22 bibliothèques sont dans `Color/prototypes/native-swift-rust/core/vendor/`, et le réglage du dossier du cœur (`.cargo/config.toml`) interdit le réseau à cargo. La recette l'appelle avec `--offline --frozen`.
 - **Un contrôle avant cargo** : [`check-vendored-sources.py`](../check-vendored-sources.py) compare chaque fichier de `vendor/` à son empreinte et dit en clair ce qui manque. C'est la raison pour laquelle les sources se déplient **depuis leur archive** : une copie faite par un outil ou une commande qui laisse de côté les fichiers dont le nom commence par un point perdrait `.cargo/config.toml` et les listes d'empreintes, et la construction s'arrêterait là.
-- **Où cargo travaille** : dans `macos-color-cargo-target`, dans le dossier de construction local, à côté des dossiers de travail. Le lanceur s'en servait déjà pour les tests du cœur ; la première construction y compile les bibliothèques, les suivantes les retrouvent.
+- **Où cargo travaille** : dans `macos-color-cargo-target`, dans le dossier des outils, à côté des dossiers de travail. Le lanceur s'en servait déjà pour les tests du cœur ; la première construction y compile les bibliothèques, les suivantes les retrouvent.
 - **La bibliothèque du cœur est mise en place d'un coup** : écrite à côté de sa place, puis déplacée. La réécrire sur place, comme le faisait la première forme de cette recette, risquait sur Apple Silicon qu'une seconde construction de la même version soit arrêtée par le système pour signature invalide ; c'est une lecture du code, non vérifiée faute de Mac.
 - **Les tests du cœur**, que le lanceur lance après la recette, comptent sur le Mac quatre tests de moins que sous Linux : ceux qui essaient le lecteur de sons de Linux.
 
