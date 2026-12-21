@@ -57,13 +57,80 @@ class ProjectStorage {
   });
 
   /// The whole read/prepare stays in the existing queue. No clear or write can
-  /// overtake it; only a missing recovery file means absence.
+  /// overtake it; only a missing recovery file means absence. What an
+  /// interrupted write left in this folder long ago goes first.
   Future<PreparedProject?> readPreparedRecovery() => _enqueue(() async {
+    await _sweepAbandoned();
     try {
       return await RustDocument.loadProjectFile(_recoveryFile.path);
     } on FileSystemException catch (error) {
       if (_isMissing(error)) return null;
       rethrow;
+    }
+  });
+
+  static final _temporaryFile = RegExp(r'^\.edupaint-[0-9a-f]{32}\.tmp$');
+  static final _asideFile = RegExp(r'^illisible-[0-9]{14}\.edupaint$');
+
+  /// A temporary file older than this was left by a write that the system
+  /// cut short: no running Color can still be writing it.
+  static const abandonedAfter = Duration(minutes: 10);
+
+  /// Copies set aside and still kept: the newest ones.
+  static const keptAside = 3;
+
+  // Tidying never stands in the way of the recovery itself.
+  Future<void> _sweepAbandoned() async {
+    try {
+      if (!await recoveryDirectory.exists()) return;
+      final now = DateTime.now();
+      await for (final item in recoveryDirectory.list(followLinks: false)) {
+        if (item is! File ||
+            !_temporaryFile.hasMatch(item.uri.pathSegments.last)) {
+          continue;
+        }
+        try {
+          if (now.difference(await item.lastModified()) > abandonedAfter) {
+            await item.delete();
+          }
+        } on FileSystemException {
+          // Looked at again at the next start.
+        }
+      }
+    } on FileSystemException {
+      // The same.
+    }
+  }
+
+  /// Gives another name to a recovery copy that nothing can read, so that
+  /// the next drawings are protected again (Color 1.4.1). It stays in this
+  /// folder, with the two set aside before it: a later Color may read it.
+  Future<void> setRecoveryAside({DateTime? now}) => _enqueue(() async {
+    final moment = (now ?? DateTime.now()).toUtc();
+    String two(int value) => value.toString().padLeft(2, '0');
+    final stamp =
+        '${moment.year.toString().padLeft(4, '0')}${two(moment.month)}'
+        '${two(moment.day)}${two(moment.hour)}${two(moment.minute)}'
+        '${two(moment.second)}';
+    try {
+      await _recoveryFile.rename(
+        '${recoveryDirectory.path}${Platform.pathSeparator}'
+        'illisible-$stamp.edupaint',
+      );
+    } on FileSystemException catch (error) {
+      if (!_isMissing(error)) rethrow;
+    }
+    try {
+      final aside = [
+        await for (final item in recoveryDirectory.list(followLinks: false))
+          if (item is File && _asideFile.hasMatch(item.uri.pathSegments.last))
+            item,
+      ]..sort((a, b) => b.path.compareTo(a.path));
+      for (final old in aside.skip(keptAside)) {
+        await old.delete();
+      }
+    } on FileSystemException {
+      // One more old copy than wanted, nothing worse.
     }
   });
 

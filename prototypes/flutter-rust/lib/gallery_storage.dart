@@ -23,6 +23,13 @@
 // cannot examine or does not understand (a card of a later version of Color,
 // or anything else under a card's name) is left out and left alone.
 //
+// On a tablet or a telephone the drawings live in Color's own folder, and
+// the album is the only way to them (Color 1.4.1): it shows every drawing
+// of that folder, however many; a card names its drawing by its name there,
+// because the folder itself moves at each update; and a card that is removed
+// only goes to the removed drawings, from where it comes back. On a computer
+// the files are the user's, and the album keeps its newest cards.
+//
 // One instance per folder; its operations run one after another. This is not
 // a lock between two running copies of Color: at worst a card is missing.
 import 'dart:async';
@@ -30,6 +37,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'own_drawings.dart';
 import 'project_storage.dart';
 import 'recovery_location.dart';
 
@@ -45,9 +53,11 @@ class GalleryEntry {
     required this.elementCount,
     required this.copyBytes,
     required this.thumbnailBytes,
+    this.removed = false,
   });
 
-  /// Sixteen hexadecimal digits derived from [sourcePath].
+  /// Sixteen hexadecimal digits derived from what the card keeps of
+  /// [sourcePath].
   final String id;
 
   /// File name of the saved project, shown under the thumbnail.
@@ -66,6 +76,10 @@ class GalleryEntry {
   final int copyBytes;
   final int thumbnailBytes;
 
+  /// Taken out of the album by the user; the drawing is still in Color's
+  /// folder, and the card can be put back.
+  final bool removed;
+
   bool get hasCopy => copyBytes > 0;
 }
 
@@ -75,20 +89,39 @@ class _PendingCard {
   Uint8List? card;
 }
 
+// A card as it was read: its description, what it keeps of the path of its
+// drawing, and the parts that were asked for.
+typedef _Card = ({
+  GalleryEntry entry,
+  String kept,
+  Uint8List? thumbnail,
+  Uint8List? copy,
+});
+
+/// A drawing of Color's own folder that has no card.
+typedef UncardedDrawing = ({String path, String name, DateTime savedAt});
+
 class GalleryStorage {
   GalleryStorage({
     required this.directory,
+    Directory? ownDrawings,
     this.maxEntries = 24,
     this.maxCopyBytes = 8 * 1024 * 1024,
     this.maxTotalCopyBytes = 64 * 1024 * 1024,
     this.operationTimeout = const Duration(seconds: 20),
     DateTime Function()? now,
   }) : assert(maxEntries > 0 && maxCopyBytes > 0 && maxTotalCopyBytes > 0),
+       own = ownDrawings == null ? null : OwnDrawings(ownDrawings),
        _now = now ?? DateTime.now;
 
   final Directory directory;
 
-  /// Older cards leave the album beyond this number.
+  /// Color's own folder of drawings, on a tablet or a telephone; null where
+  /// the user chooses the place of each file.
+  final OwnDrawings? own;
+
+  /// Older cards leave the album beyond this number. A card whose drawing
+  /// is in Color's own folder is not counted, and never leaves.
   final int maxEntries;
 
   /// A larger project keeps its thumbnail and its place, without a copy.
@@ -198,9 +231,155 @@ class GalleryStorage {
   /// Cards, most recently saved first, never more than the album keeps.
   /// Files that are not cards of this album, or that cannot be read, are
   /// left out; a missing folder is an empty album.
-  Future<List<GalleryEntry>> list() => _enqueue(
-    () async =>
-        List<GalleryEntry>.unmodifiable((await _scan()).take(maxEntries)),
+  Future<List<GalleryEntry>> list() => _enqueue(() async {
+    await _settleOwn();
+    final present = await _ownNames();
+    final shown = <GalleryEntry>[];
+    var elsewhere = 0;
+    for (final entry in await _scan()) {
+      if (entry.removed) continue;
+      if (_isThere(entry, present) || elsewhere++ < maxEntries) {
+        shown.add(entry);
+      }
+    }
+    return List<GalleryEntry>.unmodifiable(shown);
+  });
+
+  /// The cards that were taken out of the album, the latest saved first:
+  /// their drawings are in Color's own folder.
+  Future<List<GalleryEntry>> listRemoved() => _enqueue(() async {
+    if (own == null) return const <GalleryEntry>[];
+    await _settleOwn();
+    final present = await _ownNames();
+    return List<GalleryEntry>.unmodifiable([
+      for (final entry in await _scan())
+        if (entry.removed && _isThere(entry, present)) entry,
+    ]);
+  });
+
+  /// The drawings of Color's own folder that have no card, the latest saved
+  /// first: those that an earlier Color let go beyond its twenty-four cards,
+  /// and those that an adult put there. The studio makes their cards.
+  Future<List<UncardedDrawing>> uncarded() => _enqueue(() async {
+    final own = this.own;
+    if (own == null || !await own.folder.exists()) return const [];
+    await _settleOwn();
+    final carded = {for (final entry in await _scan()) entry.sourcePath};
+    final found = <UncardedDrawing>[];
+    final now = _now();
+    await for (final item in own.folder.list(followLinks: false)) {
+      if (item is! File) continue;
+      final name = item.uri.pathSegments.last;
+      final path = own.pathOf(name);
+      try {
+        if (_temporaryFile.hasMatch(name)) {
+          // Left by a save that the system cut short, as in the album.
+          if (now.difference(await item.lastModified()) > abandonedAfter) {
+            await _delete(path);
+          }
+        } else if (_isDrawing(name) && !carded.contains(path)) {
+          found.add((
+            path: path,
+            name: name,
+            savedAt: await item.lastModified(),
+          ));
+        }
+      } on FileSystemException {
+        // Looked at again the next time.
+      }
+    }
+    found.sort((a, b) {
+      final byDate = b.savedAt.compareTo(a.savedAt);
+      return byDate != 0 ? byDate : a.path.compareTo(b.path);
+    });
+    return List<UncardedDrawing>.unmodifiable(found);
+  });
+
+  static bool _isDrawing(String name) =>
+      !name.startsWith('.') &&
+      name.length > OwnDrawings.extension.length &&
+      name.toLowerCase().endsWith(OwnDrawings.extension);
+
+  // The names in Color's own folder of drawings; none without that folder.
+  Future<Set<String>> _ownNames() async {
+    final own = this.own;
+    if (own == null || !await own.folder.exists()) return const {};
+    return {
+      await for (final item in own.folder.list(followLinks: false))
+        if (item is File) item.uri.pathSegments.last,
+    };
+  }
+
+  // Whether the drawing of [entry] is in Color's own folder, by the names
+  // found there.
+  bool _isThere(GalleryEntry entry, Set<String> present) {
+    final name = present.isEmpty ? null : own?.nameOf(entry.sourcePath);
+    return name != null && present.contains(name);
+  }
+
+  bool _ownSettled = false;
+
+  // Once a session, before the cards are first read: a card of an earlier
+  // Color, which kept the full path of its drawing, is written again under
+  // the name of that drawing. Of several cards of one drawing, made after
+  // several updates, the newest stays. A card is written before the one it
+  // replaces goes: an interruption costs nothing.
+  Future<void> _settleOwn() async {
+    final own = this.own;
+    if (own == null || _ownSettled) return;
+    _ownSettled = true;
+    if (!await directory.exists()) return;
+    final byDrawing = <String, List<_Card>>{};
+    for (final card in await _cards()) {
+      final kept = own.kept(card.entry.sourcePath);
+      if (own.nameOf(card.entry.sourcePath) == null) continue;
+      byDrawing.putIfAbsent(kept, () => []).add(card);
+    }
+    final now = _now().toUtc();
+    for (final MapEntry(key: kept, value: cards) in byDrawing.entries) {
+      if (cards.length == 1 && cards.single.kept == kept) continue;
+      cards.sort(
+        (a, b) => _ranked(b.entry, now).compareTo(_ranked(a.entry, now)),
+      );
+      try {
+        final newest = cards.first;
+        if (newest.kept != kept) {
+          final whole = await _readCard(
+            newest.entry.id,
+            withThumbnail: true,
+            withCopy: true,
+          );
+          if (whole == null) continue;
+          await ProjectStorage.writeAtomicBytes(
+            cardPath(idFor(kept)),
+            _encodeEntry(whole.entry, kept, whole.thumbnail!, whole.copy),
+          );
+        }
+        for (final card in cards) {
+          if (card.kept != kept) await _delete(cardPath(card.entry.id));
+        }
+      } on FileSystemException {
+        // The cards stay as they were, and are still read.
+      }
+    }
+  }
+
+  static Uint8List _encodeEntry(
+    GalleryEntry entry,
+    String kept,
+    Uint8List thumbnail,
+    Uint8List? copy, {
+    bool? removed,
+  }) => _encode(
+    name: entry.name,
+    kept: kept,
+    savedAt: entry.savedAt,
+    width: entry.width,
+    height: entry.height,
+    elementCount: entry.elementCount,
+    thumbnail: thumbnail,
+    copy: copy,
+    removed: removed ?? entry.removed,
   );
 
   // A date more than a day ahead of the clock is not a moment that was: its
@@ -215,25 +394,39 @@ class GalleryStorage {
       ? _longAgo
       : entry.savedAt;
 
-  // Every card of the folder that this album understands, newest first.
-  Future<List<GalleryEntry>> _scan() async {
+  // Every card of the folder that this album understands, in no order.
+  Future<List<_Card>> _cards() async {
     if (!await directory.exists()) return const [];
-    final entries = <GalleryEntry>[];
+    final cards = <_Card>[];
     await for (final item in directory.list(followLinks: false)) {
       final match = _cardFile.firstMatch(item.uri.pathSegments.last);
       if (match == null) continue;
       try {
         final card = await _readCard(match.group(1)!);
-        if (card != null) entries.add(card.entry);
+        if (card != null) cards.add(card);
       } on FileSystemException {
         // Refused for a moment, or for good: left out, and left alone.
       }
     }
+    return cards;
+  }
+
+  // Those cards, newest first; one for each drawing of Color's own folder.
+  Future<List<GalleryEntry>> _scan() async {
+    final entries = [for (final card in await _cards()) card.entry];
     final now = _now().toUtc();
     entries.sort((a, b) {
       final byDate = _ranked(b, now).compareTo(_ranked(a, now));
       return byDate != 0 ? byDate : a.id.compareTo(b.id);
     });
+    final own = this.own;
+    if (own != null) {
+      final seen = <String>{};
+      entries.retainWhere(
+        (entry) =>
+            own.nameOf(entry.sourcePath) == null || seen.add(entry.sourcePath),
+      );
+    }
     return entries;
   }
 
@@ -256,8 +449,7 @@ class GalleryStorage {
   // link is never followed), a card of a later format, bounds that are not
   // this album's, a description that does not hold together. An ordinary
   // file that cannot be read is another matter: that error propagates.
-  Future<({GalleryEntry entry, Uint8List? thumbnail, Uint8List? copy})?>
-  _readCard(
+  Future<_Card?> _readCard(
     String id, {
     bool withThumbnail = false,
     bool withCopy = false,
@@ -306,16 +498,16 @@ class GalleryStorage {
       }
       if (data is! Map<String, Object?>) return null;
       final name = data['name'];
-      final sourcePath = data['path'];
+      final kept = data['path'];
       final savedAt = data['savedAt'];
       final width = data['width'];
       final height = data['height'];
       final count = data['count'];
       if (name is! String ||
-          sourcePath is! String ||
-          sourcePath.isEmpty ||
-          sourcePath.length > 4096 ||
-          idFor(sourcePath) != id ||
+          kept is! String ||
+          kept.isEmpty ||
+          kept.length > 4096 ||
+          idFor(kept) != id ||
           savedAt is! int ||
           savedAt < 0 ||
           savedAt > 8640000000000000 ||
@@ -347,14 +539,16 @@ class GalleryStorage {
         entry: GalleryEntry(
           id: id,
           name: _tidyName(name),
-          sourcePath: sourcePath,
+          sourcePath: own?.found(kept) ?? kept,
           savedAt: DateTime.fromMillisecondsSinceEpoch(savedAt, isUtc: true),
           width: width,
           height: height,
           elementCount: count,
           copyBytes: copyBytes,
           thumbnailBytes: thumbnailBytes,
+          removed: own != null && data['removed'] == true,
         ),
+        kept: kept,
         thumbnail: thumbnail,
         copy: copy,
       );
@@ -371,22 +565,24 @@ class GalleryStorage {
 
   static Uint8List _encode({
     required String name,
-    required String sourcePath,
+    required String kept,
     required DateTime savedAt,
     required int width,
     required int height,
     required int elementCount,
     required Uint8List thumbnail,
     required Uint8List? copy,
+    bool removed = false,
   }) {
     final description = utf8.encode(
       jsonEncode({
         'name': name,
-        'path': sourcePath,
+        'path': kept,
         'savedAt': savedAt.toUtc().millisecondsSinceEpoch,
         'width': width,
         'height': height,
         'count': elementCount,
+        if (removed) 'removed': true,
       }),
     );
     if (description.length > _maxDescriptionBytes) {
@@ -414,6 +610,8 @@ class GalleryStorage {
   /// [sourcePath]. The bytes are captured now; the card is written later,
   /// behind earlier operations, and replaces the previous one in one step.
   /// Of several saves of one file that wait together, the last is written.
+  /// With [ifAbsent], for a drawing found without a card, a card that came
+  /// meanwhile stays: the save that made it knows better.
   Future<void> remember({
     required String sourcePath,
     required String name,
@@ -423,6 +621,7 @@ class GalleryStorage {
     required int height,
     required int elementCount,
     DateTime? savedAt,
+    bool ifAbsent = false,
   }) {
     if (sourcePath.isEmpty ||
         sourcePath.length > 4096 ||
@@ -438,12 +637,13 @@ class GalleryStorage {
         elementCount > 10000) {
       throw ArgumentError('Carte de galerie invalide.');
     }
-    final id = idFor(sourcePath);
+    final kept = own?.kept(sourcePath) ?? sourcePath;
+    final id = idFor(kept);
     final keepsCopy = project.isNotEmpty && project.length <= maxCopyBytes;
     final request = _PendingCard(
       _encode(
         name: _tidyName(name),
-        sourcePath: sourcePath,
+        kept: kept,
         savedAt: savedAt ?? _now(),
         width: width,
         height: height,
@@ -454,6 +654,7 @@ class GalleryStorage {
     );
     // An older request for the same card that still waits has nothing left
     // to write, and lets go of its bytes.
+    if (ifAbsent && _waiting[id] != null) return Future<void>.value();
     _waiting[id]?.card = null;
     _waiting[id] = request;
     return _enqueue(() async {
@@ -462,6 +663,8 @@ class GalleryStorage {
       request.card = null;
       if (identical(_waiting[id], request)) _waiting.remove(id);
       await directory.create(recursive: true);
+      await _settleOwn();
+      if (ifAbsent && await _readCard(id) != null) return;
       await ProjectStorage.writeAtomicBytes(cardPath(id), card);
       await _prune(justWritten: id);
     });
@@ -476,9 +679,13 @@ class GalleryStorage {
       ...entries.where((entry) => entry.id == justWritten),
       ...entries.where((entry) => entry.id != justWritten),
     ];
+    final present = await _ownNames();
     var copies = 0;
-    for (final (rank, entry) in ordered.indexed) {
-      if (rank >= maxEntries) {
+    var elsewhere = 0;
+    for (final entry in ordered) {
+      // A removed card whose drawing an adult erased has nothing to give.
+      if (!_isThere(entry, present) &&
+          (entry.removed || elsewhere++ >= maxEntries)) {
         await _delete(cardPath(entry.id));
       } else if (entry.hasCopy) {
         if (copies + entry.copyBytes > maxTotalCopyBytes) {
@@ -512,16 +719,7 @@ class GalleryStorage {
     if (card == null || !card.entry.hasCopy) return;
     await ProjectStorage.writeAtomicBytes(
       cardPath(id),
-      _encode(
-        name: card.entry.name,
-        sourcePath: card.entry.sourcePath,
-        savedAt: card.entry.savedAt,
-        width: card.entry.width,
-        height: card.entry.height,
-        elementCount: card.entry.elementCount,
-        thumbnail: card.thumbnail!,
-        copy: null,
-      ),
+      _encodeEntry(card.entry, card.kept, card.thumbnail!, null),
     );
   }
 
@@ -554,8 +752,35 @@ class GalleryStorage {
 
   /// Removes one card from the album: its picture, its description and its
   /// copy. The file saved at [GalleryEntry.sourcePath] is never touched.
-  Future<void> forget(GalleryEntry entry) =>
-      _enqueue(() => _delete(cardPath(entry.id)));
+  /// The card of a drawing of Color's own folder, which nothing else shows,
+  /// keeps its picture and goes to [listRemoved].
+  Future<void> forget(GalleryEntry entry) => _enqueue(() async {
+    if (_isThere(entry, await _ownNames()) && await _mark(entry, true)) return;
+    await _delete(cardPath(entry.id));
+  });
+
+  /// Puts back in the album a card that [forget] took out of it.
+  Future<void> restore(GalleryEntry entry) => _enqueue(() async {
+    await _mark(entry, false);
+  });
+
+  // Writes the card of [entry] again, in the album or out of it. Its copy
+  // goes: the drawing itself is there.
+  Future<bool> _mark(GalleryEntry entry, bool removed) async {
+    final card = await _readCard(_checked(entry.id), withThumbnail: true);
+    if (card == null) return false;
+    await ProjectStorage.writeAtomicBytes(
+      cardPath(entry.id),
+      _encodeEntry(
+        card.entry,
+        card.kept,
+        card.thumbnail!,
+        null,
+        removed: removed,
+      ),
+    );
+    return true;
+  }
 
   // Only ever called with the path of a file of this album's own folder,
   // under one of the names the album writes itself. A link is removed as a

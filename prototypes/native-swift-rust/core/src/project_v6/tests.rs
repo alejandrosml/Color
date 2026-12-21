@@ -699,6 +699,106 @@ fn a_file_damaged_only_in_its_last_crc_is_given_back_whole() {
     assert_eq!(damaged(&counted).err(), Some(INVALID));
 }
 
+/// Where each block of [bytes] begins, and where the last one ends.
+fn block_starts(bytes: &[u8]) -> Vec<usize> {
+    let mut cursor = HEADER_BYTES;
+    let mut starts = vec![cursor];
+    while cursor + 4 < bytes.len() {
+        let stored = u32::from_le_bytes(bytes[cursor + 4..cursor + 8].try_into().unwrap()) as usize;
+        cursor += BLOCK_HEADER_BYTES + stored;
+        starts.push(cursor);
+    }
+    starts
+}
+
+#[test]
+fn a_cut_file_gives_back_the_layers_before_the_cut() {
+    let doc = rich();
+    let bytes = doc.v6(true);
+    let starts = block_starts(&bytes);
+    assert_eq!(starts.len(), 2 + 3 + 1);
+    // One byte is missing, or the whole CRC: the drawing is whole.
+    for missing in 1..=4 {
+        let cut = &bytes[..bytes.len() - missing];
+        assert!(Owned::try_from_project(cut).is_err());
+        let (saved, lost) = damaged(cut).expect("every block is there");
+        assert_eq!(lost, 0);
+        assert_eq!(saved.v6(true), bytes, "the same drawing");
+    }
+    // Cut anywhere at all: what is given back is sound, and says what is
+    // missing; the layers before the cut are all there.
+    let layers = doc.layers();
+    for length in 0..bytes.len() - 4 {
+        let whole = starts[3..].iter().filter(|&&end| end <= length).count();
+        match damaged(&bytes[..length]) {
+            Ok((saved, lost)) => {
+                saved.assert_accounting();
+                assert_eq!(lost, 0b111 & !((1 << whole) - 1), "cut at {length}");
+                let kept: Vec<usize> = (0..doc.count())
+                    .filter(|&index| {
+                        layers[..whole]
+                            .iter()
+                            .any(|layer| layer.0 == doc.extra(index).layer)
+                    })
+                    .collect();
+                assert_eq!(saved.count(), kept.len());
+                assert!(!kept.is_empty(), "an empty sheet is no rescue");
+                for (to, &from) in kept.iter().enumerate() {
+                    assert_eq!(saved.points(to), doc.points(from));
+                    assert_eq!(saved.look(to), doc.look(from));
+                }
+            }
+            Err(status) => {
+                assert_eq!(status, INVALID);
+                assert!(
+                    whole == 0
+                        || (0..doc.count()).all(|index| {
+                            !layers[..whole]
+                                .iter()
+                                .any(|layer| layer.0 == doc.extra(index).layer)
+                        }),
+                    "cut at {length}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_file_with_something_after_its_end_is_given_back_whole() {
+    let bytes = rich().v6(true);
+    let mut longer = bytes.clone();
+    longer.extend_from_slice(&[0; 37]);
+    assert!(Owned::try_from_project(&longer).is_err());
+    let (saved, lost) = damaged(&longer).expect("the file itself is sound");
+    assert_eq!(lost, 0);
+    assert_eq!(saved.v6(true), bytes);
+    // A size that no file can have is refused, whatever follows.
+    let mut tiny = longer;
+    tiny[12..16].copy_from_slice(&8u32.to_le_bytes());
+    let crc = crc32(&tiny[..28]);
+    tiny[28..32].copy_from_slice(&crc.to_le_bytes());
+    assert_eq!(damaged(&tiny).err(), Some(INVALID));
+}
+
+#[test]
+fn a_cut_image_is_left_out_and_the_drawing_kept() {
+    let doc = Owned::from_png(RGB_PNG);
+    assert_eq!(
+        doc.add(&Spec {
+            points: &[point(1.0, 1.0)],
+            ..Spec::default()
+        }),
+        0
+    );
+    let bytes = doc.v6(true);
+    let cut = &bytes[..bytes.len() - 4 - RGB_PNG.len() / 2];
+    let (saved, lost) = damaged(cut).expect("the drawing is before the cut");
+    assert_eq!(lost, LOST_BACKGROUND);
+    assert!(saved.doc().background.is_none());
+    assert_eq!(saved.count(), 1);
+}
+
 #[test]
 fn a_snapshot_writes_what_its_document_writes() {
     let doc = rich();

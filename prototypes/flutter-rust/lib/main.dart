@@ -361,6 +361,7 @@ class _DrawingStudioState extends State<DrawingStudio>
     // A trait that ends lets go what the core kept of it.
     if (points.isEmpty) _drafting.forgetLive();
   }
+
   DraftStroke? get _draftStroke => _drafting.stroke;
   set _draftStroke(DraftStroke? stroke) => _drafting.stroke = stroke;
   DocumentPoint? _draftRawEnd;
@@ -856,10 +857,16 @@ class _DrawingStudioState extends State<DrawingStudio>
   }
 
   /// The system runs short of memory: the images of the sheet go, and are
-  /// made again when the sheet is next painted.
+  /// made again when the sheet is next painted; those of the pot too, unless
+  /// it is reading one (Color 1.4.1).
   @override
   void didHaveMemoryPressure() {
     _sheetImages.drop();
+    if (!_pouring) {
+      // A preview being made would be painted through an image that goes.
+      _pourHintSerial++;
+      _forgetInk();
+    }
     _canvasRepaint.value++;
   }
 
@@ -871,6 +878,8 @@ class _DrawingStudioState extends State<DrawingStudio>
     _bounceTimer?.cancel();
     _gesture.dispose();
     _savedTimer?.cancel();
+    _adoptTimer?.cancel();
+    _albumChanges.dispose();
     _noticeTimer?.cancel();
     _nameTimer?.cancel();
     _asking.dispose();
@@ -1885,6 +1894,12 @@ class _DrawingStudioState extends State<DrawingStudio>
       keepImage: true,
     );
     _inkMasks.add((elements, mask));
+    // A reading that failed is not an answer: the next press reads again
+    // (Color 1.4.1). Whoever waits for this one still hears of its failure.
+    mask.then<void>(
+      (_) {},
+      onError: (_) => _inkMasks.removeWhere((kept) => identical(kept.$2, mask)),
+    );
     return mask;
   }
 
@@ -4193,11 +4208,20 @@ class _DrawingStudioState extends State<DrawingStudio>
           directory: Directory(
             galleryDirectoryPath(support, windows: Platform.isWindows),
           ),
+          ownDrawings: await _ownDrawings(),
         );
       } else {
         _storage = widget.recoveryStorage;
       }
-      final prepared = await _storage!.readPreparedRecovery();
+      final PreparedProject? prepared;
+      try {
+        prepared = await _storage!.readPreparedRecovery();
+      } on NewerProjectException {
+        rethrow;
+      } on FormatException catch (error) {
+        await _recoverDamaged(error);
+        return;
+      }
       if (prepared != null) {
         final recovered = prepared.document;
         ui.Image? recoveredBackground;
@@ -4242,7 +4266,8 @@ class _DrawingStudioState extends State<DrawingStudio>
         });
       }
     } catch (error) {
-      // Preserve an unreadable recovery file: do not overwrite it with a blank drawing.
+      // Preserve a recovery file that is out of reach, or of a newer Color:
+      // do not overwrite it with a blank drawing.
       _storage = null;
       if (mounted) {
         setState(() {
@@ -4266,7 +4291,90 @@ class _DrawingStudioState extends State<DrawingStudio>
         setState(() {
           _busy = false;
         });
+        if (_gallery?.own != null) {
+          _adoptTimer = Timer(_adoptAfter, () => unawaited(_adoptDrawings()));
+        }
       }
+    }
+  }
+
+  // Null where there is no such folder, or none for the moment: the album
+  // is then what it is on a computer.
+  Future<Directory?> _ownDrawings() async {
+    try {
+      return await widget.files.ownDrawingsHere();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// A recovery copy that does not read (Color 1.4.1): what is intact of it
+  /// is offered, as for a damaged drawing, and the file goes aside. Until
+  /// then it stayed in the way: the same message at each start, and no
+  /// drawing protected any more.
+  Future<void> _recoverDamaged(FormatException error) async {
+    final storage = _storage!;
+    DamagedProjectRescue? rescue;
+    ui.Image? background;
+    try {
+      var partial = false;
+      try {
+        final bytes = await storage.readRecovery();
+        rescue = bytes == null ? null : RustDocument.fromDamagedProject(bytes);
+        if (rescue != null) {
+          background = await _rescuedBackground(rescue);
+          partial =
+              rescue.lostLayers != 0 || (background == null && rescue.hadImage);
+          if (rescue.document.madeCount == 0 && background == null) {
+            rescue.document.dispose();
+            rescue = null;
+          }
+        }
+      } on FormatException {
+        // Beyond the size of any drawing: nothing to offer.
+      }
+      if (!mounted) return;
+      final found = rescue;
+      final restore =
+          found != null &&
+          await showRecoveryDialog(context, count: found.document.madeCount);
+      if (!mounted) return;
+      if (found != null && !restore) {
+        await _clearRecovery();
+      } else {
+        await storage.setRecoveryAside();
+      }
+      if (!mounted) return;
+      if (restore) {
+        _replaceDocument(
+          found.document,
+          null,
+          background: background,
+          dirty: true,
+          status: () => tr(
+            'Dessin récupéré · enregistre-le pour choisir son emplacement.',
+          ),
+        );
+        rescue = null;
+        background = null;
+        _scheduleRecovery();
+        if (partial) _showProblem(StudioProblem.notice(_rescuedStatus));
+        return;
+      }
+      setState(() {
+        _status = () => tr('Nouvelle feuille · récupération locale prête.');
+      });
+      if (found == null) {
+        _error(
+          error,
+          message: tr(
+            'La copie de récupération était abîmée et n’a pas pu être lue. Color l’a mise de côté : ton prochain dessin est de nouveau protégé.',
+          ),
+        );
+      }
+    } finally {
+      background?.dispose();
+      rescue?.document.dispose();
     }
   }
 
@@ -4685,25 +4793,13 @@ class _DrawingStudioState extends State<DrawingStudio>
       rescue = RustDocument.fromDamagedProject(bytes);
       if (rescue == null) return false;
       final document = rescue.document;
-      final png = rescue.lostImage ? null : document.copyBackgroundPng();
-      if (png != null) {
-        final asset = await decodeCanonicalBackground(png);
-        try {
-          if (asset.width == document.width &&
-              asset.height == document.height) {
-            background = asset.image.clone();
-          }
-        } finally {
-          asset.dispose();
-        }
-      }
+      background = await _rescuedBackground(rescue);
       if (!mounted) return false;
       final lost = [
         if (rescue.lostLayerCount == 1) tr('un calque'),
         if (rescue.lostLayerCount > 1)
           trf('{0} calques', [rescue.lostLayerCount]),
-        if (rescue.lostImage || (png != null && background == null))
-          tr('l’image du fond'),
+        if (background == null && rescue.hadImage) tr('l’image du fond'),
       ];
       setState(() => _busyLabel = null);
       final open = await showRescueDialog(
@@ -4733,6 +4829,24 @@ class _DrawingStudioState extends State<DrawingStudio>
     } finally {
       background?.dispose();
       rescue?.document.dispose();
+    }
+  }
+
+  /// The image of what was saved of a damaged drawing, decoded; null when it
+  /// had none, or when it was lost.
+  static Future<ui.Image?> _rescuedBackground(
+    DamagedProjectRescue rescue,
+  ) async {
+    final document = rescue.document;
+    final png = rescue.lostImage ? null : document.copyBackgroundPng();
+    if (png == null) return null;
+    final asset = await decodeCanonicalBackground(png);
+    try {
+      return asset.width == document.width && asset.height == document.height
+          ? asset.image.clone()
+          : null;
+    } finally {
+      asset.dispose();
     }
   }
 
@@ -4954,17 +5068,102 @@ class _DrawingStudioState extends State<DrawingStudio>
     }
   }
 
+  /// The moment after the start when the folder of drawings is looked at.
+  static const _adoptAfter = Duration(seconds: 2);
+  Timer? _adoptTimer;
+  Future<void>? _adopting;
+
+  // The drawings whose picture could not be made in this session.
+  final _unpictured = <String>{};
+
+  /// Changes when cards came to the album by themselves.
+  final _albumChanges = ValueNotifier<int>(0);
+
+  /// Gives a card to each drawing of Color's own folder that has none
+  /// (Color 1.4.1), on a tablet or a telephone: the album is the only way to
+  /// them there. An earlier Color let their cards go beyond twenty-four, and
+  /// an adult may put drawings in that folder. One at a time, and never
+  /// while a finger draws.
+  Future<void> _adoptDrawings() =>
+      _adopting ??= _makeMissingCards().whenComplete(() => _adopting = null);
+
+  Future<void> _makeMissingCards() async {
+    final gallery = _gallery;
+    if (gallery?.own == null) return;
+    try {
+      var made = 0;
+      for (final found in await gallery!.uncarded()) {
+        while (mounted && _pointer != null) {
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+        }
+        if (!mounted) return;
+        if (_unpictured.contains(found.path)) continue;
+        if (await _makeCardOf(found, gallery)) {
+          // A few at a time: the album is read again for each change.
+          if (++made % 6 == 0 && mounted) _albumChanges.value++;
+        } else {
+          _unpictured.add(found.path);
+        }
+      }
+      if (made % 6 != 0 && mounted) _albumChanges.value++;
+    } catch (_) {
+      recordNativeDiagnostics('gallery-adoption-failed');
+    }
+  }
+
+  Future<bool> _makeCardOf(
+    UncardedDrawing found,
+    GalleryStorage gallery,
+  ) async {
+    PreparedProject? prepared;
+    ui.Image? background;
+    try {
+      prepared = await widget.files.readPrepared(found.path);
+      background = await _decodePreparedBackground(prepared);
+      final document = prepared.document;
+      final thumbnail = await renderThumbnail(
+        document.visibleStrokes,
+        width: document.width,
+        height: document.height,
+        paperRgb: document.paperRgb,
+        background: background,
+      );
+      await gallery.remember(
+        sourcePath: found.path,
+        name: found.name,
+        // No copy: the drawing itself is in Color's folder.
+        project: Uint8List(0),
+        thumbnailPng: thumbnail,
+        width: document.width,
+        height: document.height,
+        elementCount: document.madeCount,
+        savedAt: found.savedAt,
+        ifAbsent: true,
+      );
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      background?.dispose();
+      prepared?.dispose();
+    }
+  }
+
   Future<void> _openGallery() async {
     final gallery = _gallery;
     _settleLatch();
     if (gallery == null || !_dialogAllowed) return;
     _finishStroke();
+    // Drawings of Color's own folder that have no card yet come while the
+    // album is looked at.
+    unawaited(_adoptDrawings());
     final entry = await _guardedDialog(
       () => showGalleryDialog(
         context,
         storage: gallery,
         // A drawing saved a moment ago has its card when the album opens.
         ready: _cardsSettled(const Duration(seconds: 3)),
+        changes: _albumChanges,
         opensFiles: _options.opensFiles,
       ),
     );
@@ -4977,10 +5176,17 @@ class _DrawingStudioState extends State<DrawingStudio>
 
   // The copy of the album is the drawing as it was saved that day: say so,
   // in case a later save never reached the album.
-  static String _galleryCopyStatus(GalleryEntry entry) => trf(
-    'Dessin repris de la galerie, tel qu’il était {0} · Enregistrer te demandera où le ranger.',
-    [savedMoment(entry.savedAt.toLocal(), now: DateTime.now())],
-  );
+  // On a tablet or a telephone, Enregistrer asks nothing: the drawing goes
+  // back to its place.
+  static String _galleryCopyStatus(GalleryEntry entry) {
+    final moment = savedMoment(entry.savedAt.toLocal(), now: DateTime.now());
+    return touchFirst
+        ? trf('Dessin repris de la galerie, tel qu’il était {0}.', [moment])
+        : trf(
+            'Dessin repris de la galerie, tel qu’il était {0} · Enregistrer te demandera où le ranger.',
+            [moment],
+          );
+  }
 
   static String get _replacedStatus => tr(
     'Ce dessin vient d’être remplacé sur le disque par celui que tu as enregistré : il n’existe plus qu’ici. Enregistre-le sous un autre nom pour le garder.',
@@ -5012,6 +5218,7 @@ class _DrawingStudioState extends State<DrawingStudio>
     setState(() => _busy = true);
     PreparedProject? candidate;
     ui.Image? candidateBackground;
+    var rescued = false;
     try {
       setState(() => _busyLabel = tr('Ouverture de ton dessin…'));
       await WidgetsBinding.instance.endOfFrame;
@@ -5028,6 +5235,12 @@ class _DrawingStudioState extends State<DrawingStudio>
         final copy = await gallery.readCopy(entry);
         if (!mounted) return;
         if (copy == null) {
+          // The file is there and damaged: what is intact may be saved.
+          if (error is FormatException) {
+            rescued = await _offerRescue(entry.sourcePath);
+            if (rescued) return;
+            rethrow;
+          }
           _showProblem(
             StudioProblem.notice(
               _options.opensFiles
@@ -5104,7 +5317,7 @@ class _DrawingStudioState extends State<DrawingStudio>
     } finally {
       candidateBackground?.dispose();
       candidate?.dispose();
-      _releaseBusy();
+      if (!rescued) _releaseBusy();
     }
   }
 

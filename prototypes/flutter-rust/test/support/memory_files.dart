@@ -47,6 +47,15 @@ class MemoryRecovery extends ProjectStorage {
   Future<void> clearRecovery() async {
     bytes = null;
   }
+
+  /// The copies that nothing could read, put aside.
+  final aside = <Uint8List>[];
+
+  @override
+  Future<void> setRecoveryAside({DateTime? now}) async {
+    if (bytes case final unread?) aside.add(unread);
+    bytes = null;
+  }
 }
 
 class MemoryFiles extends StudioFiles {
