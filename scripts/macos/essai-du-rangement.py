@@ -85,8 +85,18 @@ def main():
         expect(all((root / name).exists() for name in STAYS + GOES), 'et tout est encore là')
         code, said = run('--publie')
         expect(code != 0 and all((root / name).exists() for name in GOES), 'une option mal écrite n’ôte rien')
-        code, said = run('--publiee')
-        expect(code == 0, 'avec --publiee, il range' + ('' if code == 0 else ' : ' + said[-400:]))
+        store = root / 'magasin.json'
+        os.environ['COLOR_APP_STORE'] = store.as_uri()
+        code, said = run('--si-publiee')
+        expect(code == 0 and 'n’a pas répondu' in said and all((root / name).exists() for name in GOES),
+               'l’App Store muet : rien ne part')
+        store.write_text(json.dumps({'results': [{'version': '1.4.0'}]}), encoding='utf-8')
+        code, said = run('--si-publiee')
+        expect(code == 0 and 'pas encore' in said and all((root / name).exists() for name in GOES),
+               'l’App Store propose encore l’ancienne : rien ne part')
+        store.write_text(json.dumps({'results': [{'version': '1.4.1'}]}), encoding='utf-8')
+        code, said = run('--si-publiee')
+        expect(code == 0 and 'propose la 1.4.1' in said, 'l’App Store la propose : il range' + ('' if code == 0 else ' : ' + said[-400:]))
         for name in GOES:
             expect(not (root / name).exists(), 'parti : ' + name)
         for name in STAYS:

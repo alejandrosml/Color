@@ -23,6 +23,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 
 SETTINGS = Path(__file__).resolve().parent / 'outils.json'
 HDIUTIL = '/usr/bin/hdiutil'
@@ -41,7 +42,13 @@ def _let_go(volume):
     # Something may still read there: the image then stays until it is
     # ejected in the Finder, or until the Mac stops. Nothing is forced.
     os.chdir('/')
-    _said([HDIUTIL, 'detach', str(volume), '-quiet'])
+    for _ in range(6):
+        code, _said_so = _said([HDIUTIL, 'detach', str(volume), '-quiet'])
+        if code == 0:
+            return
+        time.sleep(5)
+    print('L’image des outils reste ouverte (« %s ») : l’éjecter dans le Finder avant de'
+          ' débrancher le disque.' % volume.name)
 
 
 def local_build(settings=SETTINGS):
@@ -66,6 +73,11 @@ def local_build(settings=SETTINGS):
     if code != 0 or not folder.is_dir():
         sys.exit('L’image des outils de Color ne s’ouvre pas : %s\n%s' % (image, text[-600:]))
     volume = Path(*folder.parts[:3])
+    try:
+        # Spotlight has nothing to look for here, and would hold the image.
+        (volume / '.metadata_never_index').touch()
+    except OSError:
+        pass
     # The programs that this one starts find the folder there, and leave the
     # image alone: the first one attached it, the first one lets it go.
     os.environ['COLOR_LOCAL_BUILD'] = str(folder)

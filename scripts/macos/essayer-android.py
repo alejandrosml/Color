@@ -136,6 +136,23 @@ def without_microphone(journal, environment, name):
     journal.keep('  %s : hw.audioInput=no' % name)
 
 
+def settled_here(journal, environment, name):
+    """The emulator `name` is looked for where the tools are now. Android writes
+    its full path when it is created, which is no longer true once the tools
+    have moved to another disk."""
+    home = Path(environment['ANDROID_AVD_HOME'])
+    settings = home / (name + '.ini')
+    here = home / (name + '.avd')
+    if not settings.is_file() or not here.is_dir():
+        return
+    lines = settings.read_text(encoding='utf-8').splitlines()
+    wanted = ['path=' + str(here) if line.startswith('path=') else line for line in lines]
+    if wanted == lines:
+        return
+    settings.write_text('\n'.join(wanted) + '\n', encoding='utf-8')
+    journal.keep('  %s : path=%s' % (name, here))
+
+
 def close_emulators(journal, environment, serials):
     """Closes the emulators started here, once the person says so."""
     for serial in serials:
@@ -272,6 +289,7 @@ def main():
     all_passed = True
     serials = []
     for name, model, label, port in DEVICES:
+        settled_here(journal, environment, name)
         emulator_device(journal, environment, name, model)
         without_microphone(journal, environment, name)
         serial = start(journal, environment, name, port)
