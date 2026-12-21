@@ -525,7 +525,8 @@ int32_t ep_write_project(const EpDocument *document, uint8_t *out_bytes,
  * layer blocks must be intact; a damaged layer of objects is left empty and a
  * damaged image left out. Optional out_lost: bit i for the layer at position
  * i of the table, bit 16 for the image; 0 when only the final CRC was
- * damaged and the whole drawing is given back. NULL (status -1) when nothing
+ * damaged and the whole drawing is given back. A file cut short gives the
+ * layers before the cut (Color 1.4.1). NULL (status -1) when nothing
  * can be saved or the file is not damaged; -2 allocation failure. */
 EpDocument *ep_document_from_damaged_project(const uint8_t *bytes, size_t length,
                                              uint32_t *out_lost, int32_t *out_status);

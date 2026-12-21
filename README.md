@@ -39,7 +39,7 @@ Les deux sont construites et essayées automatiquement sur de vrais Windows, les
 - L’interface en Dart, avec Flutter : `prototypes/flutter-rust/lib/`.
 - Le cœur en Rust — le document vectoriel, son format de fichier, l’historique, les pages à colorier, les tampons, les sons : `prototypes/native-swift-rust/core/`. Ses seules bibliothèques, celles de la lecture SVG et de la compression des dessins, sont recopiées dans `vendor/` : rien n’est téléchargé pour le construire.
 - Ce que seul chaque système sait faire : en Swift sur le Mac, l’iPhone et l’iPad (impression, sons, enregistrement) ; en Kotlin sur Android ; en C++ sur Linux (impression). Sur Windows, c’est le cœur Rust qui imprime et joue les sons.
-- Plus de 1 100 tests Flutter et près de 300 tests Rust ; certains éprouvent la lecture des projets sur des milliers de fichiers volontairement abîmés, et le lecteur de projets est passé au fuzzing.
+- Plus de 1 260 tests Flutter et de 320 tests Rust ; certains éprouvent la lecture des projets sur des milliers de fichiers volontairement abîmés, et le lecteur de projets est passé au fuzzing.
 
 ## Construire
 

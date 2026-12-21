@@ -3,9 +3,9 @@
 /// Keeps recovery storage stable when the product's visible name changes.
 ///
 /// On Windows, path_provider 2.3.0 builds the application support directory
-/// from CompanyName/ProductName. Runner.rc deliberately retains CompanyName
-/// (com.example), while ProductName is now Color. Reuse the previous product
-/// directory under that same company instead of moving or copying its files.
+/// from the CompanyName and the ProductName of Runner.rc: the author's name,
+/// then Color. The folder keeps the product name of the first versions,
+/// under that same company, so that no version moves or copies its files.
 /// macOS uses the retained bundle identifier; Linux retains its application ID.
 String recoveryDirectoryPath(
   String applicationSupportPath, {

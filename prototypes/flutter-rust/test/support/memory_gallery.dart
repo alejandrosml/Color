@@ -8,7 +8,7 @@ import 'package:edupaint_flutter_study/gallery_storage.dart';
 /// cards under the same names as the real album; the folder, its bounds and
 /// its cleaning are exercised on a real disk by gallery_storage_test.dart.
 class MemoryGallery extends GalleryStorage {
-  MemoryGallery({super.maxCopyBytes})
+  MemoryGallery({super.maxCopyBytes, super.ownDrawings})
     : super(directory: Directory('unused-in-memory-gallery'));
 
   final _entries = <String, GalleryEntry>{};
@@ -27,12 +27,17 @@ class MemoryGallery extends GalleryStorage {
   int rememberCalls = 0;
 
   /// Cards, most recently saved first, as [list] returns them.
-  List<GalleryEntry> get entries {
-    final sorted = _entries.values.toList()
-      ..sort((a, b) {
-        final byDate = b.savedAt.compareTo(a.savedAt);
-        return byDate != 0 ? byDate : a.id.compareTo(b.id);
-      });
+  List<GalleryEntry> get entries => _sorted(removed: false);
+
+  List<GalleryEntry> _sorted({required bool removed}) {
+    final sorted =
+        [
+          for (final entry in _entries.values)
+            if (entry.removed == removed) entry,
+        ]..sort((a, b) {
+          final byDate = b.savedAt.compareTo(a.savedAt);
+          return byDate != 0 ? byDate : a.id.compareTo(b.id);
+        });
     return List.unmodifiable(sorted);
   }
 
@@ -55,6 +60,7 @@ class MemoryGallery extends GalleryStorage {
     required int height,
     required int elementCount,
     DateTime? savedAt,
+    bool ifAbsent = false,
   }) async {
     // Like the real album: nothing of its own folder gets a card.
     if (owns(sourcePath)) throw ArgumentError('Carte de galerie invalide.');
@@ -97,7 +103,32 @@ class MemoryGallery extends GalleryStorage {
   }
 
   @override
+  Future<List<GalleryEntry>> listRemoved() async => _sorted(removed: true);
+
+  @override
+  Future<List<UncardedDrawing>> uncarded() async => const [];
+
+  @override
+  Future<void> restore(GalleryEntry entry) async => _mark(entry, false);
+
+  void _mark(GalleryEntry entry, bool removed) =>
+      _entries[entry.id] = GalleryEntry(
+        id: entry.id,
+        name: entry.name,
+        sourcePath: entry.sourcePath,
+        savedAt: entry.savedAt,
+        width: entry.width,
+        height: entry.height,
+        elementCount: entry.elementCount,
+        copyBytes: 0,
+        thumbnailBytes: entry.thumbnailBytes,
+        removed: removed,
+      );
+
+  @override
   Future<void> forget(GalleryEntry entry) async {
+    // As the real album does with a drawing of Color's own folder.
+    if (own?.nameOf(entry.sourcePath) != null) return _mark(entry, true);
     _entries.remove(entry.id);
     _thumbnails.remove(entry.id);
     _copies.remove(entry.id);

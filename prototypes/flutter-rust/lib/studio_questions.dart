@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // The questions the studio asks before a drawing is replaced, and what it
 // says about itself. Each returns an answer; the studio acts on it.
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import 'color_identity.dart';
@@ -199,10 +201,22 @@ Future<void> showAboutColorDialog(
                           )
                         : '',
                     hasGallery
-                        ? trf(
-                            'Mes dessins range, dans le dossier de Color sur {0}, une petite image et une copie de chaque dessin enregistré. Retirer une carte les enlève ; ton fichier enregistré reste à sa place.\n\n',
-                            [thisDevice],
-                          )
+                        ? touchFirst
+                              ? trf(
+                                  'Mes dessins montre tous les dessins enregistrés dans le dossier de Color sur {0}. Un dessin retiré n’est pas effacé : il reste dans « Dessins retirés ».{1}\n\n',
+                                  [
+                                    thisDevice,
+                                    Platform.isIOS
+                                        ? tr(
+                                            ' Un adulte les trouve aussi dans l’app Fichiers, dans le dossier Color.',
+                                          )
+                                        : '',
+                                  ],
+                                )
+                              : trf(
+                                  'Mes dessins range, dans le dossier de Color sur {0}, une petite image et une copie de chaque dessin enregistré. Retirer une carte les enlève ; ton fichier enregistré reste à sa place.\n\n',
+                                  [thisDevice],
+                                )
                         : '',
                     images
                         ? tr(

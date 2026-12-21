@@ -17,11 +17,13 @@ import 'studio_theme.dart';
 ///
 /// [ready] completes when the cards of the saves just made are written: the
 /// album is read after it, so that a drawing saved a moment ago is there.
+/// [changes] says that cards came by themselves: the album is read again.
 Future<GalleryEntry?> showGalleryDialog(
   BuildContext context, {
   required GalleryStorage storage,
   DateTime Function() now = DateTime.now,
   Future<void>? ready,
+  Listenable? changes,
   bool opensFiles = true,
 }) => showDialog<GalleryEntry>(
   context: context,
@@ -30,6 +32,7 @@ Future<GalleryEntry?> showGalleryDialog(
       storage: storage,
       now: now,
       ready: ready,
+      changes: changes,
       opensFiles: opensFiles,
     ),
   ),
@@ -72,11 +75,13 @@ class GalleryDialog extends StatefulWidget {
     required this.storage,
     this.now = DateTime.now,
     this.ready,
+    this.changes,
     this.opensFiles = true,
   });
   final GalleryStorage storage;
   final DateTime Function() now;
   final Future<void>? ready;
+  final Listenable? changes;
 
   /// The interface offers « Ouvrir » : a sentence may send the child there.
   final bool opensFiles;
@@ -87,7 +92,17 @@ class GalleryDialog extends StatefulWidget {
 
 class _GalleryDialogState extends State<GalleryDialog> {
   List<GalleryEntry>? _entries;
+
+  // The drawings taken out of the album, on a tablet or a telephone; and
+  // whether they are what is looked at.
+  List<GalleryEntry> _removed = const [];
+  bool _showsRemoved = false;
   bool _failed = false;
+
+  /// The cards shown at first, and added by « D'autres dessins » : an album
+  /// of hundreds never decodes all its pictures at once.
+  static const _step = 24;
+  int _shown = _step;
   // The picture of each card, read once; null for one that is not a
   // thumbnail of the album.
   final _thumbnails = <String, Future<MemoryImage?>>{};
@@ -96,11 +111,18 @@ class _GalleryDialogState extends State<GalleryDialog> {
   @override
   void initState() {
     super.initState();
+    widget.changes?.addListener(_changed);
     _load(after: widget.ready);
+  }
+
+  void _changed() {
+    // The first reading is still to come, and will see them.
+    if (_entries != null) _load();
   }
 
   @override
   void dispose() {
+    widget.changes?.removeListener(_changed);
     // The pictures of this opening do not stay in the cache of images.
     for (final image in _decoded) {
       image.evict();
@@ -126,9 +148,14 @@ class _GalleryDialogState extends State<GalleryDialog> {
         // A card that could not be made is simply not there.
       }
       final entries = await widget.storage.list();
+      final removed = widget.storage.own == null
+          ? const <GalleryEntry>[]
+          : await widget.storage.listRemoved();
       if (!mounted) return;
       setState(() {
         _entries = entries;
+        _removed = removed;
+        if (removed.isEmpty) _showsRemoved = false;
         _failed = false;
       });
     } catch (_) {
@@ -147,9 +174,13 @@ class _GalleryDialogState extends State<GalleryDialog> {
             trf('Retirer « {0} » de la galerie ?', [cardTitle(entry.name)]),
           ),
           content: Text(
-            tr(
-              'Sa carte disparaît d’ici, avec la copie que la galerie en gardait. Ton fichier enregistré reste à sa place.',
-            ),
+            widget.storage.own == null
+                ? tr(
+                    'Sa carte disparaît d’ici, avec la copie que la galerie en gardait. Ton fichier enregistré reste à sa place.',
+                  )
+                : tr(
+                    'Il quitte la galerie sans être effacé : tu le retrouveras dans « Dessins retirés ».',
+                  ),
           ),
           actions: [
             TextButton(
@@ -162,7 +193,11 @@ class _GalleryDialogState extends State<GalleryDialog> {
               key: const Key('confirmGalleryForget'),
               style: FilledButton.styleFrom(minimumSize: const Size(88, 48)),
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: Text(tr('Retirer la carte')),
+              child: Text(
+                widget.storage.own == null
+                    ? tr('Retirer la carte')
+                    : tr('Retirer le dessin'),
+              ),
             ),
           ],
         ),
@@ -178,12 +213,22 @@ class _GalleryDialogState extends State<GalleryDialog> {
     await _load();
   }
 
+  Future<void> _restore(GalleryEntry entry) async {
+    try {
+      await widget.storage.restore(entry);
+    } catch (_) {
+      // The list below shows where it really is.
+    }
+    await _load();
+  }
+
   static const _nameStyle = TextStyle(
     fontSize: 13,
     fontWeight: FontWeight.w700,
   );
 
   Widget _card(GalleryEntry entry) {
+    final out = entry.removed;
     final title = cardTitle(entry.name);
     final saved = savedMoment(entry.savedAt.toLocal(), now: widget.now());
     final thumbnail = _thumbnails.putIfAbsent(
@@ -198,7 +243,10 @@ class _GalleryDialogState extends State<GalleryDialog> {
         children: [
           OutlinedButton(
             key: Key('gallery-open-${entry.id}'),
-            onPressed: () => Navigator.pop(context, entry),
+            // A removed drawing first goes back to the album.
+            onPressed: out
+                ? () => _restore(entry)
+                : () => Navigator.pop(context, entry),
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.all(8),
               backgroundColor: studioTile().color,
@@ -210,7 +258,9 @@ class _GalleryDialogState extends State<GalleryDialog> {
             ),
             // One name for the whole card; the picture only illustrates it.
             child: Semantics(
-              label: trf('Reprendre {0}, enregistré {1}', [title, saved]),
+              label: out
+                  ? trf('Remettre {0} dans la galerie', [title])
+                  : trf('Reprendre {0}, enregistré {1}', [title, saved]),
               excludeSemantics: true,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -275,16 +325,33 @@ class _GalleryDialogState extends State<GalleryDialog> {
             ),
           ),
           Center(
-            child: TextButton.icon(
-              key: Key('gallery-forget-${entry.id}'),
-              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-              onPressed: () => _remove(entry),
-              icon: const Icon(Icons.close, size: 18),
-              label: Text(
-                tr('Retirer'),
-                semanticsLabel: trf('Retirer {0} de la galerie', [title]),
-              ),
-            ),
+            child: out
+                ? TextButton.icon(
+                    key: Key('gallery-restore-${entry.id}'),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: () => _restore(entry),
+                    icon: const Icon(Icons.undo, size: 18),
+                    label: Text(
+                      tr('Remettre'),
+                      semanticsLabel: trf('Remettre {0} dans la galerie', [
+                        title,
+                      ]),
+                    ),
+                  )
+                : TextButton.icon(
+                    key: Key('gallery-forget-${entry.id}'),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: () => _remove(entry),
+                    icon: const Icon(Icons.close, size: 18),
+                    label: Text(
+                      tr('Retirer'),
+                      semanticsLabel: trf('Retirer {0} de la galerie', [title]),
+                    ),
+                  ),
           ),
         ],
       ),
@@ -294,11 +361,12 @@ class _GalleryDialogState extends State<GalleryDialog> {
   @override
   Widget build(BuildContext context) {
     final entries = _entries;
+    final cards = _showsRemoved ? _removed : entries ?? const <GalleryEntry>[];
     return AlertDialog(
       key: const Key('galleryDialog'),
       scrollable: true,
       insetPadding: const EdgeInsets.all(16),
-      title: Text(tr('Mes dessins')),
+      title: Text(_showsRemoved ? tr('Dessins retirés') : tr('Mes dessins')),
       content: SizedBox(
         width: 640,
         child: Column(
@@ -323,7 +391,7 @@ class _GalleryDialogState extends State<GalleryDialog> {
                   child: CircularProgressIndicator(),
                 ),
               )
-            else if (entries.isEmpty)
+            else if (cards.isEmpty)
               Text(
                 tr(
                   'Aucun dessin pour le moment. Dès que tu enregistres un dessin, il se range ici.',
@@ -332,24 +400,61 @@ class _GalleryDialogState extends State<GalleryDialog> {
               )
             else ...[
               Text(
-                tr(
-                  'Tes dessins enregistrés sont rangés ici. Choisis-en un pour le reprendre.',
-                ),
+                _showsRemoved
+                    ? tr(
+                        'Ces dessins ne sont plus dans la galerie. Remets-y ceux que tu veux reprendre.',
+                      )
+                    : tr(
+                        'Tes dessins enregistrés sont rangés ici. Choisis-en un pour le reprendre.',
+                      ),
               ),
               const SizedBox(height: 16),
               Wrap(
                 spacing: 12,
                 runSpacing: 4,
-                children: [for (final entry in entries) _card(entry)],
+                children: [
+                  for (final entry in cards.take(_shown)) _card(entry),
+                ],
               ),
+              if (cards.length > _shown)
+                Center(
+                  child: TextButton.icon(
+                    key: const Key('galleryMore'),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(88, 48),
+                    ),
+                    onPressed: () => setState(() => _shown += _step),
+                    icon: const Icon(Icons.expand_more),
+                    label: Text(tr('Voir d’autres dessins')),
+                  ),
+                ),
             ],
+            if (!_failed && _removed.isNotEmpty)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  key: const Key('galleryRemoved'),
+                  style: TextButton.styleFrom(minimumSize: const Size(88, 48)),
+                  onPressed: () => setState(() {
+                    _showsRemoved = !_showsRemoved;
+                    _shown = _step;
+                  }),
+                  icon: Icon(
+                    _showsRemoved ? Icons.arrow_back : Icons.inventory_2,
+                    size: 20,
+                  ),
+                  label: Text(
+                    _showsRemoved ? tr('Mes dessins') : tr('Dessins retirés'),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
       actionsPadding: const EdgeInsets.all(16),
       actions: [
         // The drawings one after the other, the whole screen for each.
-        if (entries != null && entries.isNotEmpty)
+        if (entries != null && entries.isNotEmpty && !_showsRemoved)
           TextButton.icon(
             key: const Key('gallerySlideshow'),
             style: TextButton.styleFrom(minimumSize: const Size(88, 48)),

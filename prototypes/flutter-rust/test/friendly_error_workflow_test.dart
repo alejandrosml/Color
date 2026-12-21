@@ -84,7 +84,7 @@ Future<void> _mount(
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(EduPaintApp(files: files, recoveryStorage: recovery));
-  await waitForPreparedOpen(tester);
+  await waitForPreparedOpen(tester, allowRecoveryDecision: true);
 }
 
 Future<void> _draw(WidgetTester tester) async {
@@ -116,6 +116,12 @@ Future<void> _closeDetails(WidgetTester tester) async {
 String _detailsText(WidgetTester tester) => tester
     .widget<SelectableText>(find.byKey(const Key('problemDetailsText')))
     .data!;
+
+class _UnreadableRecovery extends MemoryRecovery {
+  @override
+  Future<Uint8List?> readRecovery() async =>
+      throw const FileSystemException('Simulated denied recovery');
+}
 
 void main() {
   final available = Platform.environment['EDUPAINT_CORE_LIBRARY'] != null;
@@ -221,30 +227,132 @@ void main() {
   );
 
   testWidgets(
-    'invalid recovery stays preserved with diagnostics hidden until requested',
+    'a recovery copy that nothing can read goes aside, and recovery works again',
     (tester) async {
       final original = _fixture('bad-project-crc.edupaint');
       final recovery = MemoryRecovery(original);
       await _mount(tester, _Files(), recovery);
+      await waitForPreparedOpen(tester);
       expect(
         find.text(
-          'La récupération n’est pas disponible pour le moment. Enregistre régulièrement ton dessin.',
+          'La copie de récupération était abîmée et n’a pas pu être lue. Color l’a mise de côté : ton prochain dessin est de nouveau protégé.',
         ),
         findsOneWidget,
       );
+      expect(find.byKey(const Key('restoreRecovery')), findsNothing);
       expect(find.byType(SelectableText), findsNothing);
-      expect(recovery.bytes, original);
+      expect(recovery.aside.single, original);
       await _details(tester);
       expect(_detailsText(tester), isNotEmpty);
       await _closeDetails(tester);
+      // The next drawing is protected as any other.
       await _draw(tester);
       await tester.pump(const Duration(seconds: 1));
-      expect(recovery.bytes, original);
-      expect(recovery.writes, 0);
+      await waitForPreparedOpen(tester);
+      expect(recovery.writes, greaterThan(0));
+      expect(recovery.bytes, isNotNull);
+      expect(recovery.aside.single, original);
       await tester.pumpWidget(const SizedBox.shrink());
     },
     skip: !available,
   );
+
+  testWidgets('a recovery copy of a newer Color stays where it is, untouched', (
+    tester,
+  ) async {
+    // The version of the format, two bytes after the eight of the name.
+    final newer = _fixture('portrait-v2.edupaint')..[8] = 99;
+    final recovery = MemoryRecovery(newer);
+    await _mount(tester, _Files(), recovery);
+    await waitForPreparedOpen(tester);
+    expect(
+      find.textContaining('vient d’une version plus récente de Color'),
+      findsOneWidget,
+    );
+    await _draw(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(recovery.bytes, newer);
+    expect(recovery.aside, isEmpty);
+    expect(recovery.writes, 0);
+    await tester.pumpWidget(const SizedBox.shrink());
+  }, skip: !available);
+
+  testWidgets('a recovery copy out of reach stays where it is, untouched', (
+    tester,
+  ) async {
+    final recovery = _UnreadableRecovery();
+    await _mount(tester, _Files(), recovery);
+    await waitForPreparedOpen(tester);
+    expect(
+      find.text(
+        'La récupération n’est pas disponible pour le moment. Enregistre régulièrement ton dessin.',
+      ),
+      findsOneWidget,
+    );
+    await _draw(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(recovery.aside, isEmpty);
+    expect(recovery.writes, 0);
+    await tester.pumpWidget(const SizedBox.shrink());
+  }, skip: !available);
+
+  for (final (what, answer, kept) in [
+    ('taken back', 'restoreRecovery', true),
+    ('refused', 'discardRecovery', false),
+  ]) {
+    testWidgets('what a cut recovery copy still holds is offered: $what', (
+      tester,
+    ) async {
+      final drawing = RustDocument();
+      for (var i = 0; i < 3; i++) {
+        drawing.addStroke(
+          [
+            DocumentPoint(100.0 + 40 * i, 100),
+            DocumentPoint(400.0 + 40 * i, 500),
+          ],
+          rgb: 0xe83d48,
+          width: 12,
+        );
+      }
+      drawing.addLayer();
+      drawing.addStroke(
+        const [DocumentPoint(600, 100), DocumentPoint(900, 500)],
+        rgb: 0x3370d1,
+        width: 12,
+      );
+      final whole = drawing.exportProject();
+      drawing.dispose();
+      // The second layer is after the cut.
+      final recovery = MemoryRecovery(
+        Uint8List.fromList(whole.sublist(0, whole.length - 20)),
+      );
+      await _mount(tester, _Files(), recovery);
+      await waitForPreparedOpen(tester, allowRecoveryDecision: true);
+      expect(find.textContaining('3 éléments'), findsOneWidget);
+      await tester.tap(find.byKey(Key(answer)));
+      await waitForPreparedOpen(tester);
+      expect(
+        drawingCaption(tester),
+        contains(kept ? '3 éléments' : '0 élément'),
+      );
+      expect(recovery.aside, hasLength(kept ? 1 : 0));
+      expect(
+        find.text(
+          'Ce qui restait du dessin abîmé est ouvert. Enregistre-le sous un nouveau nom.',
+        ),
+        kept ? findsOneWidget : findsNothing,
+      );
+      if (kept) {
+        // It is a drawing like any other, protected at once.
+        await tester.pump(const Duration(seconds: 2));
+        await waitForPreparedOpen(tester);
+        expect(recovery.bytes, isNotNull);
+      } else {
+        expect(recovery.bytes, isNull);
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+    }, skip: !available);
+  }
 
   testWidgets(
     'cancelling file and unsaved-changes choices does not create an error',
