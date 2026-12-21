@@ -195,14 +195,16 @@ void main() {
   );
 
   testWidgets(
-    'unreadable recovery is retained and never replaced by the new drawing',
+    'unreadable recovery is retained aside, never replaced by the new drawing',
     (tester) async {
       final recovery = MemoryRecovery(Uint8List.fromList([1, 2, 3]));
       await start(tester, MemoryFiles(), recovery);
       await draw(tester);
       await tester.pump(const Duration(milliseconds: 500));
-      expect(recovery.bytes, [1, 2, 3]);
-      expect(recovery.writes, 0);
+      // Color 1.4.1: it no longer stands in the way of the next drawing.
+      expect(recovery.aside.single, [1, 2, 3]);
+      expect(recovery.writes, greaterThan(0));
+      expect(recovery.bytes, isNot([1, 2, 3]));
       expect(drawingCaption(tester), contains('1 élément'));
       await finish(tester);
     },

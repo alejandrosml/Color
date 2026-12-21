@@ -2,9 +2,9 @@
 
 Une seule fiche dans App Store Connect pour le Mac, l'iPhone et l'iPad : les trois portent l'identifiant `fr.aisml.color`. Les textes sont en français ; jusqu'à la 1.0.1, Color n'existe qu'en français. La 1.1 parle aussi anglais : sa fiche reçoit une localisation anglaise, prête plus bas.
 
-## Où en est la fiche (12 décembre 2026, 12 h 35)
+## Où en est la fiche (21 décembre 2026)
 
-**La 1.4.0 (45) est envoyée à la vérification d'Apple, pour le Mac et pour l'iPhone et l'iPad** (« en attente de vérification »), en publication automatique dès l'accord, avec l'accord du propriétaire (« Oui, partout », 12 décembre vers 12 h 15). Les builds 45 envoyés par « Envoyer Color vers l'App Store » (Mac à 12 h 23, iPhone et iPad à 12 h 25, « VALID »), après la mise à jour de ses deux scripts sur le Mac (`construction-mac/envoyer-app-store.py` et `mobiles_communs.py`, ceux de la 1.3, qui compilent le cœur d'iOS pour iOS 16 comme l'app ; les anciens, restés à la 1.1, le compilaient pour iOS 18 : ils sont dans `construction-mac/anciens-1.4.0+45/`). Cargo a pourtant repris le cœur d'iOS que l'essai du simulateur venait de compiler avec les anciens réglages (« Finished » en 0,05 s) : l'éditeur de liens avertit d'un cœur « fait pour iOS 18 » dans une app pour iOS 16, comme pour la 1.3. Vérifié ensuite dans le nuage (mêmes sources, Rust 1.99) : compilé pour iOS 16 ou pour iOS 18, le cœur est le même au code près (un seul octet diffère, l'étiquette de la version minimale ; les mêmes 171 fonctions du système) ; il tourne donc de la même façon sous iOS 16. Le prochain cœur compilé portera la bonne étiquette ; les deux versions 1.4.0 créées et remplies par `app_store_connect.py preparer --fiche` (les textes de « La version 1.4 », plus bas), puis envoyées par `envoyer --accord-du-proprietaire` vers 12 h 30. Les captures de la 1.3 sont reprises par les nouvelles versions. **La 1.3.0 (44) reste publiée partout** jusqu'à l'accord.
+**La 1.4.0 (45) est acceptée par Apple et publiée partout depuis le 12 décembre** (le Mac, l'iPhone et l'iPad ; vérifié le 21 décembre dans l'App Store). Son envoi : avec l'accord du propriétaire (« Oui, partout », 12 décembre vers 12 h 15). Les builds 45 envoyés par « Envoyer Color vers l'App Store » (Mac à 12 h 23, iPhone et iPad à 12 h 25, « VALID »), après la mise à jour de ses deux scripts sur le Mac (`construction-mac/envoyer-app-store.py` et `mobiles_communs.py`, ceux de la 1.3, qui compilent le cœur d'iOS pour iOS 16 comme l'app ; les anciens, restés à la 1.1, le compilaient pour iOS 18 : ils sont dans `construction-mac/anciens-1.4.0+45/`). Cargo a pourtant repris le cœur d'iOS que l'essai du simulateur venait de compiler avec les anciens réglages (« Finished » en 0,05 s) : l'éditeur de liens avertit d'un cœur « fait pour iOS 18 » dans une app pour iOS 16, comme pour la 1.3. Vérifié ensuite dans le nuage (mêmes sources, Rust 1.99) : compilé pour iOS 16 ou pour iOS 18, le cœur est le même au code près (un seul octet diffère, l'étiquette de la version minimale ; les mêmes 171 fonctions du système) ; il tourne donc de la même façon sous iOS 16. Le prochain cœur compilé portera la bonne étiquette ; les deux versions 1.4.0 créées et remplies par `app_store_connect.py preparer --fiche` (les textes de « La version 1.4 », plus bas), puis envoyées par `envoyer --accord-du-proprietaire` vers 12 h 30. Les captures de la 1.3 sont reprises par les nouvelles versions.
 
 **La 1.3.0 (44) est acceptée par Apple et publiée partout** : pour l'iPhone et l'iPad (« prête pour la distribution », constaté le 10 décembre à 18 h 07), puis pour le Mac (vérifiée le 11 décembre, constatée publiée le 12 décembre à 10 h 07). Les deux ont été envoyées avec leurs captures, avec l'accord du propriétaire (« Oui, dans les deux boutiques »). Le 9 décembre : les builds 44 envoyés par « Envoyer Color vers l'App Store » (Mac à 23 h 05, iPhone et iPad à 23 h 09, « VALID ») ; les deux versions 1.3.0 créées et remplies par `app_store_connect.py preparer --fiche` (les textes de « La version 1.3 », plus bas, en `fr-FR`, `en-US` et `en-GB`) ; envoyées par `envoyer --accord-du-proprietaire` vers 23 h 15, d'abord avec les captures de la 1.2. Puis, à la demande du propriétaire (« mets à jour les 2 choses qui restent en 1.2 ») : les deux versions reprises de la vérification par `retirer --accord-du-proprietaire` avant qu'Apple ne la commence, **les 45 captures de la 1.3** chargées par `captures` (Mac : 5 par langue ; iPhone et iPad 13 pouces : 5 et 5 par langue ; voir « Les captures d'écran »), et les deux versions renvoyées par `envoyer --accord-du-proprietaire` à 23 h 32. La 1.2.0 (43) est remplacée partout.
 
@@ -100,7 +100,7 @@ Facultatif : « Accessibilité de l'app » affiche sur la page produit les aides
 | URL d'assistance | `https://alejandrosml.github.io/Color/` |
 | URL marketing | `https://alejandrosml.github.io/Color/` |
 | Copyright | 2026 Alejandro San Martin Lamas |
-| Version | 1.0.0, 1.0.1 (Mac seulement), 1.1.1, 1.2.0, 1.3.0, puis **1.4.0** ; la 1.1.0 n'a jamais été envoyée à la vérification |
+| Version | 1.0.0, 1.0.1 (Mac seulement), 1.1.1, 1.2.0, 1.3.0, 1.4.0, puis **1.4.1** ; la 1.1.0 n'a jamais été envoyée à la vérification |
 
 ### Description (jusqu'à la 1.1.1)
 
@@ -498,6 +498,110 @@ En anglais, pour le relecteur d'Apple ; sur la page du Mac, « nothing leaves th
 > Color has no link out of the app and no purchase. “Open”, “On a picture” and “Export” use the system’s file panels, which stay inside the app; saving keeps the drawing in the app’s own folder, and printing uses the system’s print panel. The time of the device is read only to light the desk scenery; it is neither kept nor sent.
 >
 > The privacy policy is also in the app: “My drawing” → “About” → “Privacy”. Interface names above are the English ones; in French: « Mon dessin », « Univers », « Regarder », « Nouveau », « Remplir », « Enregistrer », « Mes dessins », « Imprimer », « Options », « À propos » → « Confidentialité ».
+
+## La version 1.4.1 (prête à coller)
+
+Version **1.4.1**, build **46**, pour le Mac et pour l'iPhone et l'iPad (iOS et iPadOS 16 au moins) ; publication automatique dès l'accord d'Apple, comme les précédentes ; copyright « 2026 Alejandro San Martin Lamas ». Les pages `fr-FR`, `en-US` et `en-GB`. `app_store_connect.py preparer --fiche` lit chaque bloc par son titre : ne pas changer les titres.
+
+Ce que la 1.4.1 change dans la fiche : **les nouveautés et les notes pour la vérification seulement**. La description et le texte promotionnel sont ceux de la 1.4 ; les captures de la 1.3 restent (rien de ce qu'elles montrent n'a changé).
+
+### Description de la 1.4.1 (fr-FR)
+
+> Color est un petit atelier de dessin pour les enfants. Tout y est grand, simple et bien rangé, pour dessiner sans avoir besoin de lire.
+>
+> • Le pinceau à cinq pointes, les lignes, les rectangles, les ovales et six autres formes, l’aimant qui redresse une forme dessinée à main levée, le texte, la gomme en trois tailles et le pot de peinture.
+> • La magie : des arcs-en-ciel, de l’herbe, des briques, des confettis, et un miroir qui dessine deux fois.
+> • Des tampons à poser, à tourner et à colorier.
+> • Douze pages à colorier, dessinées pour Color : le bateau, le chat, le dinosaure, la tortue…
+> • Dix couleurs, et leurs nuances d’un appui long.
+> • Dix univers pour habiller l’atelier : le bureau près de la fenêtre, sous la mer, l’espace, la forêt, la campagne, la ville, la montagne, la savane… Le décor bouge doucement, et un double-clic sur une chose dit son nom.
+> • « Revoir ton dessin » : le film de ton dessin qui se refait tout seul, trait après trait.
+> • « Mes dessins » garde chaque dessin enregistré, pour le reprendre plus tard, et les montre en diaporama.
+> • Annuler et rétablir, autant de fois qu’il faut.
+> • Imprimer, et exporter ton dessin en image.
+>
+> Pour les adultes, les options règlent ce que Color montre : une interface très simplifiée pour les tout-petits, une interface moyenne, ou tout Color avec les calques ; l’univers et le mouvement du décor ; et « Toutes les couleurs, pour les grands » : le dégradé, la pipette et le mélange des couleurs. On peut aussi couper les sons ou l’impression, dessiner sans tenir le bouton, régler le toucher, calmer le trait d’une main qui tremble, déplacer un pointeur au clavier ou à la manette, écrire avec un clavier à l’écran, et protéger les options par un calcul. Color parle français et anglais.
+>
+> Color ne collecte aucune donnée. Pas de publicité, pas de compte, pas d’achat, pas d’Internet : tout reste sur l’appareil.
+>
+> Color est un logiciel libre, sous licence MIT, créé par Alejandro San Martin Lamas.
+
+### Nouveautés de la 1.4.1 (fr-FR)
+
+> Color 1.4.1 : aucun dessin perdu.
+> • Sur l’iPhone et l’iPad, « Mes dessins » montre maintenant tous les dessins enregistrés, et plus seulement les vingt-quatre derniers. Ceux qui n’y étaient plus y reviennent tout seuls.
+> • Après une mise à jour de Color, un dessin repris dans « Mes dessins » s’enregistre à sa place, sans copie de plus.
+> • Un dessin que l’on retire de la galerie n’est plus perdu : il attend dans « Dessins retirés », et revient d’un geste.
+> • Les dessins de l’iPhone et de l’iPad se trouvent aussi dans l’app Fichiers, dans le dossier Color : un adulte peut les garder ailleurs, ou les passer sur un Mac.
+> • Partout, si la copie de secours d’un dessin est abîmée, Color propose ce qui peut encore être lu, puis protège de nouveau les dessins suivants.
+
+### Texte promotionnel de la 1.4.1 (fr-FR)
+
+> Dessine, colorie et tamponne dans dix univers, gomme juste où tu veux, puis regarde ton dessin se refaire tout seul. Sans publicité, sans compte, sans Internet.
+
+### Description de la 1.4.1 (en)
+
+> Color is a little drawing studio for children. Everything in it is big, simple and tidy, so they can draw without needing to read.
+>
+> • The brush with five tips, lines, rectangles, ovals and six more shapes, the magnet that straightens a freehand shape, text, the eraser in three sizes and the paint pot.
+> • Magic: rainbows, grass, bricks, confetti, and a mirror that draws twice.
+> • Stamps to put down, turn and colour.
+> • Twelve colouring pages, drawn for Color: the boat, the cat, the dinosaur, the tortoise…
+> • Ten colours, and their shades with a long press.
+> • Ten worlds to dress the studio: the desk by the window, under the sea, space, the forest, the countryside, the city, the mountain, the savanna… The scenery moves gently, and a double click on a thing says its name.
+> • “Watch your drawing again”: the film of your drawing making itself again, line after line.
+> • “My drawings” keeps every saved drawing, to go on with it later, and shows them as a slideshow.
+> • Undo and redo, as many times as needed.
+> • Print, and export your drawing as a picture.
+>
+> For grown-ups, the options set what Color shows: a very simple interface for the youngest, a medium one, or all of Color with layers; the world and the movement of its scenery; and “Every colour, for older children”: the gradient, the eyedropper and the colour mixer. You can also turn off sounds or printing, draw without holding the button, adjust touch, steady a shaky hand, move a pointer with the keyboard or a gamepad, write with an on-screen keyboard, and guard the options with a sum. Color speaks French and English.
+>
+> Color collects no data. No ads, no account, no purchases, no Internet: everything stays on the device.
+>
+> Color is free software, under the MIT licence, created by Alejandro San Martin Lamas.
+
+### Nouveautés de la 1.4.1 (en)
+
+> Color 1.4.1: no drawing lost.
+> • On iPhone and iPad, “My drawings” now shows every saved drawing, no longer only the last twenty-four. Those that had gone from it come back by themselves.
+> • After an update of Color, a drawing taken up again from “My drawings” is saved in its place, without an extra copy.
+> • A drawing removed from the gallery is no longer lost: it waits in “Removed drawings”, and comes back with one tap.
+> • The drawings of the iPhone and iPad can also be found in the Files app, in the Color folder: a grown-up can keep them elsewhere, or move them to a Mac.
+> • Everywhere, if the recovery copy of a drawing is damaged, Color offers what can still be read, then protects the next drawings again.
+
+### Texte promotionnel de la 1.4.1 (en)
+
+> Draw, colour and stamp in ten worlds, rub out just where you want, then watch your drawing make itself again. No ads, no account, no Internet.
+
+### Notes pour la vérification de la 1.4.1
+
+En anglais, pour le relecteur d'Apple ; sur la page du Mac, « nothing leaves the device » devient « nothing leaves the Mac ».
+
+> Color is a drawing app for children, in French and English: it follows the language of the device, or the one chosen in the options. It has no account, no in-app purchase, no advertising, no analytics and no network access: nothing leaves the device.
+>
+> Version 1.4.1 makes sure that no saved drawing is lost, with nothing else new. On an iPhone or an iPad, “My drawings” now lists every drawing saved in the app (it kept the last twenty-four before), a drawing saved before an update of the app opens and saves in its place, and a drawing taken out with “Remove” waits in “Removed drawings”, from where it can be put back. The folder of the drawings is also shown in the system’s Files app (On My iPhone or iPad → Color → Dessins), so that a parent can copy a drawing elsewhere; the app itself has no link to it. On every device, a damaged recovery copy no longer stops the recovery of the next drawings. The eraser rubs out only where it passes, in three sizes (the size button beside the tools), and every tool has a recorded sound, heard while the hand moves (sounds can be turned off in the options). The tools and the colours are on a line at the bottom of the screen (on an iPhone, on two rails beside the sheet, the rest in a drawer). “My drawing”, the golden card at the top left, opens New, Open, My drawings, On a picture, Export, Print, Help, Options and About. “Worlds”, beside it, dresses the studio in one of ten worlds; on a computer, a scenery surrounds the sheet. On an iPhone or an iPad, a world is watched full screen with “Watch”, under each world in “Choose your world”; “← My drawing” brings the sheet back.
+>
+> To try it: choose a tool at the bottom (brush, shapes, stamps, text, eraser, paint pot), pick a colour and draw on the sheet. A long press on a colour opens its shades. A double click, or a long press, on a thing of the scenery shows a small card with its name and one or two lines; it has no link. “My drawing” → “New” offers colouring pages: choose one, then colour its zones with the paint pot (“Fill”). The film button at the top replays the drawing (“Watch your drawing again”). “Save” keeps it; “My drawings” lists saved drawings. “Print” opens the system’s print panel.
+>
+> The options (“My drawing” → “Options”) are for adults: interface level, world and movement of the scenery, sounds, printing, accessibility, and “Every colour, for older children” (the gradient, the eyedropper and the mixer). By default they open directly. When the option “Guard the options with a sum” is on, a multiplication of the tables from 6 to 9 is asked first: the answer is the product of the two numbers shown.
+>
+> Color has no link out of the app and no purchase. “Open”, “On a picture” and “Export” use the system’s file panels, which stay inside the app; saving keeps the drawing in the app’s own folder, and printing uses the system’s print panel. The time of the device is read only to light the desk scenery; it is neither kept nor sent.
+>
+> The privacy policy is also in the app: “My drawing” → “About” → “Privacy”. Interface names above are the English ones; in French: « Mon dessin », « Univers », « Regarder », « Nouveau », « Remplir », « Enregistrer », « Mes dessins », « Imprimer », « Options », « À propos » → « Confidentialité ».
+
+### Nouveautés de la 1.4.1 pour le Microsoft Store
+
+Sur un ordinateur, l'enfant choisit où ranger ses dessins : ce qui touche l'iPhone et l'iPad n'y a pas de sens. En `fr-FR` :
+
+> Color 1.4.1 : aucun dessin perdu.
+> • Si la copie de secours d’un dessin est abîmée, Color propose ce qui peut encore être lu, puis protège de nouveau les dessins suivants.
+> • Un dessin dont le fichier a été coupé s’ouvre quand même : Color rend les calques qu’il contient encore.
+
+En `en-GB` :
+
+> Color 1.4.1: no drawing lost.
+> • If the recovery copy of a drawing is damaged, Color offers what can still be read, then protects the next drawings again.
+> • A drawing whose file was cut short still opens: Color gives back the layers it still holds.
 
 ## Les captures d'écran
 
