@@ -19,6 +19,7 @@ import json
 import os
 import plistlib
 import re
+import select
 import shutil
 import subprocess
 import sys
@@ -173,6 +174,19 @@ def output_apart(command, env=None, timeout=120):
         return done.returncode, done.stdout, done.stderr
     except (OSError, subprocess.TimeoutExpired) as error:
         return 127, '', str(error)
+
+
+def wait_for_person(prompt, minutes=10):
+    """Waits for Entrée, ten minutes at most: nobody has to be there for the
+    simulators and the emulators to be put out (Color 1.4.1)."""
+    print(prompt + '(Sans réponse, dans %d minutes.) ' % minutes, end='', flush=True)
+    try:
+        ready, _, _ = select.select([sys.stdin], [], [], minutes * 60)
+        if ready:
+            sys.stdin.readline()
+    except (OSError, ValueError):
+        pass  # no terminal to answer in
+    print()
 
 
 class Failure(Exception):

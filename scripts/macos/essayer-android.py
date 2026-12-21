@@ -40,7 +40,8 @@ from mobiles_communs import (ANDROID_PLATFORM, ANDROID_SDK, ANDROID_TARGETS,  # 
                              build_android_core, check_flutter_sdk, download, ensure_rust,
                              find_sources, flutter, flutter_environment, flutter_jdk,
                              installed_java_home, main_wrapper, output, run, stage_app,
-                             summary_of_self_test)
+                             summary_of_self_test,
+                             wait_for_person)
 
 ADB = ANDROID_SDK / 'platform-tools' / 'adb'
 EMULATOR = ANDROID_SDK / 'emulator' / 'emulator'
@@ -287,11 +288,8 @@ def main():
     subprocess.call(['/usr/bin/open', str(journal.captures)])
     # The emulators stay open for the person's own trial, then close: left
     # open, they keep the sound of the Mac busy.
-    try:
-        input('\nQuand tu as fini d’essayer, appuie sur Entrée ici : les émulateurs se'
-              ' fermeront. ')
-    except EOFError:
-        pass
+    wait_for_person('\nQuand tu as fini d’essayer, appuie sur Entrée ici : les émulateurs se'
+                    ' fermeront. ')
     close_emulators(journal, environment, serials)
     journal.say('Les émulateurs sont fermés.')
 
