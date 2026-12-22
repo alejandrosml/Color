@@ -130,7 +130,9 @@ expect("its colours are those of the pictures", colours.count == 3 && near(colou
 private let voice = EduPaintVoice()
 func speak(_ method: String, _ arguments: Any? = nil) -> Bool? {
   var answer: Any?
-  voice.answer(FlutterMethodCall(method, arguments)) { answer = $0 }
+  var answered = false
+  voice.answer(FlutterMethodCall(method, arguments)) { answer = $0; answered = true }
+  while !answered { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.005)) }
   return answer as? Bool
 }
 let french = speak("ready", ["language": "fr-FR"]) ?? false

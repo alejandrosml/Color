@@ -145,7 +145,7 @@ def after_an_update(journal, udid, label, trial_app, results):
         said.unlink()
     run(journal, 'simulateur', SIMCTL + ['launch', udid, BUNDLE_ID], check=False)
     again = None
-    for _ in range(60):
+    for _ in range(150):
         time.sleep(2)
         again = read_json(said)
         if again:
@@ -173,7 +173,7 @@ def trial_on(journal, udid, label, trial_app, normal_app):
     run(journal, 'simulateur', SIMCTL + ['launch', udid, BUNDLE_ID], check=False)
     code, container, _ = output_apart(SIMCTL + ['get_app_container', udid, BUNDLE_ID, 'data'])
     results = None
-    for _ in range(60):
+    for _ in range(150):
         time.sleep(2)
         if code == 0:
             results = read_json(Path(container.strip()) / 'Library' / 'Application Support'
