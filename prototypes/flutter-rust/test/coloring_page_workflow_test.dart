@@ -119,13 +119,13 @@ void main() {
   testWidgets(
     'a page makes a sheet of its own: its zones and its lines locked around the layer of the child, nothing to undo',
     (tester) async {
-      final house = page('maison');
-      final made = _Page(house);
+      final cat = page('chat');
+      final made = _Page(cat);
       final studio = StudioDriver(tester);
       await studio.start();
       await studio.tap('newProject');
       expect(find.text('Ou une page à colorier'), findsOneWidget);
-      await studio.tap('page-maison');
+      await studio.tap('page-chat');
       // A sheet without changes is replaced without a question.
       expect(find.byKey(const Key('newSheetDialog')), findsNothing);
       expect(find.byKey(const Key('saveChanges')), findsNothing);
@@ -141,14 +141,14 @@ void main() {
         LayerData(
           id: _zones,
           visible: true,
-          objectCount: house.regions,
+          objectCount: cat.regions,
           locked: true,
         ),
         const LayerData(id: _drawing, visible: true, objectCount: 0),
         LayerData(
           id: _lines,
           visible: true,
-          objectCount: made.count - house.regions,
+          objectCount: made.count - cat.regions,
           locked: true,
         ),
       ]);
@@ -160,7 +160,7 @@ void main() {
 
       final document = await studio.saved();
       try {
-        expect((document.width, document.height), (house.width, house.height));
+        expect((document.width, document.height), (cat.width, cat.height));
         expect(document.layers, made.layers);
         expect(document.activeLayer, _drawing);
         expect(document.lockedLayers, {_zones, _lines});
@@ -192,14 +192,14 @@ void main() {
   testWidgets(
     'the pot colours a zone, also through a line of the page, and Annuler gives it its white back',
     (tester) async {
-      final house = page('maison');
-      final made = _Page(house);
+      final cat = page('chat');
+      final made = _Page(cat);
       final (zone, middle) = freeZone(made);
       final outlined = outlinedZone(made);
       final studio = StudioDriver(tester);
       await studio.start();
       await studio.tap('newProject');
-      await studio.tap('page-maison');
+      await studio.tap('page-chat');
       await studio.tap('tool-fill');
 
       // In the middle of a zone, alone.
@@ -218,7 +218,7 @@ void main() {
           made
               .on(_zones)
               .where((index) => document.strokes[index].fillRgb == _white),
-          hasLength(house.regions - 1),
+          hasLength(cat.regions - 1),
         );
         expect(document.paperRgb, whitePaper);
         // In the image too, the zone alone.
@@ -278,8 +278,8 @@ void main() {
   testWidgets(
     'seen up close, a click on the outer half of a line colours the zone it draws, not the sheet',
     (tester) async {
-      final house = page('maison');
-      final made = _Page(house);
+      final cat = page('chat');
+      final made = _Page(cat);
       final outlined = outlinedZone(made);
       final box = _box(made.objects[outlined]);
       final line =
@@ -289,7 +289,7 @@ void main() {
       final studio = StudioDriver(tester);
       await studio.start();
       await studio.tap('newProject');
-      await studio.tap('page-maison');
+      await studio.tap('page-chat');
       await studio.tap('tool-fill');
       // Close enough that the line is wider than what the pointer reaches.
       while (_viewport(tester).scale < 1.5) {
@@ -299,7 +299,9 @@ void main() {
       final beyond = (precisePixels + .5) / scale;
       expect(beyond, lessThan(line.width / 2 - .5));
       await studio.tap('color-e69976');
-      await tester.tapAt(_onScreen(tester, box.left - beyond, box.center.dy));
+      await tester.tapAt(
+        _onScreen(tester, box.right + beyond, box.bottom - 40),
+      );
       await tester.pumpAndSettle();
       var document = await studio.saved();
       try {
@@ -311,7 +313,7 @@ void main() {
       // Beside the line, the sheet itself.
       await studio.tap('color-9385bc');
       await tester.tapAt(
-        _onScreen(tester, box.left - line.width / 2 - 4, box.center.dy),
+        _onScreen(tester, box.right + line.width / 2 + 4, box.bottom - 40),
       );
       await tester.pumpAndSettle();
       document = await studio.saved();
@@ -330,8 +332,8 @@ void main() {
   testWidgets(
     'the eraser and Choisir go through the page to what the child drew under it',
     (tester) async {
-      final house = page('maison');
-      final made = _Page(house);
+      final cat = page('chat');
+      final made = _Page(cat);
       final box = _box(made.objects[outlinedZone(made)]);
       // A point on the left side of the zone's line, and a trait of the
       // child that passes under that line lower down: beyond the reach of a
@@ -341,7 +343,7 @@ void main() {
       final studio = StudioDriver(tester);
       await studio.start();
       await studio.tap('newProject');
-      await studio.tap('page-maison');
+      await studio.tap('page-chat');
       await studio.tap('tool-stroke');
       await studio.drag(
         studio.at(crossing.dx - 60, crossing.dy),
@@ -407,13 +409,13 @@ void main() {
   testWidgets(
     'the panel shows the page locked: it is hidden and shown, never chosen, moved nor erased',
     (tester) async {
-      final house = page('maison');
-      final made = _Page(house);
+      final cat = page('chat');
+      final made = _Page(cat);
       final handle = tester.ensureSemantics();
       final studio = StudioDriver(tester);
       await studio.start();
       await studio.tap('newProject');
-      await studio.tap('page-maison');
+      await studio.tap('page-chat');
       await studio.tap('layersButton');
       expect(find.text('Page'), findsNWidgets(2));
       expect(find.text('Calque 1'), findsOneWidget);
@@ -534,11 +536,11 @@ void main() {
   testWidgets(
     'Ordre sends an element to the next layer to draw on, between the zones and the lines of the page',
     (tester) async {
-      final made = _Page(page('maison'));
+      final made = _Page(page('chat'));
       final studio = StudioDriver(tester);
       await studio.start();
       await studio.tap('newProject');
-      await studio.tap('page-maison');
+      await studio.tap('page-chat');
       await studio.drag(studio.at(100, 300), studio.at(300, 360));
       // A second layer to draw on, just above the first one and under the
       // lines of the page, and the first one chosen again.
@@ -657,7 +659,7 @@ void main() {
       final studio = StudioDriver(tester);
       await studio.start();
       await studio.tap('newProject');
-      await studio.tap('page-maison');
+      await studio.tap('page-chat');
       await studio.layers(() async {
         await studio.tap('addLayer');
         // The first layer hidden, the page hidden too: the new one is the
@@ -702,14 +704,14 @@ void main() {
   testWidgets(
     'a trait being drawn passes under the lines of the page, where it stays once drawn; on a sheet, over the drawing as before',
     (tester) async {
-      final made = _Page(page('maison'));
+      final made = _Page(page('chat'));
       final box = _box(made.objects[outlinedZone(made)]);
       // A trait of the child across the left line of an outlined zone.
       final y = box.top + box.height / 2;
       final studio = StudioDriver(tester);
       await studio.start();
       await studio.tap('newProject');
-      await studio.tap('page-maison');
+      await studio.tap('page-chat');
       await studio.tap('tool-stroke');
       await studio.tap('color-e83d48');
       final gesture = await tester.startGesture(
@@ -763,14 +765,14 @@ void main() {
   testWidgets(
     'the film shows the page white from its first frame, colours its zones in turn, then redraws what the child drew',
     (tester) async {
-      final house = page('maison');
-      final made = _Page(house);
+      final cat = page('chat');
+      final made = _Page(cat);
       final (_, middle) = freeZone(made);
       final box = _box(made.objects[outlinedZone(made)]);
       final studio = StudioDriver(tester);
       await studio.start();
       await studio.tap('newProject');
-      await studio.tap('page-maison');
+      await studio.tap('page-chat');
       VoidCallback? replayButton() => onPressedOf(tester, 'replayDrawing');
       // The page alone has nothing to show again.
       expect(replayButton(), isNull);
@@ -832,14 +834,14 @@ void main() {
   testWidgets(
     'a page drawing saved in version 5 opens again with its page locked, and so does its recovery copy',
     (tester) async {
-      final house = page('maison');
-      final made = _Page(house);
+      final cat = page('chat');
+      final made = _Page(cat);
       final (zone, middle) = freeZone(made);
       final gallery = MemoryGallery();
       final studio = StudioDriver(tester, gallery: gallery);
       await studio.start();
       await studio.tap('newProject');
-      await studio.tap('page-maison');
+      await studio.tap('page-chat');
       await studio.tap('tool-fill');
       await studio.tap('color-eebf4e');
       await studio.click(studio.at(middle.x, middle.y));
@@ -879,9 +881,9 @@ void main() {
       try {
         expect(document.lockedLayers, {_zones, _lines});
         expect(document.layers.map((layer) => layer.objectCount), [
-          house.regions,
+          cat.regions,
           1,
-          made.count - house.regions,
+          made.count - cat.regions,
         ]);
         expect(document.strokes[zone].fillRgb, 0xeebf4e);
         // Only the trait of the child is a step to undo.

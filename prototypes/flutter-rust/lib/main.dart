@@ -511,6 +511,9 @@ abstract class _StudioCore extends _StudioDocuments
   int _textFont = 0;
   ObjectSize _stampSize = ObjectSize.medium;
   int _stampId = 0;
+
+  /// The theme of stamps last opened; null before.
+  StampTheme? _stampTheme;
   int get _draftStamp => _drafting.stamp;
   set _draftStamp(int stamp) => _drafting.stamp = stamp;
   bool _filled = false;

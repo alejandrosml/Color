@@ -16,8 +16,8 @@ Uint8List fixture(String name) =>
 void main() {
   final available = Platform.environment['EDUPAINT_CORE_LIBRARY'] != null;
 
-  test('version 7 is the newest that this Color knows', () {
-    expect(newestProjectVersion, 7);
+  test('version 8 is the newest that this Color knows', () {
+    expect(newestProjectVersion, 8);
   });
 
   test('the announced version is read from a Color header only', () {
@@ -32,6 +32,7 @@ void main() {
     expect(announcedProjectVersion(fixture('unknown-version-6.edupaint')), 6);
     expect(announcedProjectVersion(fixture('unknown-version-7.edupaint')), 7);
     expect(announcedProjectVersion(fixture('unknown-version-8.edupaint')), 8);
+    expect(announcedProjectVersion(fixture('unknown-version-9.edupaint')), 9);
     // Two bytes, little-endian.
     final far = fixture('portrait-v2.edupaint');
     far[8] = 0x34;
@@ -48,22 +49,22 @@ void main() {
   });
 
   test('a newer project is refused with its own error, nothing is loaded', () {
-    final newer = fixture('unknown-version-8.edupaint');
+    final newer = fixture('unknown-version-9.edupaint');
     expect(
       () => RustDocument.fromProject(newer),
       throwsA(
         isA<NewerProjectException>()
-            .having((error) => error.version, 'version', 8)
-            .having((error) => error.message, 'message', contains('format 8'))
+            .having((error) => error.version, 'version', 9)
+            .having((error) => error.message, 'message', contains('format 9'))
             .having(
               (error) => error.message,
               'message',
-              contains('les formats 1 à 7'),
+              contains('les formats 1 à 8'),
             ),
       ),
     );
     // A damaged project of a known version keeps the ordinary refusal. The
-    // body of version 2 announced as version 5, 6, then 7, was a newer
+    // body of version 2 announced as version 5, 6, 7, then 8, was a newer
     // project until Color read those versions: it is now a malformed file of
     // them.
     for (final name in [
@@ -73,6 +74,7 @@ void main() {
       'unknown-version-5.edupaint',
       'unknown-version-6.edupaint',
       'unknown-version-7.edupaint',
+      'unknown-version-8.edupaint',
       'locked-active-v5.edupaint',
     ]) {
       expect(
@@ -85,9 +87,9 @@ void main() {
 
   test('the worker used by Ouvrir reports the newer format too', () async {
     await expectLater(
-      RustDocument.loadProjectBytes(fixture('unknown-version-8.edupaint')),
+      RustDocument.loadProjectBytes(fixture('unknown-version-9.edupaint')),
       throwsA(
-        isA<NewerProjectException>().having((e) => e.version, 'version', 8),
+        isA<NewerProjectException>().having((e) => e.version, 'version', 9),
       ),
     );
     for (final name in [
@@ -106,7 +108,7 @@ void main() {
     'the studio says that the drawing comes from a newer Color and keeps the current one',
     (tester) async {
       final files = MemoryFiles()..openPath = '/drawings/demain.edupaint';
-      files.projects[files.openPath!] = fixture('unknown-version-8.edupaint');
+      files.projects[files.openPath!] = fixture('unknown-version-9.edupaint');
       files.projects['/drawings/abime.edupaint'] = fixture(
         'bad-project-crc.edupaint',
       );

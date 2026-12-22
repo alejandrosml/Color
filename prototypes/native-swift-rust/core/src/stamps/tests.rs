@@ -2,6 +2,10 @@ use super::*;
 use crate::test_support::*;
 use std::ffi::CStr;
 
+fn all() -> &'static [Stamp] {
+    stamps().expect("the catalogue reads")
+}
+
 // Identifiers are stored in project files. This list may only grow at its end.
 const FROZEN_KEYS: [&str; 24] = [
     "etoile",
@@ -32,29 +36,29 @@ const FROZEN_KEYS: [&str; 24] = [
 
 #[test]
 fn catalogue_identifiers_are_frozen_and_every_path_uses_the_documented_subset() {
-    assert!(STAMPS.len() >= FROZEN_KEYS.len());
-    assert_eq!(ep_stamp_count() as usize, STAMPS.len());
+    assert!(all().len() >= FROZEN_KEYS.len());
+    assert_eq!(ep_stamp_count() as usize, all().len());
     for (id, key) in FROZEN_KEYS.iter().enumerate() {
-        assert_eq!(STAMPS[id].key, *key, "stamp {id} changed identity");
+        assert_eq!(all()[id].key, *key, "stamp {id} changed identity");
     }
-    let mut keys: Vec<_> = STAMPS.iter().map(|stamp| stamp.key).collect();
+    let mut keys: Vec<_> = all().iter().map(|stamp| stamp.key).collect();
     keys.sort_unstable();
     keys.dedup();
-    assert_eq!(keys.len(), STAMPS.len(), "duplicate key");
-    for stamp in STAMPS {
+    assert_eq!(keys.len(), all().len(), "duplicate key");
+    for stamp in all() {
         assert!(!stamp.key.is_empty());
         assert!(stamp
             .key
             .bytes()
             .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit()));
         assert!(!stamp.layers.is_empty(), "{}", stamp.key);
-        for layer in stamp.layers {
+        for layer in &stamp.layers {
             assert!(
                 layer.fill != Paint::None || layer.stroke != Paint::None,
                 "{}: invisible layer",
                 stamp.key
             );
-            assert!(layer.width.is_finite() && (0.0..=16.0).contains(&layer.width));
+            assert!(layer.width.is_finite() && (0.0..=24.0).contains(&layer.width));
             assert_eq!(
                 layer.stroke == Paint::None,
                 layer.width == 0.0,
@@ -102,15 +106,15 @@ fn catalogue_text_lists_every_stamp_once_and_is_released_by_the_string_free() {
     unsafe { ep_string_free(raw) };
     assert!(text.is_ascii());
     let lines: Vec<_> = text.lines().collect();
-    assert_eq!(lines.len(), STAMPS.len());
+    assert_eq!(lines.len(), all().len());
     for (id, line) in lines.iter().enumerate() {
         let fields: Vec<_> = line.split('|').collect();
         assert_eq!(fields.len(), 3, "{line}");
         assert_eq!(fields[0], id.to_string());
-        assert_eq!(fields[1], STAMPS[id].key);
+        assert_eq!(fields[1], all()[id].key);
         let layers: Vec<_> = fields[2].split(';').collect();
-        assert_eq!(layers.len(), STAMPS[id].layers.len());
-        for (layer, expected) in layers.iter().zip(STAMPS[id].layers) {
+        assert_eq!(layers.len(), all()[id].layers.len());
+        for (layer, expected) in layers.iter().zip(&all()[id].layers) {
             let parts: Vec<_> = layer.splitn(4, ',').collect();
             assert_eq!(parts.len(), 4);
             for paint in &parts[..2] {
@@ -168,7 +172,7 @@ fn stamp_is_a_typed_reference_scaled_into_its_box_and_roundtrips_in_v4() {
     assert!(svg.contains("<g transform=\"translate(100 60) scale(2 2)\">"));
     // The heart of Color 1.2: its shade under the colour itself, the ink
     // of its outline, then two lights in its tint.
-    let heart = &STAMPS[1];
+    let heart = &all()[1];
     assert_eq!(heart.layers.len(), 5);
     for (layer, paint) in [
         (0, "fill=\"#31587c\" stroke=\"none\""),
@@ -221,7 +225,15 @@ fn every_stamp_exports_within_its_reserved_markup_and_invalid_requests_change_no
         write_stamp_svg(&mut markup, id, 0xabcdef, 0.0, 0.0, 1200.0, 800.0).unwrap();
         assert!(markup.len() <= stamp_svg_bytes(id), "stamp {id}");
         assert!(doc.svg().contains(&markup));
-        let reopened = Owned::from_project(&doc.project());
+        // The first ones in the versions of before, the others in version 8.
+        let bytes = if id < FIRST_STAMPS as u32 {
+            assert_eq!(doc.v6(true)[8], 6);
+            doc.project()
+        } else {
+            doc.v6(true)
+        };
+        assert_eq!(bytes[8], if id < FIRST_STAMPS as u32 { 4 } else { 8 });
+        let reopened = Owned::from_project(&bytes);
         assert_eq!(reopened.svg(), doc.svg());
     }
     let doc = Owned::new();
@@ -246,8 +258,11 @@ fn every_stamp_exports_within_its_reserved_markup_and_invalid_requests_change_no
     assert_eq!(doc.stamp(good, 0, 0x123456), 0);
     let mut bytes = doc.project();
     let record = 56 + 8 + 44;
-    put_u32(&mut bytes, record + 28, ep_stamp_count());
-    assert!(Owned::try_from_project(&resealed(bytes.clone())).is_err());
+    for unknown in [ep_stamp_count(), FIRST_STAMPS as u32] {
+        // Nor one that this version of the file could not have.
+        put_u32(&mut bytes, record + 28, unknown);
+        assert!(Owned::try_from_project(&resealed(bytes.clone())).is_err());
+    }
     put_u32(&mut bytes, record + 28, 0);
     bytes[record + 4..record + 8].copy_from_slice(&2.0f32.to_le_bytes());
     assert!(Owned::try_from_project(&resealed(bytes.clone())).is_err());
@@ -257,7 +272,7 @@ fn every_stamp_exports_within_its_reserved_markup_and_invalid_requests_change_no
 
 #[test]
 fn the_rainbow_is_six_bows_in_an_outline_and_has_no_cloud_at_its_feet() {
-    let rainbow = &STAMPS[23];
+    let rainbow = &all()[23];
     assert_eq!(rainbow.key, "arcenciel");
     assert_eq!(rainbow.layers.len(), 7, "six bows and their outline");
     // The ys of a path: every second number.
@@ -337,14 +352,15 @@ fn the_catalogue_is_what_the_files_of_the_stamps_draw() {
         .map(|entry| entry.unwrap().file_name().into_string().unwrap())
         .filter(|name| name.ends_with(".svg"))
         .collect();
-    names.sort();
-    assert_eq!(names.len(), STAMPS.len(), "a file for each stamp");
-    for (index, (name, stamp)) in names.iter().zip(STAMPS).enumerate() {
+    // By their numbers, which reach three figures.
+    names.sort_by_key(|name| name.split('-').next().unwrap().parse::<u32>().unwrap());
+    assert_eq!(names.len(), all().len(), "a file for each stamp");
+    for (index, (name, stamp)) in names.iter().zip(all()).enumerate() {
         assert_eq!(name, &format!("{index:02}-{}.svg", stamp.key));
         let svg = std::fs::read_to_string(folder.join(name)).unwrap();
         assert_eq!(svg.matches("<path ").count(), stamp.layers.len(), "{name}");
         let mut rest = svg.as_str();
-        for layer in stamp.layers {
+        for layer in &stamp.layers {
             let at = rest
                 .find(&format!("d=\"{}\"", layer.path))
                 .unwrap_or_else(|| panic!("{name}: a layer is not in its file"));

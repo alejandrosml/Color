@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:edupaint_flutter_study/coloring_pages.dart';
 import 'package:edupaint_flutter_study/new_sheet_dialog.dart';
+import 'package:edupaint_flutter_study/sheet_paper.dart';
 import 'package:edupaint_flutter_study/rust_document.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
@@ -27,14 +28,21 @@ final _named = [
   _entry(1, 'bonhomme-de-neige', 'Le bonhomme de neige'),
   _entry(2, 'chat', 'Le chat'),
   _entry(3, 'chenille', 'La chenille'),
-  _entry(4, 'dinosaure', 'Le dinosaure'),
-  _entry(5, 'fleur', 'La fleur'),
-  _entry(6, 'fusee', 'La fus%C3%A9e'),
-  _entry(7, 'maison', 'La maison'),
-  _entry(8, 'poisson', 'Le poisson'),
-  _entry(9, 'robot', 'Le robot'),
-  _entry(10, 'tortue', 'La tortue'),
-  _entry(11, 'voiture', 'La voiture'),
+  _entry(4, 'cheval', 'Le cheval'),
+  _entry(5, 'dauphins', 'Les dauphins'),
+  _entry(6, 'dinosaure', 'Le dinosaure'),
+  _entry(7, 'ecureuil', 'L%E2%80%99%C3%A9cureuil'),
+  _entry(8, 'elephant', 'L%E2%80%99%C3%A9l%C3%A9phant'),
+  _entry(9, 'fleur', 'La fleur'),
+  _entry(10, 'fusee', 'La fus%C3%A9e'),
+  _entry(11, 'lion', 'Le lion'),
+  _entry(12, 'maison', 'La maison'),
+  _entry(13, 'papillon', 'Le papillon'),
+  _entry(14, 'poisson', 'Le poisson'),
+  _entry(15, 'robot', 'Le robot'),
+  _entry(16, 'tortue', 'La tortue'),
+  _entry(17, 'tyrannosaure', 'Le tyrannosaure'),
+  _entry(18, 'voiture', 'La voiture'),
 ].join();
 
 const _desktop = TargetPlatformVariant({
@@ -315,7 +323,12 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      // One stop for the shapes, then each page in reading order.
+      // One stop for the shapes, one for each paper (Color 1.5), then each
+      // page in reading order.
+      for (final paper in SheetPaper.values) {
+        await press(LogicalKeyboardKey.tab);
+        expect(focusedOn(tester, 'paper-${paper.name}'), isTrue);
+      }
       for (final page in pages) {
         await press(LogicalKeyboardKey.tab);
         expect(focusedOn(tester, 'page-${page.key}'), isTrue, reason: page.key);

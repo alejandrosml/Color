@@ -105,6 +105,7 @@ Set<String> frenchOfValues() => {
   ])
     colour.frenchName,
   ...StampArt.frenchLabels.values,
+  for (final theme in StampTheme.values) theme.frenchLabel,
   for (final font in textFonts) font.name,
   // The titles of the pages, as the catalogue of the core writes them. A
   // recipe that tests a copy of the application kept elsewhere (the Mac's,

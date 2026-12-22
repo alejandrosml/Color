@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Color : le tampon « Gommette », n° 104 (Color 1.5), pour l’univers « papier » : un dessin original tiré du décor,
+     sur la grille de 100 unités, chaque couleur pleine. Il garde ses couleurs. Son numéro est celui que gardent les
+     projets : un tampon s’ajoute à la fin, sans jamais changer de place.
+     Créé par Alejandro San Martin Lamas (https://github.com/alejandrosml). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>Gommette</title>
+  <path d="M 94.2 54.6 C 91.7 79.1 69.8 96.8 45.4 94.2 C 20.9 91.7 3.2 69.8 5.8 45.4 C 8.3 20.9 30.2 3.2 54.6 5.8 C 79.1 8.3 96.8 30.2 94.2 54.6 Z" fill="#ffe58a" stroke="#293d4b" stroke-width="5.47" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 21.5 26.4 C 33.2 13.8 54.3 9.2 70.9 14.4" fill="none" stroke="#f9f3da" stroke-width="8.21" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 52.5 26.2 L 57.5 43.9 L 75.7 47.2 L 60.2 57.3 L 63.1 75.5 L 48.6 63.6 L 31.8 72.2 L 38.5 55 L 25.4 41.9 L 43.9 42.5 Z" fill="#fffbed"/>
+</svg>

@@ -112,38 +112,30 @@ const _boundaryKey = ValueKey('store-boundary');
 // it. The eggs and the eye stay white.
 const _page = 'dinosaure';
 const _pours = [
-  (Offset(31, 30), 0xa8d8f0), // the sky: Ciel
-  (Offset(557, 438), 0x4db266), // the dinosaur: Vert
-  (Offset(918, 548), 0x4db266), // its tail
-  (Offset(571, 616), 0x4db266), // its four legs
-  (Offset(771, 627), 0x4db266),
-  (Offset(633, 613), 0x4db266),
-  (Offset(817, 604), 0x4db266),
-  (Offset(679, 469), 0x2f854a), // its spots: Vert foncé
-  (Offset(787, 485), 0x2f854a),
-  (Offset(599, 519), 0x2f854a),
-  (Offset(635, 374), 0xef9439), // the plates of its back: Orange
-  (Offset(717, 362), 0xef9439),
-  (Offset(799, 378), 0xef9439),
-  (Offset(597, 89), 0xef9439), // the rays of the sun
-  (Offset(650, 109), 0xeebf4e), // the sun: Jaune
-  (Offset(109, 262), 0x2f854a), // the five palm leaves: Vert foncé
-  (Offset(130, 212), 0x2f854a),
-  (Offset(187, 181), 0x2f854a),
-  (Offset(279, 195), 0x2f854a),
-  (Offset(278, 255), 0x2f854a),
-  (Offset(176, 263), 0x79513e), // the coconuts: Marron
-  (Offset(227, 267), 0x79513e),
-  (Offset(995, 485), 0x79513e), // the volcano: Marron
-  (Offset(949, 308), 0xe83d48), // its lava: Rouge
-  (Offset(939, 202), 0x9aa3a5), // its smoke: Gris
-  (Offset(984, 153), 0x9aa3a5),
-  (Offset(1051, 102), 0x9aa3a5),
-  (Offset(899, 696), 0xe83d48), // the stones: Rouge, Bleu
-  (Offset(1064, 695), 0x3370d1),
-  (Offset(155, 642), 0xe69976), // the trunk of the palm: Pêche
-  (Offset(313, 649), 0xef9439), // the nest: Orange
-  (Offset(488, 688), 0xeebf4e), // the sand, last: Jaune
+  (Offset(400, 60), 0xa8d8f0), // the sky: Ciel
+  (Offset(417, 648), 0x4db266), // the ground: Vert
+  (Offset(735, 447), 0xef9439), // the triceratops: Orange
+  (Offset(589, 523), 0xef9439), // its belly
+  (Offset(450, 435), 0xef9439), // its head
+  (Offset(588, 354), 0x79513e), // its spots: Marron
+  (Offset(688, 336), 0x79513e),
+  (Offset(786, 354), 0x79513e),
+  (Offset(455, 336), 0xe83d48), // its frill: Rouge
+  (Offset(404, 372), 0xe69976), // its horns and its beak: Pêche
+  (Offset(384, 415), 0xe69976),
+  (Offset(331, 485), 0xe69976),
+  (Offset(104, 169), 0xef9439), // the rays of the sun: Orange
+  (Offset(119, 119), 0xeebf4e), // the sun: Jaune
+  (Offset(1002, 400), 0x79513e), // the volcano: Marron
+  (Offset(977, 240), 0xe83d48), // its lava: Rouge
+  (Offset(961, 132), 0x9aa3a5), // its smoke: Gris
+  (Offset(1034, 85), 0x9aa3a5),
+  (Offset(93, 600), 0x2f854a), // the fern: Vert foncé
+  (Offset(125, 553), 0x2f854a),
+  (Offset(181, 555), 0x2f854a),
+  (Offset(208, 613), 0x2f854a),
+  (Offset(860, 711), 0x3370d1), // the stones: Bleu, Gris
+  (Offset(1047, 691), 0x9aa3a5),
 ];
 
 class _Pictures {

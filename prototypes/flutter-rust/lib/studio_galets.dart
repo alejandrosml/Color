@@ -1779,6 +1779,10 @@ class _DrawingStudioState extends _StudioCore {
       // The catalogue comes from the core; the studio stays usable
       // without it.
     }
+    // The theme that is shown: the one last opened, else that of the stamp in
+    // hand.
+    final theme =
+        _stampTheme ?? StampTheme.named(catalog?[_stampId]?.key ?? '');
     final tile = 92.0 + 50 * (scale - 1);
     final columns = math.max(2, math.min(6, ((room + 4) / (tile + 4)).floor()));
     return SizedBox(
@@ -1787,11 +1791,21 @@ class _DrawingStudioState extends _StudioCore {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (catalog != null)
+            StampThemeBar(
+              catalog: catalog,
+              shown: theme,
+              rgb: _color,
+              onChanged: enabled
+                  ? (theme) => setState(() => _stampTheme = theme)
+                  : null,
+            ),
+          if (catalog != null)
             Wrap(
+              alignment: WrapAlignment.center,
               spacing: 4,
               runSpacing: 4,
               children: [
-                for (final stamp in catalog.stamps)
+                for (final stamp in theme.of(catalog))
                   GaletTile(
                     key: Key('stamp-${stamp.key}'),
                     name: stamp.label,

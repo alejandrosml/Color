@@ -106,10 +106,10 @@
     "picture": "aigle",
     "anchor": "left",
     "at": [
-     82,
-     62,
-     22,
-     22
+     74,
+     54,
+     38,
+     38
     ],
     "move": {
      "name": "plane",
@@ -178,10 +178,10 @@
     "key": "marmotte",
     "anchor": "left",
     "at": [
-     229,
-     358,
-     23,
-     33
+     220.0,
+     355.6,
+     38.0,
+     32.4
     ],
     "name": "La marmotte",
     "text": "Elle siffle pour prévenir ses amies du danger, et dort tout l’hiver dans son terrier.",
@@ -191,10 +191,10 @@
     "key": "edelweiss",
     "anchor": "left",
     "at": [
-     167,
-     391,
-     23,
-     16
+     166.2,
+     386.0,
+     13.6,
+     19.0
     ],
     "name": "L’edelweiss",
     "text": "Une fleur blanche toute douce, comme couverte de laine. On la regarde, mais on ne la cueille pas.",
@@ -204,10 +204,10 @@
     "key": "gentiane",
     "anchor": "left",
     "at": [
-     198.5,
-     395,
-     14.5,
-     10
+     198.3,
+     388.0,
+     17.4,
+     17.0
     ],
     "name": "La gentiane",
     "text": "Une fleur, souvent d’un bleu très profond, qui pousse dans l’herbe des alpages.",
@@ -217,10 +217,10 @@
     "key": "bouquetin",
     "anchor": "right",
     "at": [
-     835,
-     264,
-     63,
-     75
+     828.0,
+     261.3,
+     76.0,
+     76.7
     ],
     "name": "Le bouquetin",
     "text": "Avec ses grandes cornes, il grimpe sur les rochers les plus raides, là où presque personne ne va.",
@@ -243,10 +243,10 @@
     "key": "aigle",
     "anchor": "left",
     "at": [
-     80,
-     64,
-     26,
-     19
+     74.4,
+     64.8,
+     37.2,
+     16.3
     ],
     "name": "L’aigle royal",
     "text": "Il plane très haut sans battre des ailes, et voit une marmotte de très loin.",

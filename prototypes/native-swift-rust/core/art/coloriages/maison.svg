@@ -1,48 +1,55 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Color : page à colorier « La maison ». Dessin original, feuille de 1200 × 800. -->
+<!-- Color : page à colorier « La maison ». Dessin original (tools/make_pages.py, docs/DESSINS.md), feuille de 1200 × 800. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800" stroke-linecap="round" stroke-linejoin="round">
   <title>La maison</title>
-  <desc>Une maison avec sa cheminée qui fume, deux fenêtres et une porte, un buisson, un pommier, un nuage et le soleil qui sourit.</desc>
-  <!-- Le sol et le chemin -->
-  <rect x="60" y="632" width="1080" height="118" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
-  <path d="M558 632 L642 632 C652 672 668 712 684 750 L516 750 C532 712 548 672 558 632 Z" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
+  <desc>Une maison à étage au toit de tuiles, ses volets, son porche, sa cheminée qui fume, un pommier et un chemin.</desc>
   <!-- Le soleil -->
-  <path d="M159 100 L168 55 Q180 36 192 55 L201 100 L239 74 Q261 69 256 91 L230 129 L275 138 Q294 150 275 162 L230 171 L256 209 Q261 231 239 226 L201 200 L192 245 Q180 264 168 245 L159 200 L121 226 Q99 231 104 209 L130 171 L85 162 Q66 150 85 138 L130 129 L104 91 Q99 69 121 74 L159 100 Z" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
-  <circle cx="180" cy="150" r="58" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
-  <polyline points="160,138 161,138" fill="none" stroke="#2f3d4a" stroke-width="12"/>
-  <polyline points="200,138 201,138" fill="none" stroke="#2f3d4a" stroke-width="12"/>
-  <path d="M154 164 Q180 186 206 164" fill="none" stroke="#2f3d4a" stroke-width="6"/>
-  <!-- Le nuage -->
-  <path d="M926 162 C886 162 890 108 946 112 C950 68 1008 62 1018 96 C1036 64 1094 76 1088 116 C1142 116 1142 162 1106 162 Z" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
-  <!-- La fumée et la cheminée -->
-  <circle cx="712" cy="182" r="30" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
-  <circle cx="756" cy="134" r="34" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
-  <circle cx="810" cy="84" r="38" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
-  <rect x="676" y="212" width="72" height="144" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
-  <!-- Le toit et les murs -->
-  <path d="M366 376 C352 376 348 358 362 346 C432 288 516 226 600 192 C684 226 768 288 838 346 C852 358 848 376 834 376 Z" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
-  <circle cx="600" cy="304" r="32" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
-  <line x1="600" y1="272" x2="600" y2="336" fill="none" stroke="#2f3d4a" stroke-width="5"/>
-  <line x1="568" y1="304" x2="632" y2="304" fill="none" stroke="#2f3d4a" stroke-width="5"/>
-  <rect x="410" y="376" width="380" height="256" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
-  <!-- La porte et les fenêtres -->
-  <path d="M556 632 L556 520 C556 474 644 474 644 520 L644 632 Z" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
-  <polyline points="624,568 625,568" fill="none" stroke="#2f3d4a" stroke-width="14"/>
-  <rect x="444" y="416" width="84" height="80" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
-  <line x1="486" y1="416" x2="486" y2="496" fill="none" stroke="#2f3d4a" stroke-width="5"/>
-  <line x1="444" y1="456" x2="528" y2="456" fill="none" stroke="#2f3d4a" stroke-width="5"/>
-  <rect x="672" y="416" width="84" height="80" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
-  <line x1="714" y1="416" x2="714" y2="496" fill="none" stroke="#2f3d4a" stroke-width="5"/>
-  <line x1="672" y1="456" x2="756" y2="456" fill="none" stroke="#2f3d4a" stroke-width="5"/>
+  <path d="M210.5 130 L181.6 146.8 L195.1 177.3 L161.9 173.9 L154.9 206.6 L130 184.3 L105.1 206.6 L98.1 173.9 L64.9 177.3 L78.4 146.8 L49.5 130 L78.4 113.2 L64.9 82.7 L98.1 86.1 L105.1 53.4 L130 75.7 L154.9 53.4 L161.9 86.1 L195.1 82.7 L181.6 113.2 L210.5 130 Z" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
+  <circle cx="130" cy="130" r="46" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
+  <path d="M899.5 126.8 C899.4 121.7 900.7 116.5 902.8 111.9 C904.2 108.5 906.2 105.2 909 103 C910.8 101.6 913 101 915.2 100.4 C920.6 99.2 926.3 100.3 931.6 99.3 C934.2 98.8 936.9 98.4 939 97 C946.7 91.7 949.1 80.7 956.6 75.1 C960.1 72.5 964.5 71.3 968.8 70.2 C973.9 68.9 979.2 68.3 984.5 68.4 C990.7 68.6 997.3 68.9 1002.9 71.6 C1009.6 75 1013.4 82.4 1019.3 86.9 C1021.4 88.5 1023.5 90.2 1026 91 C1028.3 91.7 1030.9 91.6 1033.4 91.4 C1039.8 90.9 1045.9 86.9 1052.4 87.4 C1056.3 87.7 1060 89.6 1063.5 91.5 C1067.5 93.7 1071.1 96.7 1074.5 99.9 C1077.6 102.6 1080.6 105.6 1083 109 C1085 111.8 1086.9 114.8 1088.1 118 C1089.2 121 1090.2 124.2 1090.1 127.4 C1090 130.2 1089 133.1 1087.8 135.6 C1086.4 138.5 1084.4 141.1 1082.1 143.3 C1080.1 145.1 1077.7 146.5 1075.3 147.7 C1072 149.2 1068.5 150.3 1065 151 C1053.6 153.3 1041.9 153.4 1030.3 153.8 C998.5 155 966.4 156.5 934.7 153.2 C928.4 152.5 921.8 151.8 915.9 149.3 C912 147.6 908.5 145.1 905.6 142 C904.1 140.3 902.9 138.2 902 136.1 C900.8 133.1 899.6 130 899.5 126.8 Z" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
+  <!-- Le sol -->
+  <path d="M40 760 L40 618 C100.4 613.9 160.7 608.9 221.1 605.8 C257.4 603.9 293.7 602.4 330 602 C347 601.8 364.1 602.2 381.1 602.8 C451.1 605.1 521 611.3 591 613.8 C607.3 614.4 623.7 614.8 640 614.8 C655.4 614.8 670.8 614.5 686.2 613.9 C743.3 611.6 800.2 605.8 857.2 603.2 C871.5 602.6 885.7 602.1 900 602 C932.1 601.8 964.2 602.5 996.3 603.4 C1050.9 604.9 1105.4 607.8 1160 610 L1160 760 L40 760 Z" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
+  <!-- La fumée -->
+  <circle cx="724" cy="96" r="33" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
+  <circle cx="684" cy="140" r="31" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
+  <!-- La maison -->
+  <rect x="646" y="170" width="66" height="130" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
+  <path d="M530 130 L750 300 L750 650 L310 650 L310 300 L530 130 Z" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
+  <path d="M530 86 L806 296 L784 350 L530 158 L530 86 Z" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
+  <path d="M530 86 L254 296 L276 350 L530 158 L530 86 Z" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
+  <path d="M585.2 128 L580.8 196.4" fill="none" stroke="#2f3d4a" stroke-width="5"/>
+  <path d="M474.8 128 L479.2 196.4" fill="none" stroke="#2f3d4a" stroke-width="5"/>
+  <path d="M640.4 170 L631.6 234.8" fill="none" stroke="#2f3d4a" stroke-width="5"/>
+  <path d="M419.6 170 L428.4 234.8" fill="none" stroke="#2f3d4a" stroke-width="5"/>
+  <path d="M695.6 212 L682.4 273.2" fill="none" stroke="#2f3d4a" stroke-width="5"/>
+  <path d="M364.4 212 L377.6 273.2" fill="none" stroke="#2f3d4a" stroke-width="5"/>
+  <path d="M750.8 254 L733.2 311.6" fill="none" stroke="#2f3d4a" stroke-width="5"/>
+  <path d="M309.2 254 L326.8 311.6" fill="none" stroke="#2f3d4a" stroke-width="5"/>
+  <circle cx="530" cy="256" r="38" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
+  <path d="M530 218 L530 294" fill="none" stroke="#2f3d4a" stroke-width="5"/>
+  <path d="M492 256 L568 256" fill="none" stroke="#2f3d4a" stroke-width="5"/>
+  <rect x="350" y="392" width="102" height="104" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
+  <path d="M401 392 L401 496" fill="none" stroke="#2f3d4a" stroke-width="5"/>
+  <path d="M350 444 L452 444" fill="none" stroke="#2f3d4a" stroke-width="5"/>
+  <rect x="608" y="392" width="102" height="104" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
+  <path d="M659 392 L659 496" fill="none" stroke="#2f3d4a" stroke-width="5"/>
+  <path d="M608 444 L710 444" fill="none" stroke="#2f3d4a" stroke-width="5"/>
+  <path d="M578 650 L482 650 C482 593.3 470.6 535.5 482 480 C484 470.1 486.7 459.1 494 452 C503.3 443.1 517.1 438 530 438 C542.9 438 556.7 443.1 566 452 C573.3 459.1 576 470.1 578 480 C589.4 535.5 578 593.3 578 650 Z" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
+  <path d="M557.9 480.1 C560.4 482.6 561.3 486.5 562 490 C564.3 501.8 564.3 514.2 562 526 C561.3 529.5 560.4 533.4 557.9 535.9 C555.4 538.4 551.5 539.3 548 540 C536.2 542.3 523.8 542.3 512 540 C508.5 539.3 504.6 538.4 502.1 535.9 C499.6 533.4 498.7 529.5 498 526 C495.7 514.2 495.7 501.8 498 490 C498.7 486.5 499.6 482.6 502.1 480.1 C504.6 477.6 508.5 476.7 512 476 C523.8 473.7 536.2 473.7 548 476 C551.5 476.7 555.4 477.6 557.9 480.1 Z" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
+  <path d="M561.5 584 L562.5 584" fill="none" stroke="#2f3d4a" stroke-width="14"/>
+  <path d="M456 646 L604 646 L612 708 L448 708 L456 646 Z" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
+  <!-- Les buissons -->
+  <path d="M198.5 652.4 C197.8 646.1 199 639.6 200.4 633.4 C201.7 627.7 203.7 622.1 206.4 616.9 C208.3 613.1 210.7 609.6 213.4 606.3 C217.5 601.5 222 596.8 227.1 593 C229.8 590.9 232.8 589.1 236 588 C237.3 587.6 238.8 587.3 240.2 587.5 C243.1 587.8 245.9 589.1 248.6 590.4 C253.1 592.4 256.9 596 261.5 597.9 C264.2 599 267.1 600.2 270 600 C273 599.8 275.7 598.2 278.5 596.9 C285.9 593.4 291.6 585.8 299.7 584.1 C302.6 583.5 305.7 584.4 308.6 585.2 C312.2 586.3 315.5 588.1 318.7 590 C322.2 592.2 325.6 594.7 328.6 597.5 C331.7 600.3 334.6 603.4 336.9 606.9 C340.6 612.4 343.2 618.7 345.3 625 C347.9 632.6 349.9 640.6 350.3 648.7 C350.6 653.4 350.7 658.4 348.9 662.7 C347.4 666.5 344.5 669.8 341.2 672.1 C334.5 676.9 326 678.6 318 680.5 C308.6 682.7 298.8 683.5 289.1 683.8 C276 684.2 262.7 683.5 249.7 681.7 C239.5 680.2 229.3 678.3 219.6 674.9 C214.8 673.1 210 671.1 206 668 C204.4 666.8 203 665.3 202.1 663.6 C200.1 660.2 198.9 656.3 198.5 652.4 Z" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
+  <path d="M713 663.1 C712.2 661.1 711.7 659.1 711.5 657 C710.9 652.3 711 647.4 711.8 642.8 C713.2 633.5 715.9 624.4 720 616 C721.7 612.5 724.2 609.3 726.8 606.3 C729.6 603.2 732.8 600.4 736.1 597.9 C739.3 595.4 742.8 593.2 746.4 591.5 C749.5 590 752.6 588.4 756 588 C758.9 587.7 761.9 588.2 764.6 589.1 C770.8 591.3 775.5 596.5 781.4 599.2 C784.1 600.5 787 601.8 790 602 C793.1 602.2 796.2 601.1 799.2 600.1 C805.7 598 811.2 593.2 817.9 591.8 C820.6 591.3 823.5 591.1 826 592 C828.8 593 831 595.5 833.1 597.7 C835.6 600.4 837.7 603.6 839.5 606.9 C843.1 613.6 846 620.7 848 628 C849.9 634.9 851.7 642.1 851.4 649.2 C851.1 654.4 850.3 659.8 847.5 664.1 C845.5 667.3 842.1 669.5 838.9 671.4 C831.8 675.4 823.7 677.5 815.8 679.5 C806.8 681.7 797.6 683.2 788.4 683.7 C776.6 684.3 764.7 683.7 753 681.9 C744.2 680.6 735.3 678.9 727.2 675.3 C723.1 673.5 719.1 671.2 716 668 C714.7 666.6 713.8 664.8 713 663.1 Z" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
   <!-- Le pommier -->
-  <path d="M932 632 C948 584 952 520 946 456 L1014 456 C1008 520 1012 584 1028 632 Z" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
-  <path d="M896 462 C850 448 846 378 886 356 C868 304 916 254 966 272 C994 242 1054 256 1062 304 C1108 314 1118 380 1080 412 C1096 454 1046 488 1004 472 C968 488 922 484 896 462 Z" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
-  <circle cx="928" cy="348" r="30" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
-  <path d="M928 318 Q932 306 940 304" fill="none" stroke="#2f3d4a" stroke-width="5"/>
-  <circle cx="1028" cy="368" r="30" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
-  <path d="M1028 338 Q1032 326 1040 324" fill="none" stroke="#2f3d4a" stroke-width="5"/>
-  <circle cx="968" cy="424" r="30" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
-  <path d="M968 394 Q972 382 980 380" fill="none" stroke="#2f3d4a" stroke-width="5"/>
-  <!-- Le buisson -->
-  <path d="M126 632 C98 632 96 582 136 574 C140 528 196 516 220 548 C242 508 306 508 324 550 C354 528 398 552 386 588 C414 596 408 632 380 632 Z" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
+  <path d="M962 688 C967.3 645.3 978.2 603 978 560 C977.9 529.7 970 500 966 470 L1010 470 C1010.7 500 1008.9 530.2 1012 560 C1016.5 603.2 1028 645.3 1036 688 L962 688 Z" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
+  <path d="M871.9 416.8 C869.9 409 869.5 400.9 869.1 392.9 C868.4 376.7 869.6 360.4 870.6 344.2 C871.1 336.4 871.3 328.4 872.7 320.7 C873.6 315.8 874.8 311 876.7 306.4 C878.7 302 881.3 297.8 884.3 293.9 C887.7 289.7 891.7 286 895.8 282.5 C900.1 278.8 904.7 275.5 909.5 272.5 C916 268.5 922.7 264.5 930 262 C934 260.6 938.3 259.8 942.5 259.5 C955 258.7 967.5 263.1 980 262 C992.6 260.9 1004.3 254.7 1016.8 253.1 C1018.9 252.8 1021.1 252.7 1023.3 252.9 C1028 253.4 1032.7 254.6 1037.2 256.2 C1045.7 259.2 1053.7 263.2 1061.4 267.8 C1069.4 272.5 1077.1 277.8 1084 284.1 C1090.1 289.7 1095.6 296.2 1100.3 303.1 C1105.1 310.1 1109.3 317.7 1112.3 325.7 C1115.2 333.5 1117.2 341.7 1118 350 C1118.6 355.7 1118.1 361.5 1117.5 367.3 C1116.8 373.5 1115.6 379.6 1113.9 385.6 C1111.3 394.7 1108.1 403.6 1104.1 412.1 C1101.6 417.5 1098.7 422.6 1095.4 427.5 C1090.3 434.9 1084.6 442.1 1078.2 448.5 C1071.9 454.9 1064.9 460.6 1057.4 465.6 C1052.6 468.8 1047.5 471.5 1042.2 473.7 C1033.9 477 1025.1 479.3 1016.2 481 C1007.2 482.7 998.1 483.6 988.9 483.8 C976.7 484.2 964.4 483.8 952.3 482.2 C943.1 481 933.9 479.2 925.1 476.4 C919.9 474.8 914.7 472.8 910 470 C903.6 466.2 897.7 461.4 892.6 455.9 C887.6 450.4 883.4 444.1 880 437.5 C876.5 431 873.7 424 871.9 416.8 Z" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
+  <circle cx="930" cy="350" r="31" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
+  <path d="M930 320 L938 306" fill="none" stroke="#2f3d4a" stroke-width="5"/>
+  <circle cx="1012" cy="320" r="31" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
+  <path d="M1012 290 L1020 276" fill="none" stroke="#2f3d4a" stroke-width="5"/>
+  <circle cx="1060" cy="392" r="31" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
+  <path d="M1060 362 L1068 348" fill="none" stroke="#2f3d4a" stroke-width="5"/>
+  <circle cx="972" cy="420" r="31" fill="#ffffff" stroke="#2f3d4a" stroke-width="6"/>
+  <path d="M972 390 L980 376" fill="none" stroke="#2f3d4a" stroke-width="5"/>
 </svg>

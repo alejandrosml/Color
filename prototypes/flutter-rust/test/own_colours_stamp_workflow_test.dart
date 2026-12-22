@@ -30,10 +30,15 @@ void main() {
 
   bool swatchSelected(WidgetTester tester, String key) => isChosen(tester, key);
 
-  test('the rainbow alone keeps its own colours', () {
+  test('the rainbow and the stamps of the universes keep their colours', () {
     final catalog = StampCatalog.instance;
     for (final stamp in catalog.stamps) {
-      expect(stamp.takesColour, stamp.key != 'arcenciel', reason: stamp.key);
+      expect(
+        stamp.takesColour,
+        stamp.key != 'arcenciel' &&
+            StampTheme.named(stamp.key) == StampTheme.yours,
+        reason: stamp.key,
+      );
     }
   }, skip: !available);
 

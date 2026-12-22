@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Color : le tampon « Crayon », n° 98 (Color 1.5), pour l’univers « papier » : un dessin original tiré du décor,
+     sur la grille de 100 unités, chaque couleur pleine. Il garde ses couleurs. Son numéro est celui que gardent les
+     projets : un tampon s’ajoute à la fin, sans jamais changer de place.
+     Créé par Alejandro San Martin Lamas (https://github.com/alejandrosml). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>Crayon</title>
+  <path d="M 71.8 27.9 C 71.8 18.4 84.9 18.4 84.9 27.9 C 84.9 41 63.5 41 63.5 25.5 C 63.5 6.5 94.4 6.5 94.4 27.9 C 94.4 51.7 55.1 51.7 55.1 24.4" fill="none" stroke="#598cba" stroke-width="2.68" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 13.1 75.3 L 4 81 C 2.6 83.3 6.4 89.3 9 89.1 L 18.1 83.4 Z" fill="#f08fa2" stroke="#293d4b" stroke-width="1.43" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 12.9 75 L 24 68.1 L 29.4 76.8 L 18.3 83.7 Z" fill="#b8c0c8" stroke="#293d4b" stroke-width="1.31" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 15.6 73.7 L 20.7 81.8 M 18.6 71.8 L 23.7 79.9 M 21.7 70 L 26.7 78" fill="none" stroke="#8d97a1" stroke-width="0.83" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 24.2 68.4 L 78.7 34.3 L 83.7 42.4 L 29.2 76.5 Z" fill="#f4c430" stroke="#293d4b" stroke-width="1.43" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 24.5 68.8 L 79 34.8 L 80.4 37.1 L 25.9 71.1 Z" fill="#fbdd66"/>
+  <path d="M 27.6 73.8 L 82.1 39.8 L 83.4 41.9 L 28.9 76 Z" fill="#d9a61c"/>
+  <path d="M 78.7 34.3 C 81.3 34.1 81.8 34.8 80.4 37 C 83.3 36.1 84.2 37.5 82.1 39.7 C 84.7 39.4 85.1 40.1 83.7 42.4 L 96.3 28.9 Z" fill="#f0d2a4" stroke="#293d4b" stroke-width="1.31" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 91.6 30.4 L 96.3 28.9 L 93 32.5 Z" fill="#3a3a3a"/>
+</svg>

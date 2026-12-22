@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Color : le tampon « Réverbère », n° 90 (Color 1.5), pour l’univers « ville » : un dessin original tiré du décor,
+     sur la grille de 100 unités, chaque couleur pleine. Il garde ses couleurs. Son numéro est celui que gardent les
+     projets : un tampon s’ajoute à la fin, sans jamais changer de place.
+     Créé par Alejandro San Martin Lamas (https://github.com/alejandrosml). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>Réverbère</title>
+  <path d="M 45.8 96.4 L 46.8 88.3 L 53.2 88.3 L 54.2 96.4 Z" fill="#33433f" stroke="#293d4b" stroke-width="1.28" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 48.1 88.3 L 48.9 23.9 L 51.1 23.9 L 51.9 88.3 Z" fill="#3d4f4a" stroke="#293d4b" stroke-width="1.28" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 49.5 86.7 L 49.7 25.7 M 50.5 86.7 L 50.3 25.7" fill="none" stroke="#5c706a" stroke-width="0.48" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 44.9 31.3 L 55.1 31.3" fill="none" stroke="#293d4b" stroke-width="0.96" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 45.5 31.3 C 45.5 31.6 45.2 31.9 44.9 31.9 C 44.5 31.9 44.2 31.6 44.2 31.3 C 44.2 30.9 44.5 30.6 44.9 30.6 C 45.2 30.6 45.5 30.9 45.5 31.3 Z" fill="#33433f" stroke="#293d4b" stroke-width="0.48" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 55.8 31.3 C 55.8 31.6 55.5 31.9 55.1 31.9 C 54.8 31.9 54.5 31.6 54.5 31.3 C 54.5 30.9 54.8 30.6 55.1 30.6 C 55.5 30.6 55.8 30.9 55.8 31.3 Z" fill="#33433f" stroke="#293d4b" stroke-width="0.48" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 48.1 21 L 51.9 21 L 51.9 23.9 L 48.1 23.9 Z" fill="#33433f" stroke="#293d4b" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 47.8 21 L 45.8 8 L 54.2 8 L 52.2 21 Z" fill="#fff1b8" stroke="#293d4b" stroke-width="0.96" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 50 21 L 50 8" fill="none" stroke="#33433f" stroke-width="0.48" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 45.2 8 L 50 4.4 L 54.8 8 Z" fill="#33433f" stroke="#293d4b" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 50 4.4 L 50 3.4" fill="none" stroke="#293d4b" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

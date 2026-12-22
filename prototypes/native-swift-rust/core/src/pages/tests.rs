@@ -494,7 +494,7 @@ fn the_catalogue_is_ascii_and_describes_every_page() {
     }
     assert_eq!(lines.next(), None);
     // A title with an accent travels in ASCII.
-    assert!(text.contains("\nT 6 fusee "), "{text}");
+    assert!(text.contains("\nT 10 fusee "), "{text}");
     assert!(text.contains(" La fus%C3%A9e\n"));
     let mut out = String::new();
     escaped(&mut out, "50 % d’été").unwrap();

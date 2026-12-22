@@ -12,15 +12,19 @@
 //! - `pages.bin`: the project (version 5) of the document of every page, in
 //!   the order of their identifiers, each one after its length as four
 //!   bytes, little-endian, the number of pages first, the same way;
+//! - `tampons.txt`: the stamps (Color 1.5: 123 of them), the text of
+//!   `ep_stamp_catalog`, which stamps.rs describes and
+//!   tools/make_stamp_catalog.py writes from their files;
 //! - `univers.txt`: the universes of the studio (Color 1.2), one after the
 //!   other, as universes.rs describes them; `ep_universe` hands over one,
 //!   `ep_universe_heads` the first two lines of all of them (Color 1.4);
 //!
 //! A core with the `deflate` feature — those of the stores — carries the
-//! three large ones packed, and the small one as it is:
+//! large ones packed, and the small one as it is:
 //!
 //! - `univers.txt.packed` for `univers.txt`, a megabyte brought to a
 //!   quarter, `pages.bin.packed` for `pages.bin`, brought to two fifths,
+//!   `tampons.txt.packed` for `tampons.txt`, to a third,
 //!   and `interface.txt.packed` for `interface.txt` (Color 1.3: the hands
 //!   of the logo and of the companion made it twice as large): the length
 //!   of the file as four bytes, little-endian, then the file in raw DEFLATE
@@ -56,6 +60,11 @@ const PACKED_PAGE_PROJECTS: &[u8] = include_bytes!("catalogues/pages.bin.packed"
 const UNIVERSES: &str = include_str!("catalogues/univers.txt");
 #[cfg(feature = "deflate")]
 const PACKED_UNIVERSES: &[u8] = include_bytes!("catalogues/univers.txt.packed");
+
+#[cfg(not(feature = "deflate"))]
+const STAMPS: &str = include_str!("catalogues/tampons.txt");
+#[cfg(feature = "deflate")]
+const PACKED_STAMPS: &[u8] = include_bytes!("catalogues/tampons.txt.packed");
 
 /// Largest catalogue a packed one may say it holds: what is compiled in is
 /// known, and this bound keeps the reader from borrowing more for any
@@ -141,6 +150,23 @@ fn interface() -> Option<&'static str> {
             return Some(text);
         }
         let text = String::from_utf8(unpacked(PACKED_INTERFACE)?).ok()?;
+        Some(READ.get_or_init(|| text))
+    }
+}
+
+/// The text of `tampons.txt`, unpacked at the first demand as `interface` is.
+pub(crate) fn stamp_text() -> Option<&'static str> {
+    #[cfg(not(feature = "deflate"))]
+    {
+        Some(STAMPS)
+    }
+    #[cfg(feature = "deflate")]
+    {
+        static READ: OnceLock<String> = OnceLock::new();
+        if let Some(text) = READ.get() {
+            return Some(text);
+        }
+        let text = String::from_utf8(unpacked(PACKED_STAMPS)?).ok()?;
         Some(READ.get_or_init(|| text))
     }
 }

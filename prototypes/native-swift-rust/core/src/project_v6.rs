@@ -20,10 +20,11 @@ pub(crate) const VERSION: u16 = 6;
 /// readable by Color 1.1 and 1.2. Its document block also counts the holes.
 pub(crate) const HOLES_VERSION: u16 = 7;
 /// Version 8 (Color 1.5) is version 7, with holes or without, for a drawing
-/// that has a pattern of the paint pot (motifs.rs): written only for one, so
-/// that every other drawing stays readable by the Colors before.
-pub(crate) const MOTIFS_VERSION: u16 = 8;
-pub(crate) const VERSIONS: [u16; 3] = [VERSION, HOLES_VERSION, MOTIFS_VERSION];
+/// that has a pattern of the paint pot (motifs.rs) or a stamp beyond the
+/// first 24 (stamps.rs): written only for one, so that every other drawing
+/// stays readable by the Colors before.
+pub(crate) const NEWER_VERSION: u16 = 8;
+pub(crate) const VERSIONS: [u16; 3] = [VERSION, HOLES_VERSION, NEWER_VERSION];
 const HEADER_BYTES: usize = 32;
 const BLOCK_HEADER_BYTES: usize = 20;
 const DOC_BYTES: usize = 24;
@@ -413,11 +414,6 @@ fn deflated(_raw: &[u8], _packing: Packing) -> Option<Vec<u8>> {
     None
 }
 
-/// Whether the object is filled with a pattern of the paint pot.
-fn has_motif(stroke: &Stroke) -> bool {
-    stroke.extras.look.gradient >= motifs::FIRST
-}
-
 /// The tag and the size of the document block of each version.
 fn document_tag(version: u16) -> [u8; 4] {
     match version {
@@ -444,8 +440,8 @@ pub(crate) fn write(doc: &EpDocument, bytes: &mut [u8], packing: Packing) -> Res
     let background = doc.background.as_ref();
     let blocks = 2 + doc.layer_count + usize::from(background.is_some());
     // The header, whose size and CRC come last.
-    let version = if doc.strokes.iter().any(has_motif) {
-        MOTIFS_VERSION
+    let version = if doc.strokes.iter().any(Stroke::newer) {
+        NEWER_VERSION
     } else if doc.active_holes != 0 {
         HOLES_VERSION
     } else {
@@ -1277,9 +1273,9 @@ fn read(bytes: &[u8], reading: Reading) -> Result<(EpDocument, u32), i32> {
     {
         return Err(INVALID);
     }
-    // A pattern makes the file version 8, and version 8 has one.
-    let motifs = objects.iter().any(|object| has_motif(&object.stroke));
-    if motifs != (version == MOTIFS_VERSION) && (motifs || complete) {
+    // Something newer makes the file version 8, and version 8 has some.
+    let newer = objects.iter().any(|object| object.stroke.newer());
+    if newer != (version == NEWER_VERSION) && (newer || complete) {
         return Err(INVALID);
     }
     if complete
