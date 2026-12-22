@@ -25,7 +25,7 @@ fn every_core_serves_the_pictures_and_the_pages() {
     );
     assert!(art.is_ascii() && art.ends_with("X\n"));
     let count = ep_page_count();
-    assert_eq!(count, 12);
+    assert_eq!(count, 19);
     let catalogue = text(ep_page_catalog());
     let titles: Vec<&str> = catalogue
         .lines()
@@ -185,6 +185,7 @@ fn packed_catalogue(raw: &[u8]) -> Vec<u8> {
 const UNIVERSES_TEXT: &str = include_str!("univers.txt");
 const INTERFACE_TEXT: &str = include_str!("interface.txt");
 const PAGE_PROJECTS_FILE: &[u8] = include_bytes!("pages.bin");
+const STAMPS_TEXT: &str = include_str!("tampons.txt");
 
 #[cfg(any(feature = "svg", feature = "deflate"))]
 const WRITTEN_AGAIN: &str = "written again by COLOR_REGENERATE_CATALOGUES=1 cargo test catalogues";
@@ -208,6 +209,11 @@ fn the_catalogues_are_those_that_the_files_make() {
             std::fs::write(
                 "src/catalogues/pages.bin.packed",
                 packed_catalogue(&projects),
+            )
+            .unwrap();
+            std::fs::write(
+                "src/catalogues/tampons.txt.packed",
+                packed_catalogue(STAMPS_TEXT.as_bytes()),
             )
             .unwrap();
             std::fs::write(
@@ -317,6 +323,18 @@ fn the_page_projects_are_the_file_to_the_byte() {
     for page in [count as u32, count as u32 + 1, u32::MAX] {
         assert!(page_project(page).is_none());
     }
+}
+
+/// `tampons.txt.packed` is `tampons.txt`, as `univers.txt.packed` is
+/// `univers.txt`; and what the core serves is that text.
+#[test]
+fn the_stamps_are_the_text_to_the_byte() {
+    assert!(stamp_text() == Some(STAMPS_TEXT));
+    #[cfg(feature = "deflate")]
+    assert!(
+        packed_catalogue(STAMPS_TEXT.as_bytes()) == PACKED_STAMPS,
+        "tampons.txt.packed is not tampons.txt as it is packed today: {WRITTEN_AGAIN}"
+    );
 }
 
 /// `pages.bin.packed` is `pages.bin`, as `univers.txt.packed` is

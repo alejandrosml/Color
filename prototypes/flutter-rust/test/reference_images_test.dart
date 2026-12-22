@@ -564,10 +564,10 @@ void main() {
     await studio.page('dinosaure');
     await studio.tap('tool-fill');
     for (final (point, rgb) in const [
-      (Offset(31, 30), 0xa8d8f0),
-      (Offset(721, 563), 0x4db266),
-      (Offset(650, 141), 0xeebf4e),
-      (Offset(950, 309), 0xe83d48),
+      (Offset(400, 60), 0xa8d8f0),
+      (Offset(735, 447), 0x4db266),
+      (Offset(119, 119), 0xeebf4e),
+      (Offset(977, 240), 0xe83d48),
     ]) {
       await studio.colour(rgb);
       await studio.click(point.dx, point.dy);

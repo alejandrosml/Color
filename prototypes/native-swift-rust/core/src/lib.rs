@@ -463,7 +463,7 @@ fn valid_width(kind: u32, width: f32) -> bool {
 fn valid_param(kind: u32, param: u32) -> bool {
     match kind {
         KIND_TEXT => param < FONT_COUNT,
-        KIND_STAMP => (param as usize) < STAMPS.len(),
+        KIND_STAMP => (param as usize) < STAMP_COUNT,
         _ => param == 0,
     }
 }
@@ -506,10 +506,18 @@ impl Stroke {
         }
     }
 
+    // What Color 1.4 does not know: a pattern of the paint pot, a stamp of the
+    // later ones. Its project is of version 8.
+    fn newer(&self) -> bool {
+        self.extras.look.gradient >= motifs::FIRST
+            || (self.style.kind == KIND_STAMP && self.param as usize >= FIRST_STAMPS)
+    }
+
     // What only a project of version 6 can keep: a look, pressures, the
     // rings of a contour with holes, a font other than DejaVu Sans.
     fn needs_v6(&self) -> bool {
-        self.extras.look != PLAIN_LOOK
+        self.newer()
+            || self.extras.look != PLAIN_LOOK
             || !self.extras.pressures.is_empty()
             || !self.extras.rings.is_empty()
             || (self.style.kind == KIND_TEXT && self.param != 0)
@@ -3410,6 +3418,7 @@ fn validate_project(bytes: &[u8]) -> Result<ProjectHeader, i32> {
             || (!listed && count != 2)
             || !valid_width(style.kind, width)
             || !valid_param(style.kind, record.param)
+            || (style.kind == KIND_STAMP && record.param as usize >= FIRST_STAMPS)
             // Versions 4 and 5 have one font, DejaVu Sans.
             || (style.kind == KIND_TEXT && record.param != 0)
             || !header.layers[..header.layer_count]

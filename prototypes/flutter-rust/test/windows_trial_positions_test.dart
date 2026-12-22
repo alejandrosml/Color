@@ -58,7 +58,11 @@ void main() {
         await tester.tapAt(myDrawing);
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('galetPanel-drawing')), findsOneWidget);
-        expect(inside('printDrawing').contains(printTile), isTrue);
+        expect(
+          inside('printDrawing').contains(printTile),
+          isTrue,
+          reason: '${tester.getCenter(find.byKey(const Key('printDrawing')))}',
+        );
         await tester.tapAt(printTile);
       }
 

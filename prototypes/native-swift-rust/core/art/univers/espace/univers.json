@@ -80,10 +80,10 @@
     "picture": "satellite",
     "anchor": "left",
     "at": [
-     140,
-     20,
-     34,
-     34
+     132,
+     12,
+     50,
+     50
     ],
     "move": {
      "name": "nage",
@@ -144,13 +144,39 @@
     "source": "NASA Science — Sun: Facts — https://science.nasa.gov/sun/facts/"
    },
    {
+    "key": "mercure",
+    "anchor": "left",
+    "at": [
+     109,
+     31,
+     18,
+     18
+    ],
+    "name": "Mercure",
+    "text": "La plus petite planète, et la plus proche du Soleil. Elle est grise, avec plein de cratères.",
+    "source": "NASA Science — Mercury: Facts — https://science.nasa.gov/mercury/facts/ ; dessin d’après MESSENGER, NASA/JHUAPL/CIW, PIA11364"
+   },
+   {
+    "key": "venus",
+    "anchor": "left",
+    "at": [
+     132,
+     81,
+     30,
+     30
+    ],
+    "name": "Vénus",
+    "text": "La planète la plus chaude ! D’épais nuages clairs la cachent tout entière.",
+    "source": "NASA Science — Venus: Facts — https://science.nasa.gov/venus/venus-facts/ ; dessin d’après Mariner 10, NASA/JPL-Caltech, PIA23791"
+   },
+   {
     "key": "satellite",
     "anchor": "left",
     "at": [
-     140,
-     24,
-     34,
-     26
+     132.5,
+     19.3,
+     49.0,
+     35.5
     ],
     "name": "Un satellite",
     "text": "Il tourne autour de la Terre et sert au téléphone, à la météo et aux cartes.",
@@ -160,27 +186,27 @@
     "key": "terre",
     "anchor": "left",
     "at": [
-     166,
-     128,
-     60,
-     60
+     167,
+     129,
+     58,
+     58
     ],
     "name": "La Terre",
     "text": "Notre planète ! Le bleu, ce sont les océans : ils recouvrent presque les trois quarts de la Terre.",
-    "source": "NOAA National Ocean Service — How much water is in the ocean? — https://oceanservice.noaa.gov/facts/oceanwater.html"
+    "source": "NOAA National Ocean Service — How much water is in the ocean? — https://oceanservice.noaa.gov/facts/oceanwater.html ; dessin : côtes de Natural Earth, vue de DSCOVR/EPIC (NASA)"
    },
    {
     "key": "lune",
     "anchor": "left",
     "at": [
-     226,
-     92,
-     36,
-     36
+     231,
+     97,
+     26,
+     26
     ],
     "name": "La Lune",
     "text": "Elle tourne autour de la Terre. Des astronautes y ont marché pour la première fois en 1969.",
-    "source": "NASA — Apollo 11 — https://www.nasa.gov/mission/apollo-11/"
+    "source": "NASA — Apollo 11 — https://www.nasa.gov/mission/apollo-11/ ; dessin d’après LROC, NASA/GSFC/Arizona State University, PIA14011"
    },
    {
     "key": "ourse",
@@ -212,14 +238,14 @@
     "key": "saturne",
     "anchor": "left",
     "at": [
-     41,
-     284,
-     154,
-     84
+     42,
+     292,
+     152,
+     68
     ],
     "name": "Saturne",
     "text": "Une planète géante entourée d’anneaux faits de morceaux de glace, de roche et de poussière.",
-    "source": "NASA Science — Saturn: Facts — https://science.nasa.gov/saturn/facts/"
+    "source": "NASA Science — Saturn: Facts — https://science.nasa.gov/saturn/facts/ ; dessin d’après Cassini, NASA/JPL/SSI, et Hubble, août 2024"
    },
    {
     "key": "asteroide",
@@ -238,36 +264,62 @@
     "key": "mars",
     "anchor": "right",
     "at": [
-     826,
-     46,
-     40,
-     40
+     828,
+     48,
+     36,
+     36
     ],
     "name": "Mars",
     "text": "La planète rouge. Des robots à roulettes s’y promènent pour l’étudier.",
-    "source": "NASA Science — Mars: Facts — https://science.nasa.gov/mars/facts/"
+    "source": "NASA Science — Mars: Facts — https://science.nasa.gov/mars/facts/ ; dessin d’après Viking, NASA/JPL/USGS, PIA00407 ; couleurs : ESA/DLR/FU Berlin, Mars Express, 2023"
+   },
+   {
+    "key": "neptune",
+    "anchor": "right",
+    "at": [
+     848,
+     122,
+     40,
+     40
+    ],
+    "name": "Neptune",
+    "text": "La planète la plus lointaine, et celle où le vent souffle le plus fort.",
+    "source": "NASA Science — Neptune: Facts — https://science.nasa.gov/neptune/neptune-facts/ ; couleur : P. Irwin et al., MNRAS 527, 2024 — https://doi.org/10.1093/mnras/stad3761"
    },
    {
     "key": "jupiter",
     "anchor": "right",
     "at": [
      922,
-     46,
+     52,
      136,
-     100
+     88
     ],
     "name": "Jupiter",
     "text": "La plus grosse planète du système solaire. Sa tache rouge est une tempête plus grande que la Terre.",
-    "source": "NASA Science — Jupiter Facts — https://science.nasa.gov/jupiter/jupiter-facts/"
+    "source": "NASA Science — Jupiter Facts — https://science.nasa.gov/jupiter/jupiter-facts/ ; dessin d’après Hubble, programme OPAL, 5 janvier 2024, NASA/ESA/STScI"
+   },
+   {
+    "key": "uranus",
+    "anchor": "right",
+    "at": [
+     996,
+     178,
+     42,
+     42
+    ],
+    "name": "Uranus",
+    "text": "Une géante de glace, d’un bleu très pâle. Elle tourne couchée sur le côté !",
+    "source": "NASA Science — Uranus: Facts — https://science.nasa.gov/uranus/facts/ ; couleur : P. Irwin et al., MNRAS 527, 2024 — https://doi.org/10.1093/mnras/stad3761"
    },
    {
     "key": "comete",
     "anchor": "right",
     "at": [
-     821,
-     185,
-     96,
-     65
+     825.0,
+     176.0,
+     84.0,
+     76.0
     ],
     "name": "Une comète",
     "text": "Une boule de glace et de poussière. Près du Soleil, elle laisse une longue traînée brillante.",
@@ -277,10 +329,10 @@
     "key": "astronaute",
     "anchor": "right",
     "at": [
-     814,
-     260,
-     54,
-     94
+     812.0,
+     273.4,
+     58.0,
+     67.2
     ],
     "name": "L’astronaute",
     "text": "Dans l’espace, il flotte ! Sa combinaison lui donne de quoi respirer et le protège du chaud et du froid.",
@@ -303,10 +355,10 @@
     "key": "soucoupe",
     "anchor": "right",
     "at": [
-     968,
-     314,
-     64,
-     40
+     968.0,
+     312.1,
+     64.0,
+     50.4
     ],
     "name": "Une soucoupe volante",
     "text": "Personne n’en a jamais vu pour de vrai… mais on peut toujours l’imaginer !",

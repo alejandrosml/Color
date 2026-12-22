@@ -63,13 +63,23 @@ pub(crate) static PAGES: &[(&str, &str)] = &[
     ),
     ("chat", include_str!("../art/coloriages/chat.svg")),
     ("chenille", include_str!("../art/coloriages/chenille.svg")),
+    ("cheval", include_str!("../art/coloriages/cheval.svg")),
+    ("dauphins", include_str!("../art/coloriages/dauphins.svg")),
     ("dinosaure", include_str!("../art/coloriages/dinosaure.svg")),
+    ("ecureuil", include_str!("../art/coloriages/ecureuil.svg")),
+    ("elephant", include_str!("../art/coloriages/elephant.svg")),
     ("fleur", include_str!("../art/coloriages/fleur.svg")),
     ("fusee", include_str!("../art/coloriages/fusee.svg")),
+    ("lion", include_str!("../art/coloriages/lion.svg")),
     ("maison", include_str!("../art/coloriages/maison.svg")),
+    ("papillon", include_str!("../art/coloriages/papillon.svg")),
     ("poisson", include_str!("../art/coloriages/poisson.svg")),
     ("robot", include_str!("../art/coloriages/robot.svg")),
     ("tortue", include_str!("../art/coloriages/tortue.svg")),
+    (
+        "tyrannosaure",
+        include_str!("../art/coloriages/tyrannosaure.svg"),
+    ),
     ("voiture", include_str!("../art/coloriages/voiture.svg")),
 ];
 

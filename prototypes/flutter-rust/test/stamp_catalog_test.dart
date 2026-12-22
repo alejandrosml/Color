@@ -89,14 +89,14 @@ void main() {
       '0|cle|X,-,0,M 0 0 L 1 1',
       '0|cle|#12345,-,0,M 0 0 L 1 1',
       '0|cle|P,-,abc,M 0 0 L 1 1',
-      '0|cle|P,-,17,M 0 0 L 1 1',
+      '0|cle|P,-,25,M 0 0 L 1 1',
       '0|cle|P,-,0,M 0 0 H 4',
       '0|cle|P,-,0,M 0 0 L 1',
       '0|cle|P,-,0,M 0 x',
       '0|cle|P,-,0,M 0 0 L 1 1\n2|autre|P,-,0,M 0 0 L 1 1',
     ]) {
       expect(
-        () => StampCatalog.parse(text),
+        () => StampCatalog.parse(text).stamps.first.layers.first.path,
         throwsFormatException,
         reason: text,
       );
@@ -131,7 +131,8 @@ void main() {
             if (x < 16 || x > 84 || y < 6 || y > 74) outside++;
           }
         }
-        expect(painted, greaterThan(300), reason: stamp.key);
+        // A street lamp is thin: a sixteenth of its box.
+        expect(painted, greaterThan(220), reason: stamp.key);
         expect(outside, 0, reason: '${stamp.key} leaves its box');
         image.dispose();
         picture.dispose();

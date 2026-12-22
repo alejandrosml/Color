@@ -327,7 +327,7 @@ void main() {
     expect(catalog.named('bureau').decor!.names, hasLength(14));
     expect(catalog.named('papier').decor!.names, hasLength(8));
     expect(catalog.named('mer').decor!.names, hasLength(16));
-    expect(catalog.named('espace').decor!.names, hasLength(14));
+    expect(catalog.named('espace').decor!.names, hasLength(18));
     expect(catalog.named('foret').decor!.names, hasLength(14));
     expect(catalog.named('campagne').decor!.names, hasLength(13));
     expect(catalog.named('ville').decor!.names, hasLength(11));

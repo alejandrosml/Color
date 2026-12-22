@@ -618,7 +618,7 @@ void main() {
       await saveWithCard(studio, gallery, 1);
       await blueTrait(studio);
       files.projects[_saved] = File(
-        'test/fixtures/project-open/unknown-version-8.edupaint',
+        'test/fixtures/project-open/unknown-version-9.edupaint',
       ).readAsBytesSync();
 
       await reopen(studio, _saved);
