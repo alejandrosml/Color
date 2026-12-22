@@ -28,6 +28,8 @@
   <Resources>
     <Resource Language="fr-FR" />
     <Resource Language="en-GB" />
+    <Resource Language="es-ES" />
+    <Resource Language="pt-PT" />
   </Resources>
   <Applications>
     <Application Id="Color" Executable="color.exe" EntryPoint="Windows.FullTrustApplication">

@@ -112,7 +112,7 @@ class StampArt {
   /// Name shown under the picture and announced to screen readers.
   String get label => isOwn
       ? tr('Mon tampon')
-      : (inEnglish ? _ownEnglish[key] : null) ??
+      : (appLanguage.value == AppLanguage.english ? _ownEnglish[key] : null) ??
             tr(
               frenchLabels[key] ?? '${key[0].toUpperCase()}${key.substring(1)}',
             );

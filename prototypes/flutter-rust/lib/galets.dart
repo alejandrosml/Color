@@ -1607,15 +1607,23 @@ class GaletTile extends StatelessWidget {
       children: [
         picture,
         const SizedBox(height: 5),
-        Text(
-          name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: galetText(
-            fontSize,
-            bold: selected,
-            color: selected ? studioGreen : studioInk,
+        // A long name is written a little smaller; only one that would be
+        // hard to read is cut.
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: (width - 8) * 1.35),
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: galetText(
+                fontSize,
+                bold: selected,
+                color: selected ? studioGreen : studioInk,
+              ),
+            ),
           ),
         ),
       ],

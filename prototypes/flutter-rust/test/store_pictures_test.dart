@@ -637,7 +637,7 @@ class _Pictures {
         await tap('textFont-$round');
         await tester.enterText(
           find.byKey(const Key('textField')),
-          inEnglish ? 'My garden' : 'Mon jardin',
+          appLanguage.value == AppLanguage.english ? 'My garden' : 'Mon jardin',
         );
         await tester.pumpAndSettle();
         await tap('confirmText');

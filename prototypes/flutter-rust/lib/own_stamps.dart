@@ -2,42 +2,17 @@
 // « Mes tampons » (Color 1.5): the stamps that a child makes of its own
 // drawings. The core draws one from a picture (own_stamp.rs) and each sheet
 // keeps the drawing of those posed on it: a sheet given to someone else, or
-// a stamp taken off this list, loses nothing. This file holds the drawings
-// of the session, by number, and the list that the child keeps, a small file
-// beside the options, tampons.json.
+// a stamp taken off this list, loses nothing. This file holds the list that
+// the child keeps, a small file beside the options, tampons.json.
 import 'dart:convert';
 import 'dart:io';
 
 import 'app_folders.dart';
 import 'language.dart';
 import 'recovery_location.dart';
+import 'stamp_drawings.dart';
 
-/// What the core calls a stamp that carries its own drawing: EP_OWN_STAMP.
-const ownStampParam = 0xffffffff;
-
-/// The longest drawing of such a stamp, in bytes: MAX_DRAWING_BYTES.
-const maxStampDrawing = 16384;
-
-/// The number of the first stamp of one's own, for this session: the numbers
-/// below are those of the catalogue.
-const firstOwnStamp = 1 << 24;
-
-final _drawings = <String>[];
-final _numbers = <String, int>{};
-
-/// The number that stands for [drawing] as long as Color is open: the same
-/// drawing always has the same.
-int ownStampNumber(String drawing) => _numbers.putIfAbsent(drawing, () {
-  _drawings.add(drawing);
-  return firstOwnStamp + _drawings.length - 1;
-});
-
-/// The drawing of the stamp [number], in the words of the catalogue of the
-/// core; null for a stamp of the catalogue, or one never seen.
-String? ownStampDrawing(int number) =>
-    number >= firstOwnStamp && number - firstOwnStamp < _drawings.length
-    ? _drawings[number - firstOwnStamp]
-    : null;
+export 'stamp_drawings.dart';
 
 /// One stamp of the list: its [drawing] and the [name], a number, that it
 /// keeps when others leave.

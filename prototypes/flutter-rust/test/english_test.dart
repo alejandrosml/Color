@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: MIT
-// The interface in English (Color 1.1): every sentence the code gives to
-// `tr` or `trf` has its English, nothing is left in the table that the code
-// no longer says, and the studio speaks English when it is asked to — by
-// the options, or by a device that prefers English.
+// The languages of the interface (Color 1.1, then Spanish and Portuguese in
+// 1.5): every sentence the code gives to `tr` or `trf` is in each table,
+// nothing is left there that the code no longer says, and the studio speaks
+// the language it is asked to — by the options, or by the device.
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:edupaint_flutter_study/drawing_ideas.dart';
 import 'package:edupaint_flutter_study/color_palette.dart';
 import 'package:edupaint_flutter_study/decor_motion.dart';
-import 'package:edupaint_flutter_study/english.dart';
 import 'package:edupaint_flutter_study/galets.dart';
 import 'package:edupaint_flutter_study/language.dart';
 import 'package:edupaint_flutter_study/new_sheet_dialog.dart';
@@ -147,38 +146,48 @@ List<String> frenchOfUniverse(Map<String, dynamic> universe) => [
 void main() {
   final available = Platform.environment['EDUPAINT_CORE_LIBRARY'] != null;
 
-  test('every sentence of the interface has its English, and no more', () {
+  test('every sentence of the interface is in each language, and no more', () {
     final used = <String>{};
     for (final file in Directory('lib').listSync()) {
       if (file is! File || !file.path.endsWith('.dart')) continue;
-      if (file.path.endsWith('english.dart') ||
-          file.path.endsWith('language.dart')) {
+      if (RegExp(r'(english|spanish|portuguese|language)\.dart$')
+          .hasMatch(file.path)) {
         continue;
       }
       used.addAll(sentencesOf(file.readAsStringSync()));
     }
     used.addAll(frenchOfValues());
     expect(used.length, greaterThan(500));
-    final missing = [
-      for (final french in used)
-        if (!englishWords.containsKey(french)) french,
-    ];
-    expect(missing, isEmpty, reason: 'sentences without their English');
-    final unused = [
-      for (final french in englishWords.keys)
-        if (!used.contains(french)) french,
-    ];
-    expect(unused, isEmpty, reason: 'English that the code no longer says');
-    // The same values to put in, the same spaces around.
     final placeholder = RegExp(r'\{\d\}');
-    for (final MapEntry(key: french, value: english) in englishWords.entries) {
-      Set<String> places(String text) => {
-        for (final match in placeholder.allMatches(text)) match[0]!,
-      };
-      expect(places(english), places(french), reason: french);
-      expect(english.trim().isNotEmpty, isTrue, reason: french);
-      expect(english.startsWith(' '), french.startsWith(' '), reason: french);
-      expect(english.endsWith(' '), french.endsWith(' '), reason: french);
+    for (final language in AppLanguage.values) {
+      if (language == AppLanguage.french) continue;
+      final words = wordsOf(language);
+      final missing = [
+        for (final french in used)
+          if (!words.containsKey(french)) french,
+      ];
+      expect(missing, isEmpty, reason: 'not said in ${language.name}');
+      final unused = [
+        for (final french in words.keys)
+          if (!used.contains(french)) french,
+      ];
+      expect(unused, isEmpty, reason: 'no longer said, ${language.name}');
+      // The same values to put in, the same spaces around.
+      for (final MapEntry(key: french, value: said) in words.entries) {
+        Set<String> places(String text) => {
+          for (final match in placeholder.allMatches(text)) match[0]!,
+        };
+        expect(places(said), places(french), reason: french);
+        expect(said.trim().isNotEmpty, isTrue, reason: french);
+        expect(said.startsWith(' '), french.startsWith(' '), reason: french);
+        expect(said.endsWith(' '), french.endsWith(' '), reason: french);
+      }
+    }
+    // Neither writes the spaces of French before a mark, nor its « ».
+    for (final language in [AppLanguage.spanish, AppLanguage.portuguese]) {
+      for (final said in wordsOf(language).values) {
+        expect(said, isNot(matches(RegExp(r' [:;!?»]|« '))));
+      }
     }
   });
 
@@ -189,11 +198,20 @@ void main() {
       AppLanguage.french,
     );
     expect(deviceLanguage(const [Locale('en', 'US')]), AppLanguage.english);
-    expect(deviceLanguage(const [Locale('es')]), AppLanguage.english);
+    expect(deviceLanguage(const [Locale('es', 'MX')]), AppLanguage.spanish);
+    expect(
+      deviceLanguage(const [Locale('it'), Locale('pt', 'BR'), Locale('en')]),
+      AppLanguage.portuguese,
+    );
+    expect(deviceLanguage(const [Locale('de')]), AppLanguage.english);
     expect(deviceLanguage(const []), AppLanguage.english);
     // In the tests the device is French; the options decide otherwise.
     expect(languageOf(LanguageChoice.device), AppLanguage.french);
     expect(languageOf(LanguageChoice.english), AppLanguage.english);
+    // Each one that can be chosen is one that Color speaks.
+    expect({
+      for (final choice in LanguageChoice.values) languageOf(choice),
+    }, AppLanguage.values.toSet());
     expect(
       StudioOptions.fromJson({'language': 'en'}).language,
       LanguageChoice.english,
@@ -223,6 +241,63 @@ void main() {
         'A local copy holds 3 elements. You can take it back and save it in '
         'a Color file.',
       );
+    } finally {
+      debugTouchFirstOverride = null;
+      appLanguage.value = AppLanguage.french;
+    }
+  });
+
+  test('a finger touches in Spanish and in Portuguese', () {
+    debugTouchFirstOverride = true;
+    try {
+      for (final (language, said) in [
+        (
+          AppLanguage.spanish,
+          [
+            'Toca un elemento para elegirlo. Tócalo otra vez para cogerlo, '
+                'muévete y toca para dejarlo.',
+            'Ahora toca más lejos, en diagonal: tu óvalo se pondrá entre tus '
+                'dos toques.',
+            'Un color que tocas lo cambia enseguida.',
+          ],
+        ),
+        (
+          AppLanguage.portuguese,
+          [
+            'Toca num elemento para o escolheres. Toca outra vez para pegares '
+                'nele, move e toca para o pousares.',
+            'Agora toca mais longe, na diagonal: a tua oval vai ficar entre '
+                'os teus dois toques.',
+            'Uma cor em que tocas muda-o logo.',
+          ],
+        ),
+      ]) {
+        appLanguage.value = language;
+        expect([
+          forTouch(
+            tr(
+              'Clique un élément pour le choisir. Clique-le encore pour le '
+              'prendre, bouge, puis clique pour le poser.',
+            ),
+          ),
+          forTouch(
+            tr(
+              'Clique maintenant plus loin, en biais : ton ovale se placera '
+              'entre tes deux clics. Échap enlève le petit cercle.',
+            ),
+          ),
+          forTouch(tr('Une couleur cliquée le change aussitôt.')),
+        ], said);
+        // Nothing of the mouse is left in what a finger reads.
+        for (final sentence in wordsOf(language).values) {
+          final shown = forTouch(sentence);
+          if (sentence.contains('doble clic') ||
+              sentence.contains('duplo clique')) {
+            continue;
+          }
+          expect(shown, isNot(matches(RegExp(r'\b([Hh]az clic|[Cc]lica\b)'))));
+        }
+      }
     } finally {
       debugTouchFirstOverride = null;
       appLanguage.value = AppLanguage.french;

@@ -76,6 +76,8 @@ class SystemVoice implements SpeakingVoice {
   static (int, String) _named(AppLanguage language) => switch (language) {
     AppLanguage.french => (0, 'fr-FR'),
     AppLanguage.english => (1, 'en-GB'),
+    AppLanguage.spanish => (2, 'es-ES'),
+    AppLanguage.portuguese => (3, 'pt-PT'),
   };
 
   @override

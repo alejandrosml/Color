@@ -12,9 +12,9 @@ import 'package:ffi/ffi.dart';
 
 import 'file_operation_cleanup_exception.dart';
 import 'object_look.dart';
-import 'own_stamps.dart';
 import 'bounded_project_reader.dart';
 import 'borrowed_isolate_job.dart';
+import 'stamp_drawings.dart';
 
 export 'object_look.dart';
 
@@ -4969,7 +4969,7 @@ void main(List<String> arguments) {
     );
     check(
       readsSvg
-          ? notices.startsWith('arrayref\n\n')
+          ? notices.startsWith('adler2\n\n')
           : notices.startsWith('Sons enregistrés\n\n'),
       'notices of the libraries of the core, and of its recordings',
     );
