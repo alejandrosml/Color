@@ -267,7 +267,10 @@ class _TextEntryDialogState extends State<TextEntryDialog> {
               style: TextStyle(
                 fontSize: 20,
                 fontFamily: _font == 0 ? null : textFonts[_font].family,
-                fontFamilyFallback: const [colorTextFontFamily],
+                fontFamilyFallback: [
+                  colorTextFontFamily,
+                  ...languagePack.fonts,
+                ],
               ),
               decoration: InputDecoration(
                 border: const OutlineInputBorder(),

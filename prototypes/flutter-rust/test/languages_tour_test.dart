@@ -19,10 +19,14 @@ import 'support/studio_driver.dart';
 /// The French sentences that [language] says otherwise, as what a text on
 /// the screen may be: their values are anything.
 List<RegExp> _frenchNotSaid(AppLanguage language) => [
-  for (final MapEntry(key: french, value: said) in wordsOf(language).entries)
-    // « Color », « {0}.zip », « Texte » in a sentence of two values: what is
-    // the same, or too short to be told from a value.
-    if (said != french && french.replaceAll(RegExp(r'\{\d\}'), '').length > 3)
+  for (final MapEntry(key: french, value: said) in language.pack.words.entries)
+    // « Color », « {0}.zip », « {0} {1}, {2}. »: what is the same, or too
+    // short to be told from a value.
+    if (said != french &&
+        french
+                .replaceAll(RegExp(r'\{\d\}|[^\p{L}]', unicode: true), '')
+                .length >
+            3)
       RegExp(
         '^${french.split(RegExp(r'\{\d\}')).map(RegExp.escape).join('.*')}\$',
         dotAll: true,

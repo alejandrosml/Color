@@ -173,7 +173,7 @@ void main() {
     studio.menu.onAbout!();
     await tester.pumpAndSettle();
     expect(find.textContaining('Les projets Color gardent'), findsOneWidget);
-    expect(find.textContaining('Mes dessins range'), findsNothing);
+    expect(find.textContaining('« Mes dessins » range'), findsNothing);
     await tester.tap(find.text('Revenir au dessin'));
     await tester.pumpAndSettle();
     await studio.tap('tool-stroke');

@@ -155,17 +155,17 @@ class SelectionToolbar extends StatelessWidget {
             child: Text(
               forTouch(
                 selectedKind == null
-                    ? tr('Clique un élément pour le choisir.')
+                    ? tr('Clique sur un élément pour le choisir.')
                     : carried
                     ? tr('Bouge pour le déplacer. Clique pour le poser.')
-                    : '${clickMoves ? tr('Clique-le pour le prendre.') : tr('Glisse pour déplacer.')} '
+                    : '${clickMoves ? tr('Clique dessus pour le prendre.') : tr('Glisse pour déplacer.')} '
                           '${selectedKind == VectorKind.text
                               ? tr('Modifier change les mots.')
                               : keepsOwnColours
                               ? tr('Ce tampon garde ses couleurs.')
                               : selectedKind == VectorKind.stamp
-                              ? tr('Clique une couleur pour le colorier.')
-                              : tr('Une couleur cliquée le change aussitôt.')}',
+                              ? tr('Clique sur une couleur pour le colorier.')
+                              : tr('Clique sur une couleur : il change aussitôt.')}',
               ),
               // Two lines at most: a longer sentence must not make the
               // row taller, and the sheet smaller, when an element is chosen.

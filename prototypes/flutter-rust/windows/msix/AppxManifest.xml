@@ -29,7 +29,16 @@
     <Resource Language="fr-FR" />
     <Resource Language="en-GB" />
     <Resource Language="es-ES" />
+    <Resource Language="de-DE" />
+    <Resource Language="it-IT" />
+    <Resource Language="nl-NL" />
+    <Resource Language="pt-BR" />
     <Resource Language="pt-PT" />
+    <Resource Language="ru-RU" />
+    <Resource Language="ja-JP" />
+    <Resource Language="ko-KR" />
+    <Resource Language="zh-Hans-CN" />
+    <Resource Language="zh-Hant-TW" />
   </Resources>
   <Applications>
     <Application Id="Color" Executable="color.exe" EntryPoint="Windows.FullTrustApplication">

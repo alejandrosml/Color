@@ -4961,7 +4961,7 @@ abstract class _StudioCore extends _StudioDocuments
             'Clique maintenant là où ta ligne doit s’arrêter. Échap enlève le petit cercle.',
           ),
           VectorKind.rectangle => tr(
-            'Clique maintenant le coin d’en face de ton rectangle. Échap enlève le petit cercle.',
+            'Clique maintenant sur le coin d’en face de ton rectangle. Échap enlève le petit cercle.',
           ),
           VectorKind.ellipse => tr(
             'Clique maintenant plus loin, en biais : ton ovale se placera entre tes deux clics. Échap enlève le petit cercle.',
@@ -4981,7 +4981,7 @@ abstract class _StudioCore extends _StudioDocuments
             'Clique pour commencer ton trait, bouge, puis clique pour l’arrêter. Tu peux aussi glisser.',
           ),
           StudioTool.select => tr(
-            'Clique un élément pour le choisir. Clique-le encore pour le prendre, bouge, puis clique pour le poser.',
+            'Clique sur un élément pour le choisir. Clique encore dessus pour le prendre, bouge, puis clique pour le poser.',
           ),
           _ => null,
         };

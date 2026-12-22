@@ -941,8 +941,9 @@ class HandsPainter extends CustomPainter {
     final text = TextPainter(
       text: TextSpan(
         text: name,
-        style: const TextStyle(
+        style: TextStyle(
           fontFamily: 'ColorAtkinson',
+          fontFamilyFallback: languagePack.fonts,
           fontSize: 18,
           fontWeight: FontWeight.w700,
           color: _white,

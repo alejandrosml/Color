@@ -863,7 +863,10 @@ int32_t ep_sound_play(uint32_t id);
  * (libspeechd.so.2, loaded at run time); on macOS, iOS and Android the
  * application speaks itself. Nothing leaves the device. One thread of the
  * core owns the voice until the process ends. `language`: 0 French,
- * 1 English, 2 Spanish, 3 Portuguese. Any thread may call these functions. */
+ * 1 English, 2 Spanish, 3 Portuguese of Portugal, 4 German, 5 Italian,
+ * 6 Dutch, 7 Portuguese of Brazil, 8 Russian, 9 Japanese, 10 Korean,
+ * 11 Chinese in simplified characters, 12 in traditional ones. Any thread
+ * may call these functions. */
 /* 0 a voice says this language, 1 the core has no voice on this system: ask
  * the application's own, 2 no voice for it, -1 unknown language. The first
  * call opens the voice, which can take seconds: never from the thread of the

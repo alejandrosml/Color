@@ -384,7 +384,7 @@ void main() {
       await studio.click(studio.at(box.center.dx, box.center.dy));
       expect(find.byKey(const Key('galetSelection')), findsNothing);
       await studio.click(studio.at(crossing.dx, crossing.dy));
-      expect(find.text('Clique un élément pour le choisir.'), findsNothing);
+      expect(find.text('Clique sur un élément pour le choisir.'), findsNothing);
       // The page has no layer of its own to receive an element.
       await tester.tap(find.byKey(const Key('selectionOrder')));
       await tester.pumpAndSettle();

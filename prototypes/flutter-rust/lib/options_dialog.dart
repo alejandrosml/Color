@@ -398,15 +398,15 @@ class _OptionsDialogState extends State<OptionsDialog> {
                 for (final choice in LanguageChoice.values)
                   ChoiceChip(
                     key: Key('language-${choice.key}'),
-                    label: Text(switch (choice) {
-                      LanguageChoice.device => tr('Celle de l’appareil'),
-                      // Each language named in itself.
-                      LanguageChoice.french => 'Français',
-                      LanguageChoice.english => 'English',
-                      LanguageChoice.spanish => 'Español',
-                      LanguageChoice.portuguese => 'Português',
-                    }),
-                    labelStyle: const TextStyle(fontSize: 15),
+                    // Each language named in itself.
+                    label: Text(
+                      choice.language?.ownName ?? tr('Celle de l’appareil'),
+                      locale: choice.language?.locale,
+                    ),
+                    labelStyle: TextStyle(
+                      fontSize: 15,
+                      fontFamilyFallback: choice.language?.pack.fonts,
+                    ),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
                       vertical: 10,
@@ -635,7 +635,7 @@ class _OptionsDialogState extends State<OptionsDialog> {
               key: const Key('optionScreenKeyboard'),
               title: tr('Clavier à l’écran'),
               subtitle: forTouch(
-                tr('Des touches à cliquer pour écrire un texte.'),
+                tr('Des touches à l’écran, pour écrire un texte en cliquant.'),
               ),
               value: options.screenKeyboard,
               onChanged: (value) =>

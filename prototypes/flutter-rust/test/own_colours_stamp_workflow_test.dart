@@ -115,7 +115,7 @@ void main() {
         );
         expect(
           find.text(
-            'Glisse pour déplacer. Clique une couleur pour le colorier.',
+            'Glisse pour déplacer. Clique sur une couleur pour le colorier.',
           ),
           findsNothing,
         );
@@ -167,7 +167,7 @@ void main() {
       try {
         expect(
           find.text(
-            'Glisse pour déplacer. Clique une couleur pour le colorier.',
+            'Glisse pour déplacer. Clique sur une couleur pour le colorier.',
           ),
           findsOneWidget,
         );

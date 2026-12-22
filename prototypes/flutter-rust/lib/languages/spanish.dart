@@ -1,10 +1,158 @@
 // SPDX-License-Identifier: MIT
-// The interface of Color in Spanish (Color 1.5): each sentence of the
-// interface, as the code writes it in French, and what it says in Spanish,
-// said to a child: « tú ». The test of the languages holds this table to that
-// of the English.
+// The interface of Color in Spanish (Color 1.5), said to a child: « tú ».
+// Words checked in the dictionaries of the Real Academia Española; none that
+// is rude in a part of the Spanish-speaking world (« coger »).
+import 'language_pack.dart';
 
-const spanishWords = <String, String>{
+const spanishPack = LanguagePack(
+  words: _words,
+  undo: 'Deshacer',
+  thisComputer: 'este ordenador',
+  thisDevice: 'este dispositivo',
+  elements: _elements,
+  monthTitle: _monthTitle,
+  savedMoment: _savedMoment,
+  touchWords: _touchWords,
+  keyboard: _keyboard,
+  legalese: _legalese,
+  privacyPolicy: _privacyPolicy,
+);
+
+String _elements(int count) => '$count elemento${count == 1 ? '' : 's'}';
+
+const _months = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
+
+String _monthTitle(DateTime moment) {
+  final month = _months[moment.month - 1];
+  return '${month[0].toUpperCase()}${month.substring(1)} de ${moment.year}';
+}
+
+// « hoy a las 14:05 », « ayer a la 1:30 », « el 1 de octubre a las 8:00 »,
+// « el 3 de mayo de 2025 a las 9:15 ».
+String _savedMoment(
+  DateTime moment, {
+  required bool? today,
+  required bool thisYear,
+}) {
+  final hour = '${moment.hour == 1 ? 'a la' : 'a las'}\u00a0${clockOf(moment)}';
+  if (today != null) return today ? 'hoy $hour' : 'ayer $hour';
+  final year = thisYear ? '' : ' de ${moment.year}';
+  return 'el ${moment.day}\u00a0de ${_months[moment.month - 1]}$year $hour';
+}
+
+const _touchWords = [
+  ('Haz clic en él para agarrarlo', 'Tócalo para agarrarlo'),
+  ('Haz clic otra vez para agarrarlo', 'Tócalo otra vez para agarrarlo'),
+  ('Haz clic otra vez en', 'Toca otra vez'),
+  ('Haz doble clic en', 'Toca dos veces'),
+  ('Haz clic en', 'Toca'),
+  ('haz clic en', 'toca'),
+  ('Haz clic', 'Toca'),
+  ('haz clic', 'toca'),
+  ('Mueve el puntero', 'Mueve el dedo'),
+  ('mueve el puntero', 'mueve el dedo'),
+  ('haciendo clic', 'con el dedo'),
+  ('dos clics', 'dos toques'),
+  ('Un clic', 'Un toque'),
+  ('otro clic', 'otro toque'),
+  ('Ratón o lápiz', 'Dedo o lápiz'),
+];
+
+const _keyboard = KeyboardPlan(
+  // The marks that open a question and a joy are among the signs.
+  letters: ['qwertyuiop', 'asdfghjklñ', 'zxcvbnm-.,'],
+  accents: ['áéíóúüñç«»', 'àèìòùâêîôû', 'ãõäëïöœæ…’'],
+  signs: ['1234567890', '¿?¡!:;()+=', '♥★-×÷€%"/@'],
+  names: {
+    '’': 'apóstrofo',
+    '-': 'guion',
+    '.': 'punto',
+    ',': 'coma',
+    '¿': 'abre interrogación',
+    '?': 'cierra interrogación',
+    '¡': 'abre exclamación',
+    '!': 'cierra exclamación',
+    ':': 'dos puntos',
+    ';': 'punto y coma',
+    '(': 'abre paréntesis',
+    ')': 'cierra paréntesis',
+    '+': 'más',
+    '=': 'igual',
+    '♥': 'corazón',
+    '★': 'estrella',
+    '«': 'abre comillas',
+    '»': 'cierra comillas',
+    '…': 'puntos suspensivos',
+    '×': 'multiplicado por',
+    '÷': 'dividido entre',
+    '€': 'euro',
+    '%': 'por ciento',
+    '"': 'comillas rectas',
+    '/': 'barra',
+    '@': 'arroba',
+  },
+);
+
+const _legalese =
+    'Color es un programa libre, publicado con la licencia MIT: cualquiera '
+    'puede usarlo, copiarlo, cambiarlo y regalarlo, siempre que conserve el '
+    'nombre de su autor y esta licencia. Se entrega sin ninguna '
+    'garantía.\n\n'
+    'Debajo, la licencia de Color y después las de aquello con lo que está '
+    'hecho: Flutter y sus paquetes, los sonidos grabados, las letras de los '
+    'textos.';
+
+const _privacyPolicy =
+    'Color no recoge ningún dato. No pide cuenta, ni nombre, ni dirección, y '
+    'no se conecta nunca a Internet: nada de lo que hace el niño sale del '
+    'dispositivo.\n\n'
+    'Lo que Color guarda, y dónde. Los dibujos que guardas: en un ordenador, '
+    'donde tú eliges ponerlos; en una tableta o un teléfono, en la carpeta de '
+    'Color de este dispositivo, que un adulto también puede abrir con la app '
+    'Archivos del iPhone y del iPad. En la carpeta privada de Color: una '
+    'pequeña imagen y una copia de cada dibujo guardado, con el momento en que '
+    'se guardó, para «Mis dibujos»; una copia de seguridad del dibujo en '
+    'curso, para recuperarlo después de una interrupción; las opciones '
+    'elegidas, los últimos colores elegidos y los sellos que el niño ha hecho '
+    'con sus dibujos. Nada de todo esto se envía a nadie: ni al autor de '
+    'Color, ni a Apple, ni a Google, ni a ningún otro servicio.\n\n'
+    'Sin publicidad, sin medición de audiencia, sin seguimiento y sin ninguna '
+    'biblioteca de terceros que lo haga. Color no pide permiso para leer nada '
+    'más que los archivos que tú mismo abres. Para saber si el bote de pintura '
+    'puede cerrar los huecos pequeños, Color lee en el dispositivo el país que '
+    'este indica (su región, su zona horaria, la tienda, la tarjeta SIM y la '
+    'red móvil): ese país ni se guarda ni se envía. Del mismo modo, para la '
+    'luz del decorado de la mesa y su reloj, Color lee la hora del '
+    'dispositivo: ni se guarda ni se envía.\n\n'
+    'Imprimir. Cuando imprimes, la imagen del dibujo va a la impresora que '
+    'eliges, a través del sistema del dispositivo.\n\n'
+    'Borrar. Quitar una tarjeta de «Mis dibujos» borra su copia; en una '
+    'tableta o un teléfono, el dibujo quitado no se borra, espera en «Dibujos '
+    'quitados». Eliminar Color del dispositivo borra toda su carpeta privada '
+    '— en una tableta o un teléfono, también los dibujos guardados. Los '
+    'archivos que has guardado o exportado en otro sitio siguen siendo '
+    'tuyos.\n\n'
+    'Los niños. Color está hecho para ellos: no recoge nada sobre ellos, ni '
+    'sobre nadie.\n\n'
+    'Esta política puede cambiar con una nueva versión de Color; siempre se '
+    'puede leer aquí, en «Acerca de». Última actualización: 22 de diciembre '
+    'de 2026.';
+
+// dart format off
+const _words = <String, String>{
   'Combien font {0} fois {1} ?': '¿Cuánto es {0} por {1}?',
   'Pour les adultes': 'Para los adultos',
   'Les options sont réservées aux adultes. Pour entrer, donne le résultat :': 'Las opciones son solo para adultos. Para entrar, da el resultado:',
@@ -139,17 +287,17 @@ const spanishWords = <String, String>{
   'Revoir ton dessin': 'Volver a ver tu dibujo',
   'Ton dessin se refait tout seul sous tes yeux, élément par élément, de celui du dessous à celui du dessus. Il ne change pas.': 'Tu dibujo se rehace solo ante tus ojos, elemento a elemento, del de más abajo al de más arriba. No cambia.',
   'Imprimer': 'Imprimir',
-  'Ouvre la fenêtre d’impression de ton ordinateur, avec ton dessin sur une page. Rien ne s’imprime avant que tu le confirmes là.': 'Abre la ventana de impresión de tu ordenador, con tu dibujo en una página. No se imprime nada antes de que lo confirmes ahí.',
+  'Ouvre la fenêtre d’impression de ton ordinateur, avec ton dessin sur une page. Rien ne s’imprime avant que tu le confirmes là.': 'Abre la ventana de impresión de tu ordenador, con tu dibujo en una página. No se imprime nada hasta que lo confirmes ahí.',
   'Options': 'Opciones',
   'Avec le clavier': 'Con el teclado',
   '1 à {0}': '1 a {0}',
-  'Choisir un outil, dans leur ordre.': 'Elegir una herramienta, en su orden.',
+  'Choisir un outil, dans leur ordre.': 'Elegir una herramienta, por orden.',
   'Annuler le dernier geste.': 'Deshacer el último gesto.',
   'Maj + {0} + Z': 'Mayús + {0} + Z',
   'Rétablir le geste annulé.': 'Rehacer el gesto deshecho.',
   'Enregistrer ton projet.': 'Guardar tu proyecto.',
   'Ouvrir un projet.': 'Abrir un proyecto.',
-  'Prendre une nouvelle feuille.': 'Coger una hoja nueva.',
+  'Prendre une nouvelle feuille.': 'Empezar una hoja nueva.',
   'Imprimer ton dessin.': 'Imprimir tu dibujo.',
   'Copier l’élément choisi.': 'Copiar el elemento elegido.',
   'Flèches': 'Flechas',
@@ -190,7 +338,7 @@ const spanishWords = <String, String>{
   'Cet élément n’a pas pu être tourné.': 'Este elemento no se ha podido girar.',
   'Une image couvre toute la feuille. Touche un élément pour le colorier.': 'Una imagen cubre toda la hoja. Toca un elemento para colorearlo.',
   'Ce tampon garde ses couleurs.': 'Este sello conserva sus colores.',
-  'Clique sur un élément de ton dessin pour reprendre sa couleur.': 'Haz clic en un elemento de tu dibujo para coger su color.',
+  'Clique sur un élément de ton dessin pour reprendre sa couleur.': 'Haz clic en un elemento de tu dibujo para tomar su color.',
   'Cet élément ne peut pas être plus grand sur cette feuille.': 'Este elemento no puede ser más grande en esta hoja.',
   'Cet élément ne peut pas être plus petit.': 'Este elemento no puede ser más pequeño.',
   'Ce texte n’a pas pu être posé.': 'Este texto no se ha podido poner.',
@@ -229,7 +377,7 @@ const spanishWords = <String, String>{
   'Préparation de ton projet…': 'Preparando tu proyecto…',
   'Le projet est enregistré. L’ancienne copie de récupération n’a pas pu être retirée.': 'El proyecto está guardado. La copia de recuperación antigua no se ha podido quitar.',
   'Enregistrement non terminé. Le dessin reste ouvert.': 'No se ha terminado de guardar. El dibujo sigue abierto.',
-  'Ce dossier est celui où Color range ses propres copies. Choisis un autre endroit pour ton dessin.': 'Esta carpeta es la de las copias propias de Color. Elige otro sitio para tu dibujo.',
+  'Ce dossier est celui où Color range ses propres copies. Choisis un autre endroit pour ton dessin.': 'En esta carpeta guarda Color sus propias copias. Elige otro sitio para tu dibujo.',
   'Ce dessin vient d’un dossier que Color vide lui-même : il n’est pas encore rangé. Enregistrer te demandera où le mettre.': 'Este dibujo viene de una carpeta que Color vacía por sí mismo: todavía no está en su sitio. Al guardar, te preguntará dónde ponerlo.',
   'Dessin repris de la galerie, tel qu’il était {0} · Enregistrer te demandera où le ranger.': 'Dibujo retomado de la galería, tal como estaba {0} · Al guardar, te preguntará dónde ponerlo.',
   'Dessin repris de la galerie, tel qu’il était {0}.': 'Dibujo retomado de la galería, tal como estaba {0}.',
@@ -261,18 +409,18 @@ const spanishWords = <String, String>{
   'Revoir': 'Volver a ver',
   'Toute la feuille': 'Toda la hoja',
   'À propos': 'Acerca de',
-  'Clique sur une couleur de ton dessin pour la reprendre. Échap garde ta couleur.': 'Haz clic en un color de tu dibujo para cogerlo. Esc conserva tu color.',
-  'Bouge pour dessiner. Clique pour arrêter ton trait. Échap l’enlève.': 'Muévete para dibujar. Haz clic para parar tu trazo. Esc lo quita.',
-  'Bouge pour déplacer l’élément. Clique pour le poser.': 'Muévete para mover el elemento. Haz clic para dejarlo.',
-  'Bouge pour déplacer la feuille. Clique pour la lâcher.': 'Muévete para mover la hoja. Haz clic para soltarla.',
-  'Clique pour prendre la feuille, bouge, puis clique pour la lâcher. Les boutons + et − rapprochent ou éloignent ton dessin.': 'Haz clic para coger la hoja, muévete y haz clic para soltarla. Los botones + y − acercan o alejan tu dibujo.',
+  'Clique sur une couleur de ton dessin pour la reprendre. Échap garde ta couleur.': 'Haz clic en un color de tu dibujo para tomarlo. Esc conserva tu color.',
+  'Bouge pour dessiner. Clique pour arrêter ton trait. Échap l’enlève.': 'Mueve el puntero para dibujar. Haz clic para parar tu trazo. Esc lo quita.',
+  'Bouge pour déplacer l’élément. Clique pour le poser.': 'Mueve el puntero para llevar el elemento. Haz clic para dejarlo.',
+  'Bouge pour déplacer la feuille. Clique pour la lâcher.': 'Mueve el puntero para mover la hoja. Haz clic para soltarla.',
+  'Clique pour prendre la feuille, bouge, puis clique pour la lâcher. Les boutons + et − rapprochent ou éloignent ton dessin.': 'Haz clic para agarrar la hoja, mueve el puntero y haz clic para soltarla. Los botones + y − acercan o alejan tu dibujo.',
   'Glisse pour déplacer la feuille. Les boutons + et − rapprochent ou éloignent ton dessin.': 'Arrastra para mover la hoja. Los botones + y − acercan o alejan tu dibujo.',
   'Clique maintenant là où ta ligne doit s’arrêter. Échap enlève le petit cercle.': 'Ahora haz clic donde tu línea debe terminar. Esc quita el circulito.',
-  'Clique maintenant le coin d’en face de ton rectangle. Échap enlève le petit cercle.': 'Ahora haz clic en la esquina de enfrente de tu rectángulo. Esc quita el circulito.',
+  'Clique maintenant sur le coin d’en face de ton rectangle. Échap enlève le petit cercle.': 'Ahora haz clic en la esquina de enfrente de tu rectángulo. Esc quita el circulito.',
   'Clique maintenant plus loin, en biais : ton ovale se placera entre tes deux clics. Échap enlève le petit cercle.': 'Ahora haz clic más lejos, en diagonal: tu óvalo se pondrá entre tus dos clics. Esc quita el circulito.',
   'Clique maintenant plus loin, en biais : ta forme se placera entre tes deux clics. Échap enlève le petit cercle.': 'Ahora haz clic más lejos, en diagonal: tu forma se pondrá entre tus dos clics. Esc quita el circulito.',
-  'Clique pour commencer ton trait, bouge, puis clique pour l’arrêter. Tu peux aussi glisser.': 'Haz clic para empezar tu trazo, muévete y haz clic para pararlo. También puedes arrastrar.',
-  'Clique un élément pour le choisir. Clique-le encore pour le prendre, bouge, puis clique pour le poser.': 'Haz clic en un elemento para elegirlo. Haz clic otra vez para cogerlo, muévete y haz clic para dejarlo.',
+  'Clique pour commencer ton trait, bouge, puis clique pour l’arrêter. Tu peux aussi glisser.': 'Haz clic para empezar tu trazo, mueve el puntero y haz clic para pararlo. También puedes arrastrar.',
+  'Clique sur un élément pour le choisir. Clique encore dessus pour le prendre, bouge, puis clique pour le poser.': 'Haz clic en un elemento para elegirlo. Haz clic otra vez para agarrarlo, mueve el puntero y haz clic para dejarlo.',
   'Feuille de dessin {0} par {1} unités. Souris ou stylet.': 'Hoja de dibujo de {0} por {1} unidades. Ratón o lápiz.',
   'du tampon': 'del sello',
   'de la gomme': 'de la goma',
@@ -321,7 +469,7 @@ const spanishWords = <String, String>{
   'Commencer': 'Empezar',
   'Pour sortir, un adulte garde le doigt sur le cadenas.': 'Para salir, un adulto mantiene el dedo en el candado.',
   'Feuille à gribouiller': 'Hoja para hacer garabatos',
-  'Sortir du mode gribouille : garder le doigt appuyé': 'Salir del modo garabatos: mantener el dedo apretado',
+  'Sortir du mode gribouille : garder le doigt appuyé': 'Salir del modo garabatos: mantener pulsado',
   'Bonjour ! Maintenant, je dis le nom des boutons.': '¡Hola! Ahora digo el nombre de los botones.',
   'Pour qui ne lit pas encore : la voix de l’appareil dit le nom des boutons et des couleurs, le conseil de l’outil, les questions et les fiches du décor. Rien ne sort de l’appareil.': 'Para quien todavía no lee: la voz del dispositivo dice el nombre de los botones y de los colores, el consejo de la herramienta, las preguntas y las fichas del decorado. Nada sale del dispositivo.',
   'Cet appareil n’a pas de voix pour cette langue. On en ajoute une dans ses réglages, puis on rallume cette option.': 'Este dispositivo no tiene voz para este idioma. Se añade una en sus ajustes y después se vuelve a activar esta opción.',
@@ -331,7 +479,7 @@ const spanishWords = <String, String>{
   'Dessiner sans tenir le bouton': 'Dibujar sin mantener el botón',
   'Un clic commence, un autre clic arrête : pour tracer au pinceau, pour déplacer un élément ou la feuille.': 'Un clic empieza, otro clic para: para trazar con el pincel, para mover un elemento o la hoja.',
   'Cliquer en s’arrêtant': 'Hacer clic al detenerse',
-  'Le pointeur clique tout seul quand il reste sur un bouton ou sur la feuille : pour une commande oculaire, une souris de tête, une main qui ne peut pas appuyer. À côté, il se repose. Il faut une souris, ou ce qui en tient lieu.': 'El puntero hace clic solo cuando se queda sobre un botón o sobre la hoja: para un control ocular, un ratón de cabeza, una mano que no puede apretar. Al lado, descansa. Hace falta un ratón, o algo que haga sus veces.',
+  'Le pointeur clique tout seul quand il reste sur un bouton ou sur la feuille : pour une commande oculaire, une souris de tête, une main qui ne peut pas appuyer. À côté, il se repose. Il faut une souris, ou ce qui en tient lieu.': 'El puntero hace clic solo cuando se queda sobre un botón o sobre la hoja: para un control ocular, un ratón de cabeza, una mano que no puede pulsar. Al lado, descansa. Hace falta un ratón, o algo que haga sus veces.',
   'Non': 'No',
   'Une seconde': 'Un segundo',
   'Longtemps': 'Mucho tiempo',
@@ -346,19 +494,19 @@ const spanishWords = <String, String>{
   'Rapide': 'Rápido',
   'La feuille': 'La hoja',
   'Trait tranquille': 'Trazo tranquilo',
-  'Le pinceau suit le pointeur au bout d’une petite ficelle : une main qui tremble trace un trait calme.': 'El pincel sigue al puntero al final de un cordelito: una mano que tiembla traza un trazo sereno.',
-  'Régler le toucher': 'Ajustar el tacto',
+  'Le pinceau suit le pointeur au bout d’une petite ficelle : une main qui tremble trace un trait calme.': 'El pincel sigue al puntero al final de un cordelito: una mano que tiembla dibuja un trazo sereno.',
+  'Régler le toucher': 'Ajustar el toque',
   'Trois cibles à toucher du doigt : si le doigt tombe toujours un peu à côté, ses traits sont décalés d’autant.': 'Tres dianas que tocar con el dedo: si el dedo cae siempre un poco al lado, sus trazos se desplazan lo mismo.',
   'Les traits du doigt sont décalés de {0} et {1} points.': 'Los trazos del dedo se desplazan {0} y {1} puntos.',
   'Régler': 'Ajustar',
   'Pointeur au clavier ou à la manette': 'Puntero con el teclado o el mando',
-  'Les flèches déplacent un pointeur sur la feuille ; Entrée, ou le bouton A d’une manette, appuie puis relâche : pour dessiner, poser, choisir.': 'Las flechas mueven un puntero sobre la hoja; Intro, o el botón A de un mando, aprieta y suelta: para dibujar, poner, elegir.',
+  'Les flèches déplacent un pointeur sur la feuille ; Entrée, ou le bouton A d’une manette, appuie puis relâche : pour dessiner, poser, choisir.': 'Las flechas mueven un puntero sobre la hoja; Intro, o el botón A de un mando, pulsa y suelta: para dibujar, poner, elegir.',
   'Clavier à l’écran': 'Teclado en pantalla',
-  'Des touches à cliquer pour écrire un texte.': 'Teclas en las que hacer clic para escribir un texto.',
+  'Des touches à l’écran, pour écrire un texte en cliquant.': 'Teclas en pantalla, para escribir un texto haciendo clic.',
   'Pour l’adulte': 'Para el adulto',
   'Protéger les options par un calcul': 'Proteger las opciones con una cuenta',
   'Une multiplication à résoudre avant d’ouvrir les options : les plus petits n’y entrent pas par hasard.': 'Una multiplicación que resolver antes de abrir las opciones: así los más pequeños no entran por casualidad.',
-  'Ces choix n’ont pas pu être gardés sur cet ordinateur : ils valent jusqu’à la fermeture de Color.': 'Estas elecciones no se han podido guardar en este ordenador: valen hasta que se cierre Color.',
+  'Ces choix n’ont pas pu être gardés sur cet ordinateur : ils valent jusqu’à la fermeture de Color.': 'Estos ajustes no se han podido guardar en este ordenador: valen hasta que se cierre Color.',
   'Fermer': 'Cerrar',
   'Fermer le menu': 'Cerrar el menú',
   'Ton dessin se refait tout seul': 'Tu dibujo se hace solo',
@@ -367,7 +515,6 @@ const spanishWords = <String, String>{
   'Ton dessin est fini.': 'Tu dibujo está terminado.',
   'Ta feuille est encore vide : il n’y a rien à refaire.': 'Tu hoja todavía está vacía: no hay nada que rehacer.',
   'Tu n’as encore rien colorié ni dessiné sur ta page : il n’y a rien à refaire.': 'Todavía no has coloreado ni dibujado nada en tu página: no hay nada que rehacer.',
-  'Clavier à cliquer': 'Teclado para hacer clic',
   'Majuscule pour la prochaine lettre': 'Mayúscula para la próxima letra',
   'Les lettres': 'Las letras',
   'Les lettres accentuées': 'Las letras con acento',
@@ -501,7 +648,7 @@ const spanishWords = <String, String>{
   'Chêne': 'Roble',
   'Cèpe': 'Boleto',
   'Grosse pomme': 'Manzana grande',
-  'Petite voiture': 'Cochecito',
+  'Petite voiture': 'Coche pequeño',
   'Voilier': 'Velero',
   'Fusée spatiale': 'Cohete espacial',
   'Maison fleurie': 'Casa con flores',
@@ -528,7 +675,7 @@ const spanishWords = <String, String>{
   'Le tampon n’a pas pu être préparé.': 'El sello no se ha podido preparar.',
   'Ton papier': 'Tu papel',
   'Papier': 'Papel',
-  'Carreaux': 'Cuadros',
+  'Carreaux': 'Cuadrícula',
   'Lignes': 'Líneas',
   'Points': 'Puntos',
   'Musique': 'Música',
@@ -542,13 +689,13 @@ const spanishWords = <String, String>{
   'Rosace': 'Rosetón',
   'Tourbillon': 'Remolino',
   'Copier': 'Copiar',
-  'Clique un élément pour le choisir.': 'Haz clic en un elemento para elegirlo.',
-  'Bouge pour le déplacer. Clique pour le poser.': 'Muévete para moverlo. Haz clic para dejarlo.',
-  'Clique-le pour le prendre.': 'Haz clic en él para cogerlo.',
+  'Clique sur un élément pour le choisir.': 'Haz clic en un elemento para elegirlo.',
+  'Bouge pour le déplacer. Clique pour le poser.': 'Mueve el puntero para llevarlo. Haz clic para dejarlo.',
+  'Clique dessus pour le prendre.': 'Haz clic en él para agarrarlo.',
   'Glisse pour déplacer.': 'Arrastra para moverlo.',
-  'Modifier change les mots.': 'Cambiar cambia las palabras.',
-  'Clique une couleur pour le colorier.': 'Haz clic en un color para colorearlo.',
-  'Une couleur cliquée le change aussitôt.': 'Un color en el que haces clic lo cambia enseguida.',
+  'Modifier change les mots.': 'Con Cambiar, cambias las palabras.',
+  'Clique sur une couleur pour le colorier.': 'Haz clic en un color para colorearlo.',
+  'Clique sur une couleur : il change aussitôt.': 'Haz clic en un color: cambia enseguida.',
   'Ordre des éléments': 'Orden de los elementos',
   'Tout devant': 'Delante de todo',
   'Tout derrière': 'Detrás de todo',
@@ -606,10 +753,10 @@ const spanishWords = <String, String>{
   'Un dessin que tu peux retrouver.': 'Un dibujo que puedes volver a encontrar.',
   'Les projets Color gardent les traits, les formes, les textes, les tampons, les calques, les couleurs, la taille et la couleur de la feuille et les images de fond.\n\nEnregistrer permet de reprendre le projet. {0}Une copie locale prépare la récupération après une interruption ; elle ne remplace pas ton fichier enregistré.\n\n{1}{2}{3}': 'Los proyectos de Color conservan los trazos, las formas, los textos, los sellos, las capas, los colores, el tamaño y el color de la hoja y las imágenes de fondo.\n\nGuardar permite retomar el proyecto. {0}Una copia local prepara la recuperación después de una interrupción; no sustituye a tu archivo guardado.\n\n{1}{2}{3}',
   'Exporter crée une image PNG ou SVG pour partager ton dessin. ': 'Exportar crea una imagen PNG o SVG para compartir tu dibujo. ',
-  'Mes dessins range, dans le dossier de Color sur {0}, une petite image et une copie de chaque dessin enregistré. Retirer une carte les enlève ; ton fichier enregistré reste à sa place.\n\n': 'Mis dibujos guarda, en la carpeta de Color en {0}, una pequeña imagen y una copia de cada dibujo guardado. Quitar una tarjeta las elimina; tu archivo guardado se queda en su sitio.\n\n',
-  'Mes dessins montre tous les dessins enregistrés dans le dossier de Color sur {0}. Un dessin retiré n’est pas effacé : il reste dans « Dessins retirés ».{1}\n\n': 'Mis dibujos muestra todos los dibujos guardados en la carpeta de Color en {0}. Un dibujo quitado no se borra: se queda en «Dibujos quitados».{1}\n\n',
+  '« Mes dessins » range, dans le dossier de Color sur {0}, une petite image et une copie de chaque dessin enregistré. Retirer une carte les enlève ; ton fichier enregistré reste à sa place.\n\n': '«Mis dibujos» guarda, en la carpeta de Color en {0}, una imagen pequeña y una copia de cada dibujo guardado. Quitar una tarjeta las elimina; tu archivo guardado se queda en su sitio.\n\n',
+  '« Mes dessins » montre tous les dessins enregistrés dans le dossier de Color sur {0}. Un dessin retiré n’est pas effacé : il reste dans « Dessins retirés ».{1}\n\n': '«Mis dibujos» muestra todos los dibujos guardados en la carpeta de Color en {0}. Un dibujo quitado no se borra: se queda en «Dibujos quitados».{1}\n\n',
   ' Un adulte les trouve aussi dans l’app Fichiers, dans le dossier Color.': ' Un adulto los encuentra también en la app Archivos, en la carpeta Color.',
-  'Tu peux dessiner sur une image PNG ou JPEG. Son fond reste fixe. ': 'Puedes dibujar sobre una imagen PNG o JPEG. Su fondo no se mueve. ',
+  'Tu peux dessiner sur une image PNG ou JPEG. Son fond reste fixe. ': 'Puedes dibujar sobre una imagen PNG o JPEG. Se queda fija debajo. ',
   'Un calque caché reste dans le projet, mais pas dans les images exportées. ': 'Una capa escondida sigue en el proyecto, pero no en las imágenes exportadas. ',
   'Color {0}': 'Color {0}',
   '{0} · licence MIT': '{0} · licencia MIT',
@@ -621,9 +768,9 @@ const spanishWords = <String, String>{
   'Pinceau': 'Pincel',
   'Choisis ta couleur et dessine librement. Annuler est là si tu changes d’idée !': 'Elige tu color y dibuja con libertad. ¡Deshacer está ahí si cambias de idea!',
   'Ligne': 'Línea',
-  'Glisse du début au bout de ta ligne, ou clique le début puis clique le bout. Maj aide à la garder droite.': 'Arrastra del principio al final de tu línea, o haz clic en el principio y luego en el final. Mayús ayuda a mantenerla recta.',
+  'Glisse du début au bout de ta ligne, ou clique sur le début puis clique sur le bout. Maj aide à la garder droite.': 'Arrastra del principio al final de tu línea, o haz clic en el principio y luego en el final. Mayús ayuda a mantenerla recta.',
   'Rectangle': 'Rectángulo',
-  'Glisse pour créer un rectangle, ou clique un coin puis le coin d’en face. Avec la touche Maj, il devient un carré !': 'Arrastra para crear un rectángulo, o haz clic en una esquina y luego en la de enfrente. ¡Con la tecla Mayús, se convierte en un cuadrado!',
+  'Glisse pour créer un rectangle, ou clique sur un coin puis clique sur celui d’en face. Avec la touche Maj, il devient un carré !': 'Arrastra para crear un rectángulo, o haz clic en una esquina y luego en la de enfrente. ¡Con la tecla Mayús, se convierte en un cuadrado!',
   'Ovale': 'Óvalo',
   'Glisse pour créer un ovale, ou clique deux fois, en biais : il se place entre tes deux clics. Avec la touche Maj, il devient un cercle !': 'Arrastra para crear un óvalo, o haz clic dos veces, en diagonal: se pone entre tus dos clics. ¡Con la tecla Mayús, se convierte en un círculo!',
   'Texte': 'Texto',
@@ -634,13 +781,13 @@ const spanishWords = <String, String>{
   'Gomme': 'Goma',
   'Frotte là où tu veux effacer : la gomme efface tout ce qui est peint là, sur tous les calques. Choisis sa taille près des couleurs. Annuler fait tout revenir.': 'Frota donde quieras borrar: la goma borra todo lo que hay pintado ahí, en todas las capas. Elige su tamaño cerca de los colores. Deshacer lo hace volver todo.',
   'Choisir': 'Elegir',
-  'Clique un élément, puis glisse pour le déplacer. Clique une couleur ou change l’épaisseur : il change aussitôt. Échap annule le déplacement.': 'Haz clic en un elemento y arrástralo para moverlo. Haz clic en un color o cambia el grosor: cambia enseguida. Esc anula el movimiento.',
+  'Clique sur un élément, puis glisse pour le déplacer. Clique sur une couleur ou change l’épaisseur : il change aussitôt. Échap annule le déplacement.': 'Haz clic en un elemento y arrástralo para moverlo. Haz clic en un color o cambia el grosor: cambia enseguida. Esc anula el movimiento.',
   'Magie': 'Magia',
   'Choisis une magie près des couleurs, puis glisse sur ta feuille : un arc-en-ciel, de l’herbe, des briques, des confettis, ou un miroir qui dessine deux fois !': 'Elige una magia cerca de los colores y arrastra por tu hoja: un arcoíris, hierba, ladrillos, confeti, ¡o un espejo que dibuja dos veces!',
   'Formes': 'Formas',
   'Choisis une forme près des couleurs, puis glisse pour la dessiner : triangle, étoile, cœur, losange, hexagone ou flèche.': 'Elige una forma cerca de los colores y arrastra para dibujarla: triángulo, estrella, corazón, rombo, hexágono o flecha.',
   'Aimant': 'Imán',
-  'Dessine une forme à main levée : quand tu lèves le doigt, elle devient toute droite. Un rond devient un cercle, une boîte un rectangle !': 'Dibuja una forma a mano alzada: cuando levantas el dedo, se pone derecha. ¡Un redondel se convierte en un círculo, una caja en un rectángulo!',
+  'Dessine une forme à main levée : quand tu lèves le doigt, elle devient toute droite. Un rond devient un cercle, une boîte un rectangle !': 'Dibuja una forma a mano alzada: cuando levantas el dedo, se endereza sola. ¡Un redondel se convierte en un círculo, una caja en un rectángulo!',
   'Choisis une forme près des couleurs : un rectangle, un ovale, un triangle, une étoile, un cœur… ou l’aimant, qui redresse ce que tu dessines.': 'Elige una forma cerca de los colores: un rectángulo, un óvalo, un triángulo, una estrella, un corazón… o el imán, que endereza lo que dibujas.',
   'Arc-en-ciel': 'Arcoíris',
   'Herbe': 'Hierba',
@@ -677,7 +824,7 @@ const spanishWords = <String, String>{
   'Damier': 'Damero',
   'Étoiles': 'Estrellas',
   'Cœurs': 'Corazones',
-  'Vagues': 'Olas',
+  'Vagues': 'Ondas',
   'Le doigt touche juste là où il vise : rien à régler.': 'El dedo toca justo donde apunta: no hay nada que ajustar.',
   'C’est fait : les traits du doigt seront décalés de {0} et {1} points.': 'Ya está: los trazos del dedo se desplazarán {0} y {1} puntos.',
   'Touche le centre de la cible avec le doigt, comme pour dessiner ({0} sur {1}).': 'Toca el centro de la diana con el dedo, como para dibujar ({0} de {1}).',
@@ -738,7 +885,7 @@ const spanishWords = <String, String>{
   'Langue': 'Idioma',
   'Celle de l’appareil': 'El del dispositivo',
   'Le personnage réagit': 'El personaje reacciona',
-  'Il fait un petit saut quand l’enfant enregistre un dessin ou prend une nouvelle feuille.': 'Da un saltito cuando el niño guarda un dibujo o coge una hoja nueva.',
+  'Il fait un petit saut quand l’enfant enregistre un dessin ou prend une nouvelle feuille.': 'Da un saltito cuando el niño guarda un dibujo o empieza una hoja nueva.',
   'Sons enregistrés': 'Sonidos grabados',
   'Univers': 'Universo',
   'Univers…': 'Universo…',
@@ -953,7 +1100,7 @@ const spanishWords = <String, String>{
   'La marmotte': 'La marmota',
   'Elle siffle pour prévenir ses amies du danger, et dort tout l’hiver dans son terrier.': 'Silba para avisar a sus amigas del peligro, y duerme todo el invierno en su madriguera.',
   'L’edelweiss': 'El edelweiss',
-  'Une fleur blanche toute douce, comme couverte de laine. On la regarde, mais on ne la cueille pas.': 'Una flor blanca muy suave, como cubierta de lana. Se mira, pero no se coge.',
+  'Une fleur blanche toute douce, comme couverte de laine. On la regarde, mais on ne la cueille pas.': 'Una flor blanca muy suave, como cubierta de lana. Se mira, pero no se arranca.',
   'La gentiane': 'La genciana',
   'Une fleur, souvent d’un bleu très profond, qui pousse dans l’herbe des alpages.': 'Una flor, a menudo de un azul muy profundo, que crece entre la hierba de los pastos de montaña.',
   'Le bouquetin': 'El íbice',
@@ -1001,30 +1148,30 @@ const spanishWords = <String, String>{
   'Le lion': 'El león',
   'On l’appelle le roi des animaux. Il dort ou se repose presque toute la journée.': 'Lo llaman el rey de los animales. Duerme o descansa casi todo el día.',
   'L’éléphant': 'El elefante',
-  'Sa trompe lui sert de nez et de main : il s’en sert pour boire, sentir et attraper.': 'Su trompa le sirve de nariz y de mano: la usa para beber, oler y coger cosas.',
+  'Sa trompe lui sert de nez et de main : il s’en sert pour boire, sentir et attraper.': 'Su trompa le sirve de nariz y de mano: la usa para beber, oler y agarrar cosas.',
   'Le zèbre': 'La cebra',
   'Chaque zèbre a ses rayures à lui : il n’y en a pas deux pareils.': 'Cada cebra tiene sus propias rayas: no hay dos iguales.',
   'Le soleil de la savane': 'El sol de la sabana',
   'Ici il fait souvent très chaud. Beaucoup d’animaux se reposent à l’ombre pendant les heures les plus chaudes.': 'Aquí suele hacer mucho calor. Muchos animales descansan a la sombra durante las horas más calurosas.',
-  'Dix couleurs sur la ligne du bas. Garde le doigt ou le bouton appuyé sur une couleur : ses nuances s’ouvrent.': 'Diez colores en la línea de abajo. Mantén el dedo o el botón apretado sobre un color: se abren sus tonos.',
+  'Dix couleurs sur la ligne du bas. Garde le doigt ou le bouton appuyé sur une couleur : ses nuances s’ouvrent.': 'Diez colores en la línea de abajo. Mantén pulsado un color, con el dedo o con el botón: se abren sus tonos.',
   'Taille, et lequel': 'Tamaño, y cuál',
-  'À côté des outils : « taille » rend le trait plus fin ou plus gros, et « lequel » montre les sortes de l’outil choisi.': 'Al lado de las herramientas: «tamaño» hace el trazo más fino o más grueso, y «cuál» muestra las clases de la herramienta elegida.',
+  'À côté des outils : « taille » rend le trait plus fin ou plus gros, et « lequel » montre les sortes de l’outil choisi.': 'Al lado de las herramientas: «tamaño» hace el trazo más fino o más grueso, y «cuál» muestra los tipos de la herramienta elegida.',
   'La pointe': 'La punta',
   'La petite pointe de couleur au bout du pointeur montre où l’outil agit. Pour remplir au doigt, pose le pot, regarde ce qui va changer, puis lève le doigt.': 'La puntita de color al final del puntero muestra dónde actúa la herramienta. Para rellenar con el dedo, pon el bote, mira lo que va a cambiar y levanta el dedo.',
-  'Au bout des couleurs : un grand dégradé, la pipette qui reprend une couleur de ton dessin, et le mélange de deux couleurs.': 'Al final de los colores: un gran degradado, el cuentagotas que coge un color de tu dibujo y la mezcla de dos colores.',
+  'Au bout des couleurs : un grand dégradé, la pipette qui reprend une couleur de ton dessin, et le mélange de deux couleurs.': 'Al final de los colores: un gran degradado, el cuentagotas que toma un color de tu dibujo y la mezcla de dos colores.',
   'En haut à gauche : une nouvelle feuille, ouvrir, mes dessins, exporter, imprimer, l’aide, les options et « À propos ». Sur un téléphone, tout est dans le tiroir.': 'Arriba a la izquierda: una hoja nueva, abrir, mis dibujos, exportar, imprimir, la ayuda, las opciones y «Acerca de». En un teléfono, todo está en el cajón.',
   'Change l’habit de l’atelier : d’autres couleurs, un décor autour de ta feuille, un chapeau pour le personnage. Ton dessin ne change pas.': 'Cambia el traje del taller: otros colores, un decorado alrededor de tu hoja, un sombrero para el personaje. Tu dibujo no cambia.',
   'Le décor répond': 'El decorado responde',
-  'Clique deux fois sur une chose du décor, ou appuie longtemps dessus : son nom s’affiche, avec une petite phrase.': 'Haz doble clic en una cosa del decorado, o mantenla apretada: aparece su nombre, con una frase corta.',
+  'Clique deux fois sur une chose du décor, ou appuie longtemps dessus : son nom s’affiche, avec une petite phrase.': 'Haz doble clic en una cosa del decorado, o mantenla pulsada: aparece su nombre, con una frase corta.',
   'Sous chaque univers : son décor sur tout l’écran, qui bouge. Touche une chose pour savoir son nom ; « Mon dessin » te ramène à ta feuille.': 'Debajo de cada universo: su decorado en toda la pantalla, que se mueve. Toca una cosa para saber su nombre; «Mi dibujo» te lleva de vuelta a tu hoja.',
   'Pour les adultes : la langue et ce que Color montre, les sons et l’impression, l’accessibilité, l’univers et le mouvement du décor, et « Toutes les couleurs, pour les grands ». Un calcul peut en garder l’entrée : c’est l’une des options.': 'Para los adultos: el idioma y lo que Color muestra, los sonidos y la impresión, la accesibilidad, el universo y el movimiento del decorado, y «Todos los colores, para los mayores». Una cuenta puede guardar la entrada: es una de las opciones.',
   'F2, Maj + F2': 'F2, Mayús + F2',
   'Montrer le nom des choses du décor, l’une après l’autre.': 'Mostrar el nombre de las cosas del decorado, una tras otra.',
   'Mon dessin : {0}': 'Mi dibujo: {0}',
-  'Sorte de trait': 'Clase de trazo',
-  'Sorte de magie': 'Clase de magia',
+  'Sorte de trait': 'Tipo de trazo',
+  'Sorte de magie': 'Tipo de magia',
   'Façon de remplir': 'Manera de rellenar',
-  'Sorte de forme': 'Clase de forma',
+  'Sorte de forme': 'Tipo de forma',
   'Rien à choisir pour cet outil': 'Nada que elegir para esta herramienta',
   'Rien à régler pour cet outil': 'Nada que ajustar para esta herramienta',
   'Nouveau, ouvrir, exporter, imprimer, aide, options': 'Nuevo, abrir, exportar, imprimir, ayuda, opciones',
@@ -1047,7 +1194,7 @@ const spanishWords = <String, String>{
   'Clique là où ils commencent.': 'Haz clic donde empiezan.',
   'Pose-le sur ta feuille.': 'Ponlo en tu hoja.',
   'De la couleur partout.': 'Color por todas partes.',
-  'Clique une zone pour la remplir.': 'Haz clic en una zona para rellenarla.',
+  'Clique sur une zone pour la remplir.': 'Haz clic en una zona para rellenarla.',
   'On efface.': 'A borrar.',
   'Frotte là où tu veux effacer.': 'Frota donde quieras borrar.',
   'Choisis un élément.': 'Elige un elemento.',
@@ -1080,7 +1227,7 @@ const spanishWords = <String, String>{
   'Violet très foncé': 'Violeta muy oscuro',
   'Rose très clair': 'Rosa muy claro',
   'Rose vif': 'Rosa vivo',
-  'Teint clair': 'Color piel claro',
+  'Teint clair': 'Piel clara',
   'Caramel': 'Caramelo',
   'Marron foncé': 'Marrón oscuro',
   'Gris très clair': 'Gris muy claro',
@@ -1088,16 +1235,16 @@ const spanishWords = <String, String>{
   'Toutes les couleurs, pour les grands': 'Todos los colores, para los mayores',
   'Un bouton au bout des couleurs ouvre un dégradé, la pipette, le mélange et les dernières couleurs choisies. Sans lui, l’enfant a dix couleurs, et leurs nuances d’un appui long.': 'Un botón al final de los colores abre un degradado, el cuentagotas, la mezcla y los últimos colores elegidos. Sin él, el niño tiene diez colores, y sus tonos con una pulsación larga.',
   'Les outils et la taille': 'Las herramientas y el tamaño',
-  'Tous les outils, la taille et la sorte de trait': 'Todas las herramientas, el tamaño y la clase de trazo',
+  'Tous les outils, la taille et la sorte de trait': 'Todas las herramientas, el tamaño y el tipo de trazo',
   '{0} : toutes les couleurs': '{0}: todos los colores',
   'Toutes les couleurs': 'Todos los colores',
   'Les outils': 'Las herramientas',
   'Les couleurs': 'Los colores',
   'Choisir un tampon': 'Elegir un sello',
-  'Champ de couleurs : touche une couleur pour la prendre. « Mélanger » la règle avec le clavier.': 'Campo de colores: toca un color para cogerlo. «Mezclar» lo ajusta con el teclado.',
+  'Champ de couleurs : touche une couleur pour la prendre. « Mélanger » la règle avec le clavier.': 'Campo de colores: toca un color para tomarlo. «Mezclar» lo ajusta con el teclado.',
   'Couleur récente : {0}': 'Color reciente: {0}',
   'Éloigner': 'Alejar',
   'Rapprocher': 'Acercar',
   'Déplacer': 'Mover',
-  'Pipette : reprendre une couleur du dessin': 'Cuentagotas: coger un color del dibujo',
+  'Pipette : reprendre une couleur du dessin': 'Cuentagotas: tomar un color del dibujo',
 };

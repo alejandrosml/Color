@@ -25,7 +25,7 @@ Les deux sont construites et essayées automatiquement sur de vrais Windows, les
 - « Mes dessins » et son diaporama, l’impression, et l’export en PNG ou en SVG.
 - Le film du dessin, qui se refait tout seul.
 - Dessiner par-dessus une image.
-- En français et en anglais, selon la langue de l’appareil ou celle des options.
+- En treize langues, selon la langue de l’appareil ou celle des options : français, anglais, espagnol, allemand, italien, néerlandais, portugais (Brésil et Portugal), russe, japonais, coréen, chinois simplifié et traditionnel.
 
 ## Pensé pour les enfants
 

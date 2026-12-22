@@ -112,15 +112,10 @@ class StampArt {
   /// Name shown under the picture and announced to screen readers.
   String get label => isOwn
       ? tr('Mon tampon')
-      : (appLanguage.value == AppLanguage.english ? _ownEnglish[key] : null) ??
+      : languagePack.stampNames[key] ??
             tr(
               frenchLabels[key] ?? '${key[0].toUpperCase()}${key.substring(1)}',
             );
-
-  /// The English of a stamp whose French name says something else elsewhere
-  /// in the interface: « Soleil » and « Rose » are colours too, « Sunshine »
-  /// and « Pink ».
-  static const _ownEnglish = {'soleil': 'Sun', 'rose': 'Rose'};
 
   /// The French names of the stamps, by key; [label] gives them in the
   /// language of the interface.
