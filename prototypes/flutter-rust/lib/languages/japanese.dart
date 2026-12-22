@@ -1261,4 +1261,5 @@ const _words = <String, String>{
   'Rapprocher': '近づける',
   'Déplacer': 'うごかす',
   'Pipette : reprendre une couleur du dessin': 'スポイト：絵の中の色をとる',
+  'Toutes les langues': 'すべての言語',
 };

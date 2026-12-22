@@ -1272,4 +1272,5 @@ const _words = <String, String>{
   'Rapprocher': 'Приблизить',
   'Déplacer': 'Переместить',
   'Pipette : reprendre une couleur du dessin': 'Пипетка: взять цвет из рисунка',
+  'Toutes les langues': 'Все языки',
 };

@@ -1246,4 +1246,5 @@ const _words = <String, String>{
   'Rapprocher': '가까이',
   'Déplacer': '옮기기',
   'Pipette : reprendre une couleur du dessin': '스포이트: 그림에서 색깔 가져오기',
+  'Toutes les langues': '모든 언어',
 };

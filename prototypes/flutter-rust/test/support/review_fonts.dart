@@ -66,9 +66,10 @@ Future<void> _load() async {
   if (File(_wholeFont).existsSync()) {
     for (final language in AppLanguage.values) {
       // Russian is read in the fonts of the systems, given above. One name
-      // of each list is enough, and the font is heavy.
+      // of each list is enough, and the font is heavy: the first, since the
+      // engine of the tests answers the others with its boxes.
       if (language == AppLanguage.russian) continue;
-      for (final family in language.pack.fonts.reversed.take(1)) {
+      for (final family in language.pack.fonts.take(1)) {
         await load(family, [_wholeFont]);
       }
     }

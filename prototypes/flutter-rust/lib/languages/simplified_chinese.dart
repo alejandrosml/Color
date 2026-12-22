@@ -1212,4 +1212,5 @@ const _words = <String, String>{
   'Rapprocher': '放大',
   'Déplacer': '移动',
   'Pipette : reprendre une couleur du dessin': '吸管：从画里取一种颜色',
+  'Toutes les langues': '所有语言',
 };

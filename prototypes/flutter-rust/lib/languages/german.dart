@@ -1238,4 +1238,5 @@ const _words = <String, String>{
   'Rapprocher': 'Vergrößern',
   'Déplacer': 'Verschieben',
   'Pipette : reprendre une couleur du dessin': 'Pipette: eine Farbe aus dem Bild nehmen',
+  'Toutes les langues': 'Alle Sprachen',
 };

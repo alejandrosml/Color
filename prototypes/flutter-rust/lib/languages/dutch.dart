@@ -1240,4 +1240,5 @@ const _words = <String, String>{
   'Rapprocher': 'Dichterbij',
   'Déplacer': 'Verschuif',
   'Pipette : reprendre une couleur du dessin': 'Pipet: pak een kleur uit de tekening',
+  'Toutes les langues': 'Alle talen',
 };

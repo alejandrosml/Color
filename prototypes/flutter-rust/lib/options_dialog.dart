@@ -48,6 +48,12 @@ class _OptionsDialogState extends State<OptionsDialog> {
   StudioOptionsStore get store => widget.store;
   bool _ready = false;
 
+  // Fourteen languages would push the rest of the options out of sight: that
+  // of the device and the chosen one first, and the others when asked for.
+  // They stay until the dialog closes, so that nothing moves under a pointer.
+  bool _allLanguages = false;
+  late final _firstLanguage = store.value.language;
+
   /// « Color parle » was switched on, and the device has no voice for the
   /// language of the interface.
   bool _voiceless = false;
@@ -396,24 +402,40 @@ class _OptionsDialogState extends State<OptionsDialog> {
               runSpacing: 8,
               children: [
                 for (final choice in LanguageChoice.values)
-                  ChoiceChip(
-                    key: Key('language-${choice.key}'),
-                    // Each language named in itself.
-                    label: Text(
-                      choice.language?.ownName ?? tr('Celle de l’appareil'),
-                      locale: choice.language?.locale,
+                  if (_allLanguages ||
+                      choice == LanguageChoice.device ||
+                      choice == _firstLanguage ||
+                      choice == options.language)
+                    ChoiceChip(
+                      key: Key('language-${choice.key}'),
+                      // Each language named in itself.
+                      label: Text(
+                        choice.language?.ownName ?? tr('Celle de l’appareil'),
+                        locale: choice.language?.locale,
+                      ),
+                      labelStyle: TextStyle(
+                        fontSize: 15,
+                        fontFamilyFallback: choice.language?.pack.fonts,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 10,
+                      ),
+                      selected: options.language == choice,
+                      onSelected: (_) =>
+                          store.change(options.copyWith(language: choice)),
                     ),
-                    labelStyle: TextStyle(
-                      fontSize: 15,
-                      fontFamilyFallback: choice.language?.pack.fonts,
-                    ),
+                if (!_allLanguages)
+                  ActionChip(
+                    key: const Key('allLanguages'),
+                    avatar: Icon(Icons.expand_more, color: studioGreen),
+                    label: Text(tr('Toutes les langues')),
+                    labelStyle: const TextStyle(fontSize: 15),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
                       vertical: 10,
                     ),
-                    selected: options.language == choice,
-                    onSelected: (_) =>
-                        store.change(options.copyWith(language: choice)),
+                    onPressed: () => setState(() => _allLanguages = true),
                   ),
               ],
             ),
