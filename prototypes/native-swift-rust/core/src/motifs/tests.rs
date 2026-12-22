@@ -155,3 +155,82 @@ fn version_8_without_a_pattern_is_refused() {
     bytes[header + 16..header + 20].copy_from_slice(&crc.to_le_bytes());
     assert!(Owned::try_from_project(&resealed(bytes)).is_err());
 }
+
+/// The drawing of the file of version 8 kept in test-fixtures/project-v8:
+/// each pattern of the pot, on a rectangle, an oval turned or a contour; a
+/// stamp of Color 1.5, and one of the child's own, mirrored.
+fn kept_with_what_is_new() -> Owned {
+    let doc = Owned::new();
+    let box_at = |x: f32, y: f32| [point(x, y), point(x + 200.0, y + 150.0)];
+    for gradient in FIRST..FIRST + MOTIFS.len() as u32 {
+        let index = (gradient - FIRST) as f32;
+        let mut look = motif_look(gradient);
+        if gradient % 2 == 0 {
+            look.rotation = 0.5;
+        }
+        assert_eq!(
+            doc.add(&Spec {
+                points: &box_at(20.0 + 220.0 * (index % 5.0), 20.0),
+                kind: if gradient % 2 == 0 { 3 } else { 2 },
+                fill: Some(0x00ff_e08a),
+                look,
+                quant: 4,
+                ..Spec::default()
+            }),
+            0
+        );
+    }
+    let mut mirrored = PLAIN_LOOK;
+    mirrored.mirror = 1;
+    for (param, text, look) in [
+        (100, "", PLAIN_LOOK),
+        (
+            u32::MAX,
+            "#ffcd62,#293d4b,1.5,M 10 50 C 10 20 90 20 90 50 Q 90 90 50 90 Q 10 90 10 50 Z;\
+             #293d4b,-,0,M 30 40 L 40 40 L 35 50 Z",
+            mirrored,
+        ),
+    ] {
+        assert_eq!(
+            doc.add(&Spec {
+                points: &box_at(if param == 100 { 100.0 } else { 500.0 }, 400.0),
+                kind: 5,
+                param,
+                text,
+                width: 1.0,
+                look,
+                quant: 4,
+                ..Spec::default()
+            }),
+            0
+        );
+    }
+    doc
+}
+
+#[test]
+#[ignore = "writes test-fixtures/project-v8 again: only when the format changes on purpose"]
+fn write_the_kept_file_of_version_8() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("test-fixtures/project-v8");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(
+        folder.join("motifs-et-tampons.edupaint"),
+        kept_with_what_is_new().v6(false),
+    )
+    .unwrap();
+}
+
+/// Written by write_the_kept_file_of_version_8 when the format was made, as
+/// those of the versions before.
+#[test]
+fn the_kept_file_of_version_8_reads_and_writes_the_same_bytes() {
+    const KEPT: &[u8] = include_bytes!("../../test-fixtures/project-v8/motifs-et-tampons.edupaint");
+    assert_eq!(&KEPT[8..10], &[8, 0]);
+    assert_eq!(kept_with_what_is_new().v6(false), KEPT);
+    let read = Owned::from_project(KEPT);
+    read.assert_accounting();
+    assert_eq!(read.v6(false), KEPT);
+    assert_eq!(read.svg(), kept_with_what_is_new().svg());
+    let compressed = read.v6(true);
+    assert_eq!(Owned::from_project(&compressed).v6(false), KEPT);
+}

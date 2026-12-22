@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: MIT
+# Color pour Android sur une machine Linux de GitHub : le cœur pour les trois
+# processeurs, avec son budget, l'application, puis l'essai intégré et une image
+# de l'écran dans un téléphone et une tablette émulés. Rien n'est signé pour une
+# boutique, ni publié.
+#
+# Lancé à la main (onglet « Actions », « Run workflow ») ou par un envoi sur la
+# branche « android ».
+name: Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [android]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  emulateurs:
+    name: Téléphone et tablette
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      FLUTTER_SUPPRESS_ANALYTICS: 'true'
+      NDK: 28.2.13676358
+    steps:
+      - uses: actions/checkout@v4
+      - name: La machine
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install platform-tools emulator \
+            "platforms;android-36" "build-tools;36.0.0" "ndk;$NDK" \
+            "system-images;android-36;google_apis;x86_64" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK" >> "$GITHUB_ENV"
+      - name: Rust de la référence
+        run: |
+          version="$(python3 scripts/rust-reference.py --version)"
+          rustup toolchain install "$version" --profile minimal \
+            -t aarch64-linux-android -t armv7-linux-androideabi -t x86_64-linux-android
+          echo "RUSTUP_TOOLCHAIN=$version" >> "$GITHUB_ENV"
+          python3 scripts/rust-reference.py --verify "$(rustup which --toolchain "$version" rustc)"
+      - name: Flutter de la référence
+        run: |
+          version="$(python3 scripts/flutter-reference.py --version)"
+          git clone --quiet --depth 1 --branch "$version" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          python3 scripts/flutter-reference.py --verify "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Le cœur, pour trois processeurs
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/coeur
+        run: scripts/android/construire-le-coeur.sh
+      - name: L'application
+        working-directory: prototypes/flutter-rust
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter build apk --debug --no-pub --dart-define=COLOR_SELF_TEST=true
+          cp build/app/outputs/flutter-apk/app-debug.apk "$RUNNER_TEMP/Color-essai.apk"
+          flutter build apk --release --no-pub
+          cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/Color.apk"
+          ls -l "$RUNNER_TEMP"/*.apk
+      - name: Dans un téléphone et une tablette
+        run: |
+          python3 scripts/android/essayer-dans-l-emulateur.py "$RUNNER_TEMP/Color-essai.apk" \
+            "$RUNNER_TEMP/Color.apk" "$RUNNER_TEMP/rapport-android"
+      - name: Garder le rapport
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-android
+          path: ${{ runner.temp }}/rapport-android/**
+          if-no-files-found: warn
