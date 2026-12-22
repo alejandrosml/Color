@@ -22,6 +22,8 @@ DEVICES = [('telephone', 'pixel_7', 5554), ('tablette', 'pixel_tablet', 5556)]
 BUNDLE_ID = 'fr.aisml.color'
 SDK = Path(os.environ['ANDROID_HOME'])
 ADB = SDK / 'platform-tools' / 'adb'
+# The two tools do not look for the emulators in the same place by themselves.
+os.environ['ANDROID_AVD_HOME'] = str(Path(os.environ.get('RUNNER_TEMP', '/tmp')) / 'emulateurs')
 PNG_SIGNATURE = b'\x89PNG\r\n\x1a\n'
 
 
@@ -44,6 +46,7 @@ def must(command, timeout=300):
 
 def started(name, model, port, report):
     """A new emulator, without a window, ready to be used."""
+    Path(os.environ['ANDROID_AVD_HOME']).mkdir(parents=True, exist_ok=True)
     manager = SDK / 'cmdline-tools' / 'latest' / 'bin' / 'avdmanager'
     done = subprocess.run([str(manager), 'create', 'avd', '--force', '-n', name, '-k', IMAGE,
                            '-d', model], input='no\n', universal_newlines=True,
