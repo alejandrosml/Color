@@ -293,8 +293,16 @@ class HandsPicture {
 }
 
 class HandsFree extends StatefulWidget {
-  const HandsFree({super.key, required this.options, required this.child});
+  const HandsFree({
+    super.key,
+    required this.options,
+    this.onName,
+    required this.child,
+  });
   final StudioOptionsStore options;
+
+  /// Told the name of what a switch lights up: « Color parle » says it.
+  final ValueChanged<String>? onName;
   final Widget child;
 
   @override
@@ -803,6 +811,9 @@ class HandsFreeState extends State<HandsFree>
             .reduce((a, b) => a.expandToInclude(b));
         if (group.length == 1) name = group.single.label;
       }
+    }
+    if (name.isNotEmpty && name != picture.value.name) {
+      widget.onName?.call(name);
     }
     picture.value = HandsPicture(
       restsAt: rested > 0 ? (_hover?.position ?? at) : null,

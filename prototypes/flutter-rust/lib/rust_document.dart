@@ -1109,6 +1109,47 @@ class _Bindings {
       .lookupFunction<Int32 Function(Uint32), int Function(int)>(
         'ep_sound_play',
       );
+  late final filmNew = library
+      .lookupFunction<
+        Pointer<Void> Function(Uint32, Uint32),
+        Pointer<Void> Function(int, int)
+      >('ep_film_new');
+  late final filmLearn = library
+      .lookupFunction<
+        Int32 Function(Pointer<Void>, Pointer<Uint8>, Size),
+        int Function(Pointer<Void>, Pointer<Uint8>, int)
+      >('ep_film_learn');
+  late final filmAdd = library
+      .lookupFunction<
+        Int32 Function(Pointer<Void>, Pointer<Uint8>, Size, Uint32),
+        int Function(Pointer<Void>, Pointer<Uint8>, int, int)
+      >('ep_film_add');
+  late final filmFinish = library
+      .lookupFunction<
+        Size Function(Pointer<Void>),
+        int Function(Pointer<Void>)
+      >('ep_film_finish');
+  late final filmCopy = library
+      .lookupFunction<
+        Size Function(Pointer<Void>, Pointer<Uint8>, Size),
+        int Function(Pointer<Void>, Pointer<Uint8>, int)
+      >('ep_film_copy');
+  late final filmFree = library
+      .lookupFunction<
+        Void Function(Pointer<Void>),
+        void Function(Pointer<Void>)
+      >('ep_film_free');
+  late final voiceReady = library
+      .lookupFunction<Int32 Function(Uint32), int Function(int)>(
+        'ep_voice_ready',
+      );
+  late final voiceSay = library
+      .lookupFunction<
+        Int32 Function(Uint32, Pointer<Uint8>, Size),
+        int Function(int, Pointer<Uint8>, int)
+      >('ep_voice_say');
+  late final voiceStop = library
+      .lookupFunction<Void Function(), void Function()>('ep_voice_stop');
   late final printStart = library
       .lookupFunction<
         Int32 Function(Pointer<Uint8>, Uint32, Uint32, Pointer<Utf8>),
@@ -1607,6 +1648,12 @@ const coreFunctionNames = <String>[
   'ep_export_snapshot_write_project',
   'ep_export_svg',
   'ep_fill_zone',
+  'ep_film_add',
+  'ep_film_copy',
+  'ep_film_finish',
+  'ep_film_free',
+  'ep_film_learn',
+  'ep_film_new',
   'ep_gradient_colours',
   'ep_layer_count',
   'ep_layer_info',
@@ -1668,6 +1715,9 @@ const coreFunctionNames = <String>[
   'ep_universe',
   'ep_universe_count',
   'ep_universe_heads',
+  'ep_voice_ready',
+  'ep_voice_say',
+  'ep_voice_stop',
   'ep_write_project',
 ];
 
@@ -2480,6 +2530,36 @@ class RustDocument {
   /// caller plays the WAV itself), -1 unknown identifier.
   static int playSound(int id, {String? libraryPath}) =>
       _process(libraryPath).soundPlay(id);
+
+  /// An animated GIF to fill, picture by picture (« Emporter le film »).
+  static GifFilm newFilm(int width, int height, {String? libraryPath}) {
+    final bindings = _process(libraryPath);
+    final film = bindings.filmNew(width, height);
+    if (film == nullptr) throw ArgumentError('Taille de film hors limites.');
+    return GifFilm._(bindings, film, width * height * 4);
+  }
+
+  /// Whether the voice of this system speaks [language] (0 French,
+  /// 1 English): 0 yes, 1 the core has no voice here (the runner is asked),
+  /// 2 no. It can take a second: never on the thread of the interface.
+  static int voiceReady(int language, {String? libraryPath}) =>
+      _process(libraryPath).voiceReady(language);
+
+  /// Says [text] in place of what was being said: 0 handed to the voice, 1
+  /// no voice in the core on this system, 2 it could not start, -1 refused.
+  static int voiceSay(int language, String text, {String? libraryPath}) {
+    final bytes = utf8.encode(text);
+    final memory = malloc<Uint8>(bytes.length + 1);
+    try {
+      memory.asTypedList(bytes.length).setAll(0, bytes);
+      return _process(libraryPath).voiceSay(language, memory, bytes.length);
+    } finally {
+      malloc.free(memory);
+    }
+  }
+
+  static void voiceStop({String? libraryPath}) =>
+      _process(libraryPath).voiceStop();
 
   /// Asks the core to open the print dialog of Windows for one image on one
   /// page: [rgba] holds [width] × [height] opaque pixels, rows from the top,
@@ -3933,6 +4013,68 @@ TransferableTypedData _serializeExportSnapshot(_ExportRequest request) {
   } finally {
     calloc.free(written);
     calloc.free(bytes);
+  }
+}
+
+/// A film being made by the core, as an animated GIF. [dispose] it in every
+/// case.
+final class GifFilm {
+  GifFilm._(this._bindings, this._film, this._length)
+    : _picture = malloc<Uint8>(_length);
+
+  final _Bindings _bindings;
+  Pointer<Void> _film;
+  final int _length;
+
+  /// Where each picture goes on its way to the core: one place for all.
+  final Pointer<Uint8> _picture;
+
+  void _take(Uint8List rgba) {
+    if (_film == nullptr) throw StateError('Le film est terminé.');
+    if (rgba.length != _length) {
+      throw ArgumentError('Image de film de mauvaise taille.');
+    }
+    _picture.asTypedList(_length).setAll(0, rgba);
+  }
+
+  /// The palette of the film will have the colours of this picture. Only
+  /// before the first one is added.
+  void learn(Uint8List rgba) {
+    _take(rgba);
+    final answer = _bindings.filmLearn(_film, _picture, _length);
+    if (answer != 0) throw RustCoreException('cette image du film', answer);
+  }
+
+  /// The next picture, and how long it stays: at least two hundredths of a
+  /// second, the unit of the format.
+  void add(Uint8List rgba, Duration stays) {
+    _take(rgba);
+    final hundredths = (stays.inMilliseconds / 10).round().clamp(2, 6000);
+    final answer = _bindings.filmAdd(_film, _picture, _length, hundredths);
+    if (answer != 0) throw RustCoreException('cette image du film', answer);
+  }
+
+  /// The bytes of the finished film.
+  Uint8List finish() {
+    if (_film == nullptr) throw StateError('Le film est terminé.');
+    final size = _bindings.filmFinish(_film);
+    if (size == 0) throw StateError('Le film n’a aucune image.');
+    final bytes = malloc<Uint8>(size);
+    try {
+      if (_bindings.filmCopy(_film, bytes, size) != size) {
+        throw StateError('Le cœur n’a pas rendu le film.');
+      }
+      return Uint8List.fromList(bytes.asTypedList(size));
+    } finally {
+      malloc.free(bytes);
+    }
+  }
+
+  void dispose() {
+    if (_film == nullptr) return;
+    _bindings.filmFree(_film);
+    _film = nullptr;
+    malloc.free(_picture);
   }
 }
 

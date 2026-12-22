@@ -37,6 +37,7 @@ import 'french.dart';
 import 'galets.dart';
 import 'language.dart';
 import 'studio_colors.dart';
+import 'voice.dart';
 
 /// The time of the device, for the decor that follows it; a test gives its
 /// own, and flutter_test_config.dart a fixed one for every test: a picture
@@ -877,12 +878,15 @@ class DecorNameLayer extends StatelessWidget {
           top: top,
           bottom: bottom,
           width: width,
-          child: _NameCard(
-            name: shown,
-            onClose: onClose,
-            look: look ?? studioLook.value,
-            point: towards,
-            along: along,
+          child: Spoken(
+            text: '${tr(shown.frenchName)}. ${tr(shown.frenchText)}',
+            child: _NameCard(
+              name: shown,
+              onClose: onClose,
+              look: look ?? studioLook.value,
+              point: towards,
+              along: along,
+            ),
           ),
         );
       }

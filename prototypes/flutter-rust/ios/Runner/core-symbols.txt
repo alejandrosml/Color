@@ -41,6 +41,12 @@ _ep_export_snapshot_project_size
 _ep_export_snapshot_write_project
 _ep_export_svg
 _ep_fill_zone
+_ep_film_add
+_ep_film_copy
+_ep_film_finish
+_ep_film_free
+_ep_film_learn
+_ep_film_new
 _ep_gradient_colours
 _ep_layer_count
 _ep_layer_info
@@ -102,4 +108,7 @@ _ep_undo_count
 _ep_universe
 _ep_universe_count
 _ep_universe_heads
+_ep_voice_ready
+_ep_voice_say
+_ep_voice_stop
 _ep_write_project

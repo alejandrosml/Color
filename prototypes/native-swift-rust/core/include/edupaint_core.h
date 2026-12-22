@@ -858,6 +858,45 @@ size_t ep_copy_sound_wav(uint32_t id, uint8_t *out, size_t capacity);
  */
 int32_t ep_sound_play(uint32_t id);
 
+/* « Color parle » (Color 1.5): the voice of the system says a few words, for
+ * a child who does not read yet. SAPI on Windows, Speech Dispatcher on Linux
+ * (libspeechd.so.2, loaded at run time); on macOS, iOS and Android the
+ * application speaks itself. Nothing leaves the device. One thread of the
+ * core owns the voice until the process ends. `language`: 0 French,
+ * 1 English, 2 Spanish, 3 Portuguese. Any thread may call these functions. */
+/* 0 a voice says this language, 1 the core has no voice on this system: ask
+ * the application's own, 2 no voice for it, -1 unknown language. The first
+ * call opens the voice, which can take seconds: never from the thread of the
+ * interface. */
+int32_t ep_voice_ready(uint32_t language);
+/* Says `length` bytes of UTF-8 (at most 4096) in place of what was being
+ * said, and returns at once: 0 handed to the voice, 1 as above, 2 the voice
+ * could not start, -1 unknown language or a text that cannot be said. */
+int32_t ep_voice_say(uint32_t language, const uint8_t *text, size_t length);
+/* Stops the sentence being said, if there is one. */
+void ep_voice_stop(void);
+
+/* « Emporter le film » (Color 1.5): pictures of one size, handed over one by
+ * one, become an animated GIF that plays again and again. One palette serves
+ * the whole film: show it the last picture and a few others with
+ * ep_film_learn first. Each picture of the file only holds what changed. A
+ * film is used by one thread at a time. */
+typedef struct EpFilm EpFilm;
+/* NULL unless each side is 1 to 2048 pixels. */
+EpFilm *ep_film_new(uint32_t width, uint32_t height);
+/* `rgba`: width × height × 4 bytes, rows from the top; the fourth byte of a
+ * pixel is not read. 0, or -1: NULL, another length, or a picture was added
+ * already. */
+int32_t ep_film_learn(EpFilm *film, const uint8_t *rgba, size_t length);
+/* The next picture, which stays `delay` hundredths of a second (2 to 6000).
+ * 0, or -1: NULL, another length or delay, or the film is finished. */
+int32_t ep_film_add(EpFilm *film, const uint8_t *rgba, size_t length, uint32_t delay);
+/* Ends the film: the number of bytes of its GIF, 0 without a picture. */
+size_t ep_film_finish(EpFilm *film);
+/* Copies them; their number, 0 when `capacity` is too small. */
+size_t ep_film_copy(EpFilm *film, uint8_t *out, size_t capacity);
+void ep_film_free(EpFilm *film);
+
 /* « Imprimer » on 64-bit Windows: the print dialog of the system and one
  * image on one page, asked of a thread of the core. Elsewhere the application
  * prints itself, and ep_print_start always returns 3.

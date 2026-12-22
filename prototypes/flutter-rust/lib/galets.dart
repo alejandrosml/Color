@@ -26,6 +26,7 @@ import 'soft_effects.dart';
 import 'studio_colors.dart';
 import 'universe.dart';
 import 'vector_art.dart';
+import 'voice.dart';
 
 /// The ten elementary colours of the line, in the order of the rainbow, then
 /// brown, black and white: those of the simplest interface, by the names a
@@ -1297,11 +1298,14 @@ class GaletSaveButton extends StatelessWidget {
         ? Semantics(
             liveRegion: true,
             label: tr('Dessin enregistré'),
-            child: Icon(
-              Icons.check_circle,
-              key: const Key('savedTick'),
-              size: 28,
-              color: StudioLook.classic.accent,
+            child: Spoken(
+              text: tr('Dessin enregistré'),
+              child: Icon(
+                Icons.check_circle,
+                key: const Key('savedTick'),
+                size: 28,
+                color: StudioLook.classic.accent,
+              ),
             ),
           )
         : Stack(

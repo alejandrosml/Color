@@ -56,6 +56,8 @@ class GalleryEntry {
     required this.copyBytes,
     required this.thumbnailBytes,
     this.removed = false,
+    this.loved = false,
+    this.given,
     this.access,
   });
 
@@ -83,17 +85,50 @@ class GalleryEntry {
   /// folder, and the card can be put back.
   final bool removed;
 
+  /// A heart was put on it (Color 1.5): it is among the favourites, and
+  /// never leaves the album by itself.
+  final bool loved;
+
+  /// The name that the child gave it in the album (Color 1.5); its file
+  /// keeps its own. Null for that of the file.
+  final String? given;
+
   /// What the system gave to reach the file again at another start; null
   /// where the path is enough.
   final Uint8List? access;
 
   bool get hasCopy => copyBytes > 0;
+
+  /// The same card, but for what is said here.
+  GalleryEntry copyWith({
+    int? copyBytes,
+    bool? removed,
+    bool? loved,
+    String? Function()? given,
+  }) => GalleryEntry(
+    id: id,
+    name: name,
+    sourcePath: sourcePath,
+    savedAt: savedAt,
+    width: width,
+    height: height,
+    elementCount: elementCount,
+    copyBytes: copyBytes ?? this.copyBytes,
+    thumbnailBytes: thumbnailBytes,
+    removed: removed ?? this.removed,
+    loved: loved ?? this.loved,
+    given: given == null ? this.given : given(),
+    access: access,
+  );
 }
 
 // What one request to remember a save holds until its turn comes.
 class _PendingCard {
   _PendingCard(this.card);
-  Uint8List? card;
+
+  /// Makes the card, given the heart and the name that the one before it
+  /// has when it is written.
+  Uint8List Function(bool loved, String? given)? card;
 }
 
 // A card as it was read: its description, what it keeps of the path of its
@@ -248,7 +283,7 @@ class GalleryStorage {
     var elsewhere = 0;
     for (final entry in await _scan()) {
       if (entry.removed) continue;
-      if (_isThere(entry, present) || elsewhere++ < maxEntries) {
+      if (_isThere(entry, present) || entry.loved || elsewhere++ < maxEntries) {
         shown.add(entry);
       }
     }
@@ -378,9 +413,8 @@ class GalleryStorage {
     GalleryEntry entry,
     String kept,
     Uint8List thumbnail,
-    Uint8List? copy, {
-    bool? removed,
-  }) => _encode(
+    Uint8List? copy,
+  ) => _encode(
     name: entry.name,
     kept: kept,
     savedAt: entry.savedAt,
@@ -389,7 +423,9 @@ class GalleryStorage {
     elementCount: entry.elementCount,
     thumbnail: thumbnail,
     copy: copy,
-    removed: removed ?? entry.removed,
+    removed: entry.removed,
+    loved: entry.loved,
+    given: entry.given,
     access: entry.access,
   );
 
@@ -559,6 +595,8 @@ class GalleryStorage {
           copyBytes: copyBytes,
           thumbnailBytes: thumbnailBytes,
           removed: own != null && data['removed'] == true,
+          loved: data['loved'] == true,
+          given: _givenName(data['given']),
           access: access,
         ),
         kept: kept,
@@ -568,6 +606,19 @@ class GalleryStorage {
     } finally {
       await handle.close();
     }
+  }
+
+  /// The longest name given to a drawing, in characters.
+  static const longestName = 60;
+
+  /// A name as it is kept: on one line, no longer than [longestName]; null
+  /// when there is nothing in it.
+  static String? _givenName(Object? name) {
+    if (name is! String || name.trim().isEmpty) return null;
+    final runes = _tidyName(name).runes.toList();
+    return runes.length <= longestName
+        ? String.fromCharCodes(runes)
+        : String.fromCharCodes(runes.take(longestName)).trim();
   }
 
   // An access that does not read as one is no access: the card stays.
@@ -597,6 +648,8 @@ class GalleryStorage {
     required Uint8List thumbnail,
     required Uint8List? copy,
     bool removed = false,
+    bool loved = false,
+    String? given,
     Uint8List? access,
   }) {
     final description = utf8.encode(
@@ -608,6 +661,8 @@ class GalleryStorage {
         'height': height,
         'count': elementCount,
         if (removed) 'removed': true,
+        if (loved) 'loved': true,
+        'given': ?given,
         if (access != null && access.length <= maxAccessBytes)
           'access': base64Encode(access),
       }),
@@ -668,16 +723,22 @@ class GalleryStorage {
     final kept = own?.kept(sourcePath) ?? sourcePath;
     final id = idFor(kept);
     final keepsCopy = project.isNotEmpty && project.length <= maxCopyBytes;
+    final moment = savedAt ?? _now();
+    // The bytes are the caller's: they are taken now.
+    final picture = Uint8List.fromList(thumbnailPng);
+    final copy = keepsCopy ? Uint8List.fromList(project) : null;
     final request = _PendingCard(
-      _encode(
+      (loved, given) => _encode(
         name: _tidyName(name),
         kept: kept,
-        savedAt: savedAt ?? _now(),
+        savedAt: moment,
         width: width,
         height: height,
         elementCount: elementCount,
-        thumbnail: thumbnailPng,
-        copy: keepsCopy ? project : null,
+        thumbnail: picture,
+        copy: copy,
+        loved: loved,
+        given: given,
         access: access,
       ),
     );
@@ -693,8 +754,13 @@ class GalleryStorage {
       if (identical(_waiting[id], request)) _waiting.remove(id);
       await directory.create(recursive: true);
       await _settleOwn();
-      if (ifAbsent && await _readCard(id) != null) return;
-      await ProjectStorage.writeAtomicBytes(cardPath(id), card);
+      final before = await _readCard(id);
+      if (ifAbsent && before != null) return;
+      // A drawing saved again keeps its heart and its name.
+      await ProjectStorage.writeAtomicBytes(
+        cardPath(id),
+        card(before?.entry.loved ?? false, before?.entry.given),
+      );
       await _prune(justWritten: id);
     });
   }
@@ -714,7 +780,7 @@ class GalleryStorage {
     for (final entry in ordered) {
       // A removed card whose drawing an adult erased has nothing to give.
       if (!_isThere(entry, present) &&
-          (entry.removed || elsewhere++ >= maxEntries)) {
+          (entry.removed || (!entry.loved && elsewhere++ >= maxEntries))) {
         await _delete(cardPath(entry.id));
       } else if (entry.hasCopy) {
         if (copies + entry.copyBytes > maxTotalCopyBytes) {
@@ -808,6 +874,8 @@ class GalleryStorage {
             elementCount: was.elementCount,
             thumbnail: card.thumbnail!,
             copy: card.copy,
+            loved: was.loved,
+            given: was.given,
             access: was.access,
           ),
         );
@@ -830,6 +898,37 @@ class GalleryStorage {
     await _mark(entry, false);
   });
 
+  /// Puts a heart on a card, or takes it back (Color 1.5).
+  Future<void> love(GalleryEntry entry, bool loved) =>
+      _amend(entry, (now) => now.copyWith(loved: loved));
+
+  /// Gives a drawing the name that the album shows (Color 1.5); its file
+  /// keeps its own, which an empty [name] gives back.
+  Future<void> rename(GalleryEntry entry, String name) =>
+      _amend(entry, (now) => now.copyWith(given: () => _givenName(name)));
+
+  // Writes the card of [entry] again with what [change] changes of it.
+  Future<void> _amend(
+    GalleryEntry entry,
+    GalleryEntry Function(GalleryEntry now) change,
+  ) => _enqueue(() async {
+    final card = await _readCard(
+      _checked(entry.id),
+      withThumbnail: true,
+      withCopy: true,
+    );
+    if (card == null) {
+      throw FileSystemException(
+        'Carte de galerie absente.',
+        cardPath(entry.id),
+      );
+    }
+    await ProjectStorage.writeAtomicBytes(
+      cardPath(entry.id),
+      _encodeEntry(change(card.entry), card.kept, card.thumbnail!, card.copy),
+    );
+  });
+
   // Writes the card of [entry] again, in the album or out of it. Its copy
   // goes: the drawing itself is there.
   Future<bool> _mark(GalleryEntry entry, bool removed) async {
@@ -838,11 +937,10 @@ class GalleryStorage {
     await ProjectStorage.writeAtomicBytes(
       cardPath(entry.id),
       _encodeEntry(
-        card.entry,
+        card.entry.copyWith(removed: removed),
         card.kept,
         card.thumbnail!,
         null,
-        removed: removed,
       ),
     );
     return true;

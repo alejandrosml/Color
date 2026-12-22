@@ -376,10 +376,6 @@ void main() {
       final forget = find.byKey(Key('gallery-forget-${id('$name.edupaint')}'));
       expect(tester.getSize(forget).width, greaterThanOrEqualTo(48));
       expect(tester.getSize(forget).height, greaterThanOrEqualTo(48));
-      expect(
-        find.descendant(of: forget, matching: find.text('Retirer')),
-        findsOneWidget,
-      );
       final removal = tester.getSemantics(forget);
       expect(removal.label, 'Retirer $name de la galerie');
       expect(
@@ -395,6 +391,89 @@ void main() {
     }
     // A short name and a long one: the cards of a row end together.
     expect(tester.getSize(house).height, tester.getSize(rocket).height);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'a heart is put on a drawing, and the favourites alone are shown',
+    (tester) async {
+      final gallery = MemoryGallery();
+      await remember(gallery, 'Chat.edupaint', DateTime(2026, 10, 2, 9, 30));
+      await remember(gallery, 'Maison.edupaint', DateTime(2026, 10, 3, 14, 5));
+      await open(tester, gallery);
+      // Without a heart nothing asks which ones to show.
+      expect(find.byKey(const Key('galleryLoved')), findsNothing);
+      final heart = find.byKey(Key('gallery-love-${id('Chat.edupaint')}'));
+      expect(tester.getSemantics(heart).label, 'Mettre un cœur à Chat');
+      await tester.tap(heart);
+      await tester.pumpAndSettle();
+      expect(tester.getSemantics(heart).label, 'Enlever le cœur de Chat');
+      expect(gallery.entries.map((e) => e.loved), [false, true]);
+      await tester.tap(find.byKey(const Key('galleryLoved')));
+      await tester.pumpAndSettle();
+      expect(find.text('Chat'), findsOneWidget);
+      expect(find.text('Maison'), findsNothing);
+      // The last heart taken back: all of them again.
+      await tester.tap(heart);
+      await tester.pumpAndSettle();
+      expect(find.text('Maison'), findsOneWidget);
+      expect(find.byKey(const Key('galleryLoved')), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('a drawing is given a name, and its own back', (tester) async {
+    final gallery = MemoryGallery();
+    await remember(gallery, 'Chat.edupaint', DateTime(2026, 10, 2, 9, 30));
+    await open(tester, gallery);
+    final pencil = find.byKey(Key('gallery-rename-${id('Chat.edupaint')}'));
+    Future<void> name(String text) async {
+      await tester.tap(pencil);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('galleryName')), text);
+      await tester.tap(find.byKey(const Key('keepGalleryName')));
+      await tester.pumpAndSettle();
+    }
+
+    await name('Mon Minou');
+    expect(find.text('Mon Minou'), findsOneWidget);
+    expect(gallery.entries.single.given, 'Mon Minou');
+    expect(gallery.entries.single.name, 'Chat.edupaint');
+    // Given up: nothing changes.
+    await tester.tap(pencil);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('galleryName')), 'Autre');
+    await tester.tap(find.byKey(const Key('cancelGalleryName')));
+    await tester.pumpAndSettle();
+    expect(find.text('Mon Minou'), findsOneWidget);
+    await name('  ');
+    expect(find.text('Chat'), findsOneWidget);
+    expect(gallery.entries.single.given, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('many drawings of several months are under their month', (
+    tester,
+  ) async {
+    final gallery = MemoryGallery();
+    for (var i = 1; i < 8; i++) {
+      await remember(gallery, 'Essai $i.edupaint', DateTime(2026, 10, 1, i));
+    }
+    await remember(gallery, 'Chat.edupaint', DateTime(2026, 10, 2, 9, 30));
+    await open(tester, gallery);
+    expect(find.text('Octobre 2026'), findsNothing);
+    await tester.tap(find.byKey(const Key('closeGallery')));
+    await tester.pumpAndSettle();
+    await remember(gallery, 'Lune.edupaint', DateTime(2025, 12, 31, 23, 50));
+    await remember(gallery, 'Âne.edupaint', DateTime(2026, 8, 1, 0, 10));
+    await tester.tap(find.byKey(const Key('show')));
+    await tester.pumpAndSettle();
+    double top(String text) => tester.getRect(find.text(text)).top;
+    expect(top('Octobre 2026'), lessThan(top('Chat')));
+    expect(top('Essai 1'), lessThan(top('Août 2026')));
+    expect(top('Août 2026'), lessThan(top('Âne')));
+    expect(top('Âne'), lessThan(top('Décembre 2025')));
+    expect(top('Décembre 2025'), lessThan(top('Lune')));
     expect(tester.takeException(), isNull);
   });
 

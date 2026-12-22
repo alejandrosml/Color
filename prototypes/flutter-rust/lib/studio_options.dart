@@ -132,6 +132,7 @@ class StudioOptions {
     this.dwell = DwellTime.off,
     this.switches = SwitchMode.off,
     this.switchPace = SwitchPace.medium,
+    this.speaks = false,
   });
 
   /// What a file that says nothing, or nothing readable, stands for: Color
@@ -216,6 +217,10 @@ class StudioOptions {
   final SwitchMode switches;
   final SwitchPace switchPace;
 
+  /// « Color parle » : the voice of the device says the names of the buttons,
+  /// the advice and the cards, for a child who does not read yet.
+  final bool speaks;
+
   /// A click begins a gesture and another one ends it: asked for by itself,
   /// or by a pointer that clicks by resting, which cannot hold.
   bool get clicksHold => holdFree || dwell != DwellTime.off;
@@ -252,6 +257,7 @@ class StudioOptions {
     DwellTime? dwell,
     SwitchMode? switches,
     SwitchPace? switchPace,
+    bool? speaks,
   }) => StudioOptions(
     level: level ?? this.level,
     printing: printing ?? this.printing,
@@ -274,6 +280,7 @@ class StudioOptions {
     dwell: dwell ?? this.dwell,
     switches: switches ?? this.switches,
     switchPace: switchPace ?? this.switchPace,
+    speaks: speaks ?? this.speaks,
   );
 
   /// The tools of the bar, in its order.
@@ -352,6 +359,7 @@ class StudioOptions {
     'dwell': dwell.code,
     'switches': switches.code,
     'switchPace': switchPace.code,
+    'speaks': speaks,
   };
 
   /// What a decoded options file says. Whatever is missing, of another type
@@ -400,6 +408,7 @@ class StudioOptions {
       dwell: DwellTime.fromCode(json['dwell']),
       switches: SwitchMode.fromCode(json['switches']),
       switchPace: SwitchPace.fromCode(json['switchPace']),
+      speaks: flag('speaks', defaults.speaks),
     );
   }
 
@@ -431,7 +440,8 @@ class StudioOptions {
       other.grownUpColours == grownUpColours &&
       other.dwell == dwell &&
       other.switches == switches &&
-      other.switchPace == switchPace;
+      other.switchPace == switchPace &&
+      other.speaks == speaks;
 
   @override
   int get hashCode => Object.hash(
@@ -452,7 +462,7 @@ class StudioOptions {
     decorMotion,
     decorNames,
     decorWatch,
-    Object.hash(grownUpColours, dwell, switches, switchPace),
+    Object.hash(grownUpColours, dwell, switches, switchPace, speaks),
   );
 
   @override

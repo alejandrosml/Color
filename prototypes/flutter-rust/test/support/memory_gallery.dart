@@ -70,6 +70,7 @@ class MemoryGallery extends GalleryStorage {
     if (failRemember) throw const FileSystemException('Simulated full disk');
     final id = GalleryStorage.idFor(sourcePath);
     final keepsCopy = project.isNotEmpty && project.length <= maxCopyBytes;
+    final before = _entries[id];
     _entries[id] = GalleryEntry(
       id: id,
       name: name,
@@ -80,6 +81,8 @@ class MemoryGallery extends GalleryStorage {
       elementCount: elementCount,
       copyBytes: keepsCopy ? project.length : 0,
       thumbnailBytes: thumbnailPng.length,
+      loved: before?.loved ?? false,
+      given: before?.given,
       access: access,
     );
     _thumbnails[id] = Uint8List.fromList(thumbnailPng);
@@ -113,19 +116,17 @@ class MemoryGallery extends GalleryStorage {
   @override
   Future<void> restore(GalleryEntry entry) async => _mark(entry, false);
 
-  void _mark(GalleryEntry entry, bool removed) =>
-      _entries[entry.id] = GalleryEntry(
-        id: entry.id,
-        name: entry.name,
-        sourcePath: entry.sourcePath,
-        savedAt: entry.savedAt,
-        width: entry.width,
-        height: entry.height,
-        elementCount: entry.elementCount,
-        copyBytes: 0,
-        thumbnailBytes: entry.thumbnailBytes,
-        removed: removed,
-        access: entry.access,
+  void _mark(GalleryEntry entry, bool removed) => _entries[entry.id] =
+      _entries[entry.id]!.copyWith(copyBytes: 0, removed: removed);
+
+  @override
+  Future<void> love(GalleryEntry entry, bool loved) async =>
+      _entries[entry.id] = _entries[entry.id]!.copyWith(loved: loved);
+
+  @override
+  Future<void> rename(GalleryEntry entry, String name) async =>
+      _entries[entry.id] = _entries[entry.id]!.copyWith(
+        given: () => name.trim().isEmpty ? null : name.trim(),
       );
 
   @override
@@ -145,6 +146,8 @@ class MemoryGallery extends GalleryStorage {
       elementCount: was.elementCount,
       copyBytes: was.copyBytes,
       thumbnailBytes: was.thumbnailBytes,
+      loved: was.loved,
+      given: was.given,
       access: was.access,
     );
     _thumbnails[id] = thumbnail!;

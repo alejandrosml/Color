@@ -24,6 +24,13 @@ const _months = [
   'décembre',
 ];
 
+/// « Décembre 2026 » : the title of the drawings of a month.
+String monthName(DateTime moment) {
+  if (inEnglish) return '${_englishMonths[moment.month - 1]} ${moment.year}';
+  final month = _months[moment.month - 1];
+  return '${month[0].toUpperCase()}${month.substring(1)} ${moment.year}';
+}
+
 /// French typography on a card of the decor: the space before « : », « ! »,
 /// « ? » and « ; », and inside guillemets, does not break, so a mark is
 /// never alone at the start of a line. It is the no-break space that every

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import 'app_folders.dart';
 import 'file_access.dart';
+import 'film_export.dart';
 import 'image_choice.dart';
 import 'native_project_writer.dart';
 import 'own_drawings.dart';
@@ -198,8 +199,14 @@ class StudioFiles {
     Uint8List bytes,
     String mimeType,
   ) async {
+    await File(path).writeAsBytes(bytes, flush: true);
+    await _handOverFile(path, mimeType);
+  }
+
+  /// Hands the file that waits in the outbox to the system's panel, and
+  /// takes it back out of the outbox, whatever the person chose.
+  Future<void> _handOverFile(String path, String mimeType) async {
     final file = File(path);
-    await file.writeAsBytes(bytes, flush: true);
     try {
       final name = await (handOver ?? _systemHandOver)(
         path,
@@ -439,6 +446,81 @@ class StudioFiles {
     acceptedTypeGroups: acceptedTypeGroups,
     confirmButtonText: confirmButtonText,
   ))?.path;
+
+  /// Where « Tout exporter » puts all the drawings: one ZIP file.
+  Future<String?> chooseArchive() {
+    final name = trf('{0}.zip', [tr('Mes dessins')]);
+    return _mobile
+        ? _outboxPath(name)
+        : _chooseDestination(
+            currentPath: null,
+            suggestedName: name,
+            acceptedTypeGroups: [
+              XTypeGroup(
+                label: tr('Archive ZIP'),
+                extensions: ['zip'],
+                uniformTypeIdentifiers: ['public.zip-archive'],
+              ),
+            ],
+            confirmButtonText: tr('Tout exporter'),
+            isExport: true,
+          );
+  }
+
+  /// The archive at [path] is whole: on a tablet or a telephone, the
+  /// system's panel takes it from there.
+  Future<void> archiveWritten(String path) => _waitsInOutbox(path)
+      ? _handOverFile(path, 'application/zip')
+      : Future.value();
+
+  /// What « Emporter le film » makes here.
+  FilmKind get filmKind => FilmKind.ofDevice;
+
+  /// Where the film goes.
+  Future<String?> chooseFilm(FilmKind kind, {String? currentPath}) {
+    final name = _suggestedImageName(currentPath, kind.extension);
+    return _mobile
+        ? _outboxPath(name)
+        : _chooseDestination(
+            currentPath: currentPath,
+            suggestedName: name,
+            acceptedTypeGroups: [
+              switch (kind) {
+                FilmKind.video => XTypeGroup(
+                  label: tr('Vidéo'),
+                  extensions: ['mp4'],
+                  uniformTypeIdentifiers: ['public.mpeg-4'],
+                ),
+                FilmKind.gif => XTypeGroup(
+                  label: tr('Image animée GIF'),
+                  extensions: ['gif'],
+                  uniformTypeIdentifiers: ['com.compuserve.gif'],
+                ),
+              },
+            ],
+            confirmButtonText: tr('Emporter le film'),
+            isExport: true,
+          );
+  }
+
+  /// Where it is made first: a film is only put at [path] once it is whole.
+  Future<String> filmDraft(String path) async =>
+      _waitsInOutbox(path) ? path : _outboxPath(fileName(path));
+
+  /// The whole film goes from [draft] to [path], or to the system's panel.
+  Future<void> filmMade(String draft, String path, FilmKind kind) async {
+    if (_waitsInOutbox(path)) return _handOverFile(path, kind.mime);
+    await File(draft).copy(path);
+  }
+
+  Future<void> dropFilmDraft(String draft) async {
+    if (!_waitsInOutbox(draft)) return;
+    try {
+      await File(draft).delete();
+    } on FileSystemException {
+      // Gone already, or the temporary folder of the system empties itself.
+    }
+  }
 
   Future<void> writePng(String path, Uint8List bytes) => _waitsInOutbox(path)
       ? _handOverCopy(path, bytes, 'image/png')

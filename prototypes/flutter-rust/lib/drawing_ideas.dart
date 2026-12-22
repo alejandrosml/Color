@@ -14,6 +14,7 @@ import 'language.dart';
 import 'stamp_catalog.dart';
 import 'stamp_dialog.dart';
 import 'studio_colors.dart';
+import 'voice.dart';
 
 /// A few words and the stamp that shows them.
 @immutable
@@ -170,11 +171,14 @@ class _IdeaDialogState extends State<_IdeaDialog> {
             const SizedBox(height: 18),
             Semantics(
               liveRegion: true,
-              child: Text(
-                _idea.sentence,
-                key: const Key('ideaSentence'),
-                textAlign: TextAlign.center,
-                style: galetText(22, bold: true),
+              child: Spoken(
+                text: _idea.sentence,
+                child: Text(
+                  _idea.sentence,
+                  key: const Key('ideaSentence'),
+                  textAlign: TextAlign.center,
+                  style: galetText(22, bold: true),
+                ),
               ),
             ),
             const SizedBox(height: 8),

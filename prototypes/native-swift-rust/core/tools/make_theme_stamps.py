@@ -438,7 +438,6 @@ def data(q):
     # chiffres au dixième ; un chemin de tools/dessins est déjà écrit, ses petits détails au centième
     return q if isinstance(q,str) else ' '.join(c+(' ' if v else '')+' '.join(num(x) for x in v) for c,v in q)
 ROLES={'#d75e56':'couleur','#96413c':'sombre','#efbebb':'claire'}
-role=lambda a,c:f' data-{a}="{ROLES[c]}"' if c in ROLES else ''
 def recadre(d):
     '''Le dessin, trait compris, ramené dans la grille avec trois unités de marge.'''
     b=[]
@@ -446,6 +445,8 @@ def recadre(d):
         e=t[1]/2 if t else 0;b+=[[(min(x for x,y in p)-e,min(y for x,y in p)-e),(max(x for x,y in p)+e,max(y for x,y in p)+e)] for p in ps]
     k=cadrer(b,3);d.f=[([pose_cadre(p,k) for p in ps],c,t and ((t[0],t[1]*k[0])+tuple(t[2:]))) for ps,c,t in d.f];return couches(d)
 def ecrit(n,u,key,nom,a):
+    # Un tampon d'un univers garde ses couleurs, même quand l'une d'elles est celle d'un rôle.
+    role=lambda a,c:f' data-{a}="{ROLES[c]}"' if not u and c in ROLES else ''
     lignes=['<?xml version="1.0" encoding="UTF-8"?>',f'<!-- Color : le tampon « {nom} », n° {n} (Color 1.5), '+(f'pour l’univers « {u} »' if u else 'de la couleur choisie')+' : un dessin original'+(' (tools/dessins, docs/DESSINS.md)' if key in DESSINS else ' tiré du décor')+',',
      '     sur la grille de 100 unités, chaque couleur pleine. '+('Il garde ses couleurs.' if u else 'data-fill dit où va la couleur.')+' Son numéro est celui que gardent les',
      '     projets : un tampon s’ajoute à la fin, sans jamais changer de place.','     Créé par Alejandro San Martin Lamas (https://github.com/alejandrosml). -->',

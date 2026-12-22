@@ -83,6 +83,14 @@ class Stop(Exception):
     pass
 
 
+# The window of a recipe may not know every letter of a report: a sentence
+# with « ? » in it is worth more than a recipe that stops on its own words.
+for stream in (sys.stdout, sys.stderr):
+    stream.reconfigure(errors='replace')
+# And what the Python scripts of the recipe say is read back in UTF-8.
+os.environ['PYTHONIOENCODING'] = 'utf-8'
+
+
 def write_record(status):
     record['status'] = status
     record['completed_at_utc'] = datetime.datetime.now(datetime.timezone.utc).isoformat()

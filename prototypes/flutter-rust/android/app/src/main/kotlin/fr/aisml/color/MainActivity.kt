@@ -21,6 +21,8 @@ import android.print.PrintJob
 import android.print.PrintManager
 import android.print.pdf.PrintedPdfDocument
 import android.provider.OpenableColumns
+import android.speech.tts.TextToSpeech
+import android.speech.tts.Voice
 import android.telephony.TelephonyManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -29,8 +31,90 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
+import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.Executors
+
+/**
+ * « Color parle » (Color 1.5): the voice of the device says a few words for a
+ * child who does not read yet. Only a voice that is on the device already is
+ * asked: one that needs the network never is. The other side is
+ * lib/voice.dart. The engine opens at the first question, and answers it once
+ * it is open.
+ */
+private class SpokenWords(private val context: Context) {
+    private var engine: TextToSpeech? = null
+    private var opened: Boolean? = null
+    private val waiting = mutableListOf<(TextToSpeech?) -> Unit>()
+
+    private fun withEngine(then: (TextToSpeech?) -> Unit) {
+        when (opened) {
+            true -> then(engine)
+            false -> then(null)
+            null -> {
+                waiting.add(then)
+                if (engine == null) {
+                    engine = TextToSpeech(context) { status ->
+                        opened = status == TextToSpeech.SUCCESS
+                        val asked = waiting.toList()
+                        waiting.clear()
+                        for (ask in asked) ask(if (opened == true) engine else null)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun voice(engine: TextToSpeech, tag: String): Voice? {
+        val locale = Locale.forLanguageTag(tag)
+        val here = try {
+            engine.voices.orEmpty().filter {
+                it.locale.language == locale.language && !it.isNetworkConnectionRequired &&
+                    TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty()
+            }
+        } catch (_: Exception) {
+            // Some engines fail rather than say that they have no voice.
+            emptyList()
+        }
+        return here.maxWithOrNull(
+            compareBy({ it.locale.country == locale.country }, { it.quality }, { -it.latency }),
+        )
+    }
+
+    fun ready(tag: String, answer: (Boolean) -> Unit) =
+        withEngine { answer(it != null && voice(it, tag) != null) }
+
+    fun say(text: String, tag: String, answer: (Boolean) -> Unit) = withEngine { engine ->
+        val voice = engine?.let { voice(it, tag) }
+        if (engine == null || voice == null || text.length > MOST_CHARACTERS) {
+            answer(false)
+        } else {
+            engine.voice = voice
+            // A little slower than the voice's own pace.
+            engine.setSpeechRate(0.92f)
+            // The last sentence is what matters: it cuts the one before.
+            answer(
+                engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "color") ==
+                    TextToSpeech.SUCCESS,
+            )
+        }
+    }
+
+    fun stop() {
+        if (opened == true) engine?.stop()
+    }
+
+    fun close() {
+        waiting.clear()
+        opened = false
+        engine?.shutdown()
+        engine = null
+    }
+
+    private companion object {
+        const val MOST_CHARACTERS = 3900
+    }
+}
 
 /**
  * The window of Color on Android. What only the system can do is done here,
@@ -45,6 +129,8 @@ class MainActivity : FlutterActivity() {
     private val main = Handler(Looper.getMainLooper())
     private var pendingCopy: PendingCopy? = null
     private var printing = false
+    private val words by lazy { SpokenWords(applicationContext) }
+    private var spoke = false
 
     /** A copy waiting for the place the person chooses in the system's panel. */
     private class PendingCopy(val source: File, val result: MethodChannel.Result)
@@ -85,6 +171,24 @@ class MainActivity : FlutterActivity() {
                 result.notImplemented()
             } else {
                 result.success(countrySigns())
+            }
+        }
+        MethodChannel(messenger, "org.edupaint/voice").setMethodCallHandler { call, result ->
+            val tag = call.argument<String>("language").orEmpty()
+            when (call.method) {
+                "ready" -> {
+                    spoke = true
+                    words.ready(tag) { result.success(it) }
+                }
+                "say" -> {
+                    spoke = true
+                    words.say(call.argument<String>("text").orEmpty(), tag) { result.success(it) }
+                }
+                "stop" -> {
+                    if (spoke) words.stop()
+                    result.success(null)
+                }
+                else -> result.notImplemented()
             }
         }
         MethodChannel(messenger, "org.edupaint/files").setMethodCallHandler { call, result ->
@@ -254,6 +358,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         work.shutdown()
+        if (spoke) words.close()
         super.onDestroy()
     }
 

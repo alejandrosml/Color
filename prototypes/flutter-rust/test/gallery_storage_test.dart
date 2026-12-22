@@ -1211,6 +1211,54 @@ void main() {
     expect(await tree(), ['support']);
     expect(File('${root.path}/support').readAsStringSync(), 'occupé');
   });
+
+  test(
+    'a heart and a name stay through a save, a move and a restart',
+    () async {
+      await remember(storage, '/d/chat.edupaint', at: day(1));
+      await remember(storage, '/d/lune.edupaint', at: day(2));
+      var [moon, cat] = await storage.list();
+      expect((cat.loved, cat.given), (false, null));
+      await storage.love(cat, true);
+      await storage.rename(cat, '  Mon\nMinou  ');
+      await storage.rename(moon, 'x' * 500);
+      GalleryStorage again() => GalleryStorage(now: later, directory: album);
+      [moon, cat] = await again().list();
+      expect((cat.loved, cat.given), (true, 'Mon Minou'));
+      // Its file keeps its name, and its copy is still there.
+      expect(cat.name, 'chat.edupaint');
+      expect(await storage.readCopy(cat), bytes(100));
+      expect(moon.given, 'x' * GalleryStorage.longestName);
+      // Saved again, further along.
+      await remember(storage, '/d/chat.edupaint', at: day(3), count: 9);
+      cat = (await storage.list()).first;
+      expect((cat.elementCount, cat.loved, cat.given), (9, true, 'Mon Minou'));
+      // Found again elsewhere.
+      await storage.follow(cat, '/e/matou.edupaint', 'matou.edupaint');
+      cat = (await storage.list()).first;
+      expect(
+        (cat.name, cat.loved, cat.given),
+        ('matou.edupaint', true, 'Mon Minou'),
+      );
+      await storage.rename(cat, ' ');
+      await storage.love(cat, false);
+      cat = (await storage.list()).first;
+      expect((cat.loved, cat.given), (false, null));
+    },
+  );
+
+  test('a drawing with a heart never leaves a full album', () async {
+    final small = GalleryStorage(now: later, directory: album, maxEntries: 3);
+    await remember(small, '/d/0.edupaint', at: day(1));
+    await small.love((await small.list()).single, true);
+    for (var i = 1; i < 6; i++) {
+      await remember(small, '/d/$i.edupaint', at: day(1 + i));
+    }
+    expect(
+      [for (final entry in await small.list()) entry.name],
+      ['5.edupaint', '4.edupaint', '3.edupaint', '0.edupaint'],
+    );
+  });
 }
 
 /// A file that exists and that the system refuses to open, as when another

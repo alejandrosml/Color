@@ -4,6 +4,7 @@
 // Two pebbles at the top, one line at the bottom, what a button opens beside
 // it; the decor of the universe in the whole window.
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:edupaint_flutter_study/decor.dart';
 import 'package:edupaint_flutter_study/decor_motion.dart';
@@ -13,6 +14,7 @@ import 'package:edupaint_flutter_study/language.dart';
 import 'package:edupaint_flutter_study/platform_words.dart';
 import 'package:edupaint_flutter_study/rust_document.dart';
 import 'package:edupaint_flutter_study/studio_colors.dart';
+import 'package:edupaint_flutter_study/stamp_catalog.dart';
 import 'package:edupaint_flutter_study/studio_options.dart';
 import 'package:edupaint_flutter_study/studio_tool.dart';
 import 'package:flutter/gestures.dart';
@@ -176,6 +178,17 @@ void main() {
 
     void measure(Size window, String where, {Finder? inside}) {
       final seen = <(String, Rect)>[];
+      // What a panel holds beyond its height waits under its edge, which is
+      // in the window.
+      final scrolled = inside == null
+          ? null
+          : find.descendant(
+              of: inside,
+              matching: find.byType(SingleChildScrollView),
+            );
+      final frame = scrolled == null || scrolled.evaluate().isEmpty
+          ? null
+          : tester.getRect(scrolled.first);
       final buttons = inside == null
           ? find.byType(GaletButton)
           : find.descendant(of: inside, matching: find.byType(GaletButton));
@@ -193,7 +206,11 @@ void main() {
         expect(rect.left, greaterThanOrEqualTo(0), reason: name);
         expect(rect.top, greaterThanOrEqualTo(0), reason: name);
         expect(rect.right, lessThanOrEqualTo(window.width), reason: name);
-        expect(rect.bottom, lessThanOrEqualTo(window.height), reason: name);
+        expect(
+          frame == null ? rect.bottom : math.min(rect.bottom, frame.bottom),
+          lessThanOrEqualTo(window.height),
+          reason: name,
+        );
         for (final (other, otherRect) in seen) {
           expect(
             rect.deflate(.5).overlaps(otherRect.deflate(.5)),
@@ -549,7 +566,7 @@ void main() {
     expect(key('galetPanel-which'), findsNothing);
     await studio.drag(studio.at(200, 200), studio.at(400, 300));
 
-    // The stamps: the twenty-four of them, in the colour in hand; the two
+    // The stamps: those of « Ta couleur », in the colour in hand; the two
     // buttons that turn the next one leave the panel open.
     await studio.tap('tool-stamp');
     await tester.tap(key('galetWhich'));
@@ -562,12 +579,17 @@ void main() {
             widget.key is ValueKey<String> &&
             (widget.key! as ValueKey<String>).value.startsWith('stamp-'),
       ),
-      findsNWidgets(24),
+      findsNWidgets(StampTheme.yours.of(StampCatalog.instance).length),
     );
+    // Under the last of them, further down the panel.
+    await tester.ensureVisible(key('turnStamp'));
+    await tester.pumpAndSettle();
     await tester.tap(key('turnStamp'));
     await tester.pumpAndSettle();
     expect(key('galetPanel-which'), findsOneWidget);
     expect(isChosen(tester, 'turnStamp'), isTrue);
+    await tester.ensureVisible(key('stamp-chat'));
+    await tester.pumpAndSettle();
     await tester.tap(key('stamp-chat'));
     await tester.pumpAndSettle();
     expect(key('galetPanel-which'), findsNothing);

@@ -482,7 +482,7 @@ def summary_of_self_test(results):
     if not isinstance(results, dict):
         return ['  essai intégré : aucun résultat lu']
     lines = []
-    for name in ('core', 'project', 'png', 'folders', 'sound'):
+    for name in ('core', 'project', 'png', 'folders', 'sound', 'voice', 'film'):
         check = results.get(name)
         if isinstance(check, dict):
             lines.append('  %-8s %s' % (name, 'réussi' if check.get('ok') else

@@ -186,6 +186,7 @@ const UNIVERSES_TEXT: &str = include_str!("univers.txt");
 const INTERFACE_TEXT: &str = include_str!("interface.txt");
 const PAGE_PROJECTS_FILE: &[u8] = include_bytes!("pages.bin");
 const STAMPS_TEXT: &str = include_str!("tampons.txt");
+const PAGES_TEXT: &str = include_str!("pages.txt");
 
 #[cfg(any(feature = "svg", feature = "deflate"))]
 const WRITTEN_AGAIN: &str = "written again by COLOR_REGENERATE_CATALOGUES=1 cargo test catalogues";
@@ -212,6 +213,11 @@ fn the_catalogues_are_those_that_the_files_make() {
             )
             .unwrap();
             std::fs::write(
+                "src/catalogues/pages.txt.packed",
+                packed_catalogue(pages.as_bytes()),
+            )
+            .unwrap();
+            std::fs::write(
                 "src/catalogues/tampons.txt.packed",
                 packed_catalogue(STAMPS_TEXT.as_bytes()),
             )
@@ -233,7 +239,7 @@ fn the_catalogues_are_those_that_the_files_make() {
         "interface.txt is not what the files make: {again}"
     );
     assert!(
-        PAGE_CATALOGUE == pages,
+        PAGES_TEXT == pages,
         "pages.txt is not what the files make: {again}"
     );
     assert!(
@@ -334,6 +340,17 @@ fn the_stamps_are_the_text_to_the_byte() {
     assert!(
         packed_catalogue(STAMPS_TEXT.as_bytes()) == PACKED_STAMPS,
         "tampons.txt.packed is not tampons.txt as it is packed today: {WRITTEN_AGAIN}"
+    );
+}
+
+/// The same of `pages.txt`.
+#[test]
+fn the_page_catalogue_is_the_text_to_the_byte() {
+    assert!(page_text() == Some(PAGES_TEXT));
+    #[cfg(feature = "deflate")]
+    assert!(
+        packed_catalogue(PAGES_TEXT.as_bytes()) == PACKED_PAGE_CATALOGUE,
+        "pages.txt.packed is not pages.txt as it is packed today: {WRITTEN_AGAIN}"
     );
 }
 
