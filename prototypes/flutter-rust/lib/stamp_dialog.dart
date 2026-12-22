@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 import 'package:material_ui/material_ui.dart';
 
+import 'child_art.dart';
 import 'fit_to_screen.dart';
+import 'own_stamps.dart';
 import 'stamp_catalog.dart';
 import 'studio_colors.dart';
 import 'language.dart';
@@ -54,11 +56,19 @@ class StampThemeBar extends StatelessWidget {
     required this.shown,
     required this.rgb,
     required this.onChanged,
+    this.own,
   });
   final StampCatalog catalog;
+
+  /// Those of the child, on the button of « Mes tampons ».
+  final OwnStamps? own;
   final StampTheme shown;
   final int rgb;
   final ValueChanged<StampTheme>? onChanged;
+
+  StampArt? _cover(StampTheme theme) => theme == StampTheme.mine
+      ? theme.of(catalog, own).firstOrNull
+      : catalog.stamps.firstWhere((stamp) => stamp.key == theme.cover);
 
   @override
   Widget build(BuildContext context) => Column(
@@ -78,14 +88,14 @@ class StampThemeBar extends StatelessWidget {
               width: 52,
               height: 52,
               onPressed: onChanged == null ? null : () => onChanged!(theme),
-              child: galetOnDisc(
-                StampPreview(
-                  stamp: catalog.stamps.firstWhere((s) => s.key == theme.cover),
-                  rgb: rgb,
-                  size: 36,
+              child: switch (_cover(theme)) {
+                final stamp? => galetOnDisc(
+                  StampPreview(stamp: stamp, rgb: rgb, size: 36),
+                  spread: 2,
                 ),
-                spread: 2,
-              ),
+                // Of the child, who has made none yet.
+                null => const GaletPicture(art: EduArt.toStamp, size: 40),
+              },
             ),
         ],
       ),
@@ -99,26 +109,123 @@ class StampThemeBar extends StatelessWidget {
   );
 }
 
-/// Returns the chosen catalogue identifier, or null when cancelled.
+/// What [showStampDialog] returns for « Nouveau tampon » and « Retirer ».
+const makeOwnStamp = -1, removeOwnStamp = -2;
+
+/// Returns the chosen catalogue identifier, or null when cancelled; or one of
+/// the two buttons of « Mes tampons », when there is a place for them, [own].
 Future<int?> showStampDialog(
   BuildContext context, {
   required StampCatalog catalog,
   required int selected,
   required int rgb,
+  OwnStamps? own,
 }) => showDialog<int>(
   context: context,
   builder: (_) => FitDialog(
-    child: _StampDialog(catalog: catalog, selected: selected, rgb: rgb),
+    child: _StampDialog(
+      catalog: catalog,
+      selected: selected,
+      rgb: rgb,
+      own: own,
+    ),
   ),
 );
+
+/// Whether [stamp], just made or in hand, leaves « Mes tampons » for good.
+Future<bool> confirmStampRemoval(
+  BuildContext context,
+  OwnStamp stamp,
+  StampArt art,
+) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (context) => FitDialog(
+        child: AlertDialog(
+          key: const Key('removeStampDialog'),
+          title: Text(trf('Retirer « {0} » ?', [stamp.label])),
+          content: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              galetOnDisc(
+                StampPreview(stamp: art, rgb: 0, size: 72),
+                spread: 6,
+              ),
+              const SizedBox(width: 16),
+              Flexible(
+                child: Text(
+                  tr(
+                    'Il quitte « Mes tampons ». Les dessins où tu l’as posé le gardent.',
+                  ),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              key: const Key('cancelStampRemoval'),
+              style: TextButton.styleFrom(minimumSize: const Size(88, 48)),
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(tr('Annuler')),
+            ),
+            FilledButton(
+              key: const Key('confirmStampRemoval'),
+              style: FilledButton.styleFrom(minimumSize: const Size(88, 48)),
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(tr('Retirer ce tampon')),
+            ),
+          ],
+        ),
+      ),
+    ) ??
+    false;
+
+/// The two buttons of « Mes tampons »: one makes a stamp of the drawing, the
+/// other, there when the stamp in hand is one of them, takes it away.
+class OwnStampButtons extends StatelessWidget {
+  const OwnStampButtons({
+    super.key,
+    required this.onMake,
+    required this.onRemove,
+  });
+  final VoidCallback? onMake;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        GaletWideButton(
+          key: const Key('makeStamp'),
+          name: tr('Mon dessin en tampon'),
+          picture: const GaletPicture(art: EduArt.toStamp, size: 34),
+          onPressed: onMake,
+        ),
+        if (onRemove != null)
+          GaletWideButton(
+            key: const Key('removeStamp'),
+            name: tr('Retirer ce tampon'),
+            picture: const GaletPicture(art: EduArt.eraser, size: 32),
+            onPressed: onRemove,
+          ),
+      ],
+    ),
+  );
+}
 
 class _StampDialog extends StatefulWidget {
   const _StampDialog({
     required this.catalog,
     required this.selected,
     required this.rgb,
+    required this.own,
   });
   final StampCatalog catalog;
+  final OwnStamps? own;
   final int selected;
   final int rgb;
 
@@ -127,9 +234,10 @@ class _StampDialog extends StatefulWidget {
 }
 
 class _StampDialogState extends State<_StampDialog> {
-  late StampTheme _theme = StampTheme.named(
-    widget.catalog[widget.selected]?.key ?? '',
-  );
+  late StampTheme _theme = StampTheme.holding(widget.catalog[widget.selected]);
+
+  // Those of the child have a number for a name.
+  OwnStamp? _own(StampArt stamp) => widget.own?.numbered(stamp.id);
 
   @override
   Widget build(BuildContext dialogContext) {
@@ -147,6 +255,7 @@ class _StampDialogState extends State<_StampDialog> {
             StampThemeBar(
               catalog: widget.catalog,
               shown: _theme,
+              own: widget.own,
               rgb: widget.rgb,
               onChanged: (theme) => setState(() => _theme = theme),
             ),
@@ -154,7 +263,7 @@ class _StampDialogState extends State<_StampDialog> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final stamp in _theme.of(widget.catalog))
+                for (final stamp in _theme.of(widget.catalog, widget.own))
                   OutlinedButton(
                     key: Key('stamp-${stamp.key}'),
                     autofocus: stamp.id == selected,
@@ -180,7 +289,9 @@ class _StampDialogState extends State<_StampDialog> {
                     // One name on the button itself, which keeps its own action:
                     // the picture and the written name under it only decorate.
                     child: Semantics(
-                      label: trf('Tampon {0}', [stamp.label]),
+                      label:
+                          _own(stamp)?.label ??
+                          trf('Tampon {0}', [stamp.label]),
                       selected: stamp.id == selected,
                       excludeSemantics: true,
                       child: SizedBox(
@@ -200,7 +311,7 @@ class _StampDialogState extends State<_StampDialog> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              stamp.label,
+                              _own(stamp)?.label ?? stamp.label,
                               maxLines: 2,
                               textAlign: TextAlign.center,
                               overflow: TextOverflow.ellipsis,
@@ -219,6 +330,13 @@ class _StampDialogState extends State<_StampDialog> {
                   ),
               ],
             ),
+            if (_theme == StampTheme.mine && widget.own != null)
+              OwnStampButtons(
+                onMake: () => Navigator.pop(dialogContext, makeOwnStamp),
+                onRemove: widget.own!.numbered(selected) == null
+                    ? null
+                    : () => Navigator.pop(dialogContext, removeOwnStamp),
+              ),
           ],
         ),
       ),

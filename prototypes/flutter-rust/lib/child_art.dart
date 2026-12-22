@@ -49,9 +49,10 @@ enum EduArt {
   allTools,
   pipette,
   palette,
-  // « Une idée ? » and « Mon coloriage » (Color 1.5).
+  // « Une idée ? », « Mon coloriage » and « Mes tampons » (Color 1.5).
   idea,
-  toPage;
+  toPage,
+  toStamp;
 
   /// The SVG file of the core that draws it, `art/interface/<key>.svg` (Color
   /// 1.1: every picture of the interface is a file; see vector_art.dart).
@@ -96,6 +97,7 @@ enum EduArt {
     palette => 'palette',
     idea => 'idee',
     toPage => 'coloriage',
+    toStamp => 'mon-tampon',
   };
 }
 
@@ -355,7 +357,8 @@ class _EduArtPainter extends CustomPainter {
           EduArt.pipette ||
           EduArt.palette ||
           EduArt.idea ||
-          EduArt.toPage:
+          EduArt.toPage ||
+          EduArt.toStamp:
         _picture(canvas, art.svgKey);
       case EduArt.select:
         paintSelectPicture(canvas);

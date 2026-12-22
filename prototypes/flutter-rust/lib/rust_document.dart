@@ -12,6 +12,7 @@ import 'package:ffi/ffi.dart';
 
 import 'file_operation_cleanup_exception.dart';
 import 'object_look.dart';
+import 'own_stamps.dart';
 import 'bounded_project_reader.dart';
 import 'borrowed_isolate_job.dart';
 
@@ -558,8 +559,11 @@ class NewObject {
     target.style.fillRgb = fillRgb ?? 0;
     target.rgb = rgb;
     target.width = width;
-    target.param = param;
-    final encoded = text == null ? null : utf8.encode(text!);
+    // A stamp of one's own goes with its drawing (own_stamps.dart).
+    final drawing = kind == VectorKind.stamp ? ownStampDrawing(param) : null;
+    target.param = drawing == null ? param : ownStampParam;
+    final carried = drawing ?? text;
+    final encoded = carried == null ? null : utf8.encode(carried);
     if (encoded != null) {
       final bytes = arena<Uint8>(encoded.length);
       bytes.asTypedList(encoded.length).setAll(0, encoded);
@@ -1085,6 +1089,11 @@ class _Bindings {
           Pointer<Int32>,
         )
       >('ep_document_from_picture');
+  late final stampFromPicture = library
+      .lookupFunction<
+        Pointer<Utf8> Function(Pointer<Uint8>, Uint32, Uint32, Pointer<Int32>),
+        Pointer<Utf8> Function(Pointer<Uint8>, int, int, Pointer<Int32>)
+      >('ep_stamp_from_picture');
   late final onPaper = library
       .lookupFunction<
         Pointer<_EpDocument> Function(Uint32, Uint32, Uint32, Uint32),
@@ -1704,6 +1713,7 @@ const coreFunctionNames = <String>[
   'ep_sound_wav_size',
   'ep_stamp_catalog',
   'ep_stamp_count',
+  'ep_stamp_from_picture',
   'ep_string_free',
   'ep_stroke_count',
   'ep_stroke_info',
@@ -2125,6 +2135,60 @@ class RustDocument {
       document.dispose();
       rethrow;
     }
+  }
+
+  /// The drawing of a stamp made of a picture (Color 1.5), in the words of
+  /// [readStampCatalog]: [pixels] is width × height × 4 bytes, not multiplied
+  /// by their opacity, clear where nothing is drawn. Null when nothing is;
+  /// [PictureTooBusy] when there is too much. What is not wholly opaque is
+  /// seen over [paperRgb]. The core works apart from the interface.
+  static Future<String?> stampFromPicture(
+    Uint8List pixels, {
+    required int width,
+    required int height,
+    int paperRgb = 0xffffff,
+    String? libraryPath,
+  }) async {
+    if (width < 8 ||
+        height < 8 ||
+        width > 2048 ||
+        height > 2048 ||
+        pixels.length != width * height * 4) {
+      throw ArgumentError('Image invalide.');
+    }
+    final path = libraryPath ?? defaultLibraryPath;
+    final input = TransferableTypedData.fromList([pixels]);
+    final (drawing, status) = await Isolate.run(() {
+      final bindings = _Bindings(openCoreLibrary(path), path);
+      final bytes = input.materialize().asUint8List();
+      final native = calloc<Uint8>(bytes.length);
+      final status = calloc<Int32>();
+      Pointer<Utf8> text = nullptr;
+      try {
+        final seen = native.asTypedList(bytes.length)..setAll(0, bytes);
+        for (var at = 0; at < seen.length; at += 4) {
+          final opacity = seen[at + 3];
+          if (opacity == 0 || opacity == 255) continue;
+          for (var c = 0; c < 3; c++) {
+            final paper = (paperRgb >> (16 - 8 * c)) & 0xff;
+            seen[at + c] =
+                (seen[at + c] * opacity + paper * (255 - opacity)) ~/ 255;
+          }
+        }
+        text = bindings.stampFromPicture(native, width, height, status);
+        return (text == nullptr ? null : text.toDartString(), status.value);
+      } finally {
+        if (text != nullptr) bindings.freeString(text);
+        calloc.free(status);
+        calloc.free(native);
+      }
+    });
+    if (drawing != null) return drawing;
+    return switch (status) {
+      1 => null,
+      -1 => throw const PictureTooBusy(),
+      _ => throw RustCoreException('ce tampon', status),
+    };
   }
 
   factory RustDocument({
@@ -2868,6 +2932,15 @@ class RustDocument {
     required int stamp,
     required int rgb,
   }) {
+    if (ownStampDrawing(stamp) != null) {
+      return addObject(
+        VectorKind.stamp,
+        [first, second],
+        rgb: rgb,
+        width: 1,
+        param: stamp,
+      );
+    }
     _checkAlive();
     if (!_validBox(first, second) ||
         stamp < 0 ||
@@ -4190,19 +4263,23 @@ _DocumentCache _readDocumentCache(
         throw StateError('Nombre de points incompatible avec le contrat C.');
       }
       final kind = VectorKind.values[style.ref.kind];
-      if (bindings.objectExtra(handle, index, extra) != 0 ||
+      final described = bindings.objectExtra(handle, index, extra) == 0;
+      // A stamp of one's own carries its drawing, as a text its letters.
+      final ownStamp =
+          kind == VectorKind.stamp && extra.ref.param == ownStampParam;
+      if (!described ||
           extra.ref.layer < 0 ||
           extra.ref.layer >= maxLayers ||
           extra.ref.textBytes < 0 ||
-          extra.ref.textBytes > maxTextBytes ||
-          (kind == VectorKind.text) != (extra.ref.textBytes > 0) ||
+          extra.ref.textBytes > (ownStamp ? maxStampDrawing : maxTextBytes) ||
+          (kind == VectorKind.text || ownStamp) != (extra.ref.textBytes > 0) ||
           (kind.isBoxObject && length != 2) ||
           (kind == VectorKind.contour && length < 3) ||
           (style.ref.fillEnabled == 1 && !kind.canFill)) {
         throw StateError('Élément incompatible avec le contrat C.');
       }
       String? text;
-      if (kind == VectorKind.text) {
+      if (extra.ref.textBytes > 0) {
         final bytes = calloc<Uint8>(extra.ref.textBytes);
         try {
           if (bindings.copyObjectText(
@@ -4245,8 +4322,12 @@ _DocumentCache _readDocumentCache(
             kind: kind,
             fillRgb: style.ref.fillEnabled == 0 ? null : style.ref.fillRgb,
             layer: extra.ref.layer,
-            text: text,
-            stamp: kind == VectorKind.stamp ? extra.ref.param : null,
+            text: ownStamp ? null : text,
+            stamp: ownStamp
+                ? ownStampNumber(text!)
+                : kind == VectorKind.stamp
+                ? extra.ref.param
+                : null,
             look: look,
             pressures: kind == VectorKind.stroke
                 ? _readPressures(bindings, handle, index, length)

@@ -5,6 +5,7 @@
 import 'dart:ui';
 
 import 'language.dart';
+import 'own_stamps.dart';
 import 'rust_document.dart';
 
 /// How one layer of a stamp is coloured.
@@ -98,6 +99,9 @@ class StampArt {
   final String key;
   final List<StampLayerArt> layers;
 
+  /// Whether a child made it (« Mes tampons », own_stamps.dart).
+  bool get isOwn => id >= firstOwnStamp;
+
   /// Whether the chosen colour shows anywhere on this stamp. A stamp painted
   /// in its own colours only, like the rainbow, keeps them: giving it another
   /// colour would change nothing that can be seen.
@@ -106,9 +110,12 @@ class StampArt {
   );
 
   /// Name shown under the picture and announced to screen readers.
-  String get label =>
-      (inEnglish ? _ownEnglish[key] : null) ??
-      tr(frenchLabels[key] ?? '${key[0].toUpperCase()}${key.substring(1)}');
+  String get label => isOwn
+      ? tr('Mon tampon')
+      : (inEnglish ? _ownEnglish[key] : null) ??
+            tr(
+              frenchLabels[key] ?? '${key[0].toUpperCase()}${key.substring(1)}',
+            );
 
   /// The English of a stamp whose French name says something else elsewhere
   /// in the interface: « Soleil » and « Rose » are colours too, « Sunshine »
@@ -307,6 +314,10 @@ class StampArt {
 /// The stamps as they are offered (Color 1.5): those that take the colour in
 /// hand, then those of each universe, which keep their own.
 enum StampTheme {
+  /// Those that the child made of its own drawings: the only ones that are
+  /// not of the catalogue. Its button shows the latest one.
+  mine('Mes tampons', '', []),
+
   /// In the order they are offered: the signs, then what looks like the real
   /// thing, then the simple drawings of the first Color.
   yours('De ta couleur', 'etoile', [
@@ -445,9 +456,16 @@ enum StampTheme {
   final String cover;
   final List<String> _keys;
 
-  /// The stamps of this theme in [catalog]: the first theme has every stamp
-  /// that no other one names, so that none is ever out of reach.
-  List<StampArt> of(StampCatalog catalog) {
+  /// The stamps of this theme in [catalog]: that of the chosen colour has
+  /// every stamp that no other one names, so that none is ever out of reach.
+  /// [own]: those of the child.
+  List<StampArt> of(StampCatalog catalog, [OwnStamps? own]) {
+    if (this == mine) {
+      return [
+        for (final stamp in own?.stamps ?? const <OwnStamp>[])
+          ?catalog[stamp.number],
+      ];
+    }
     if (this != yours) {
       return [
         for (final stamp in catalog.stamps)
@@ -463,10 +481,15 @@ enum StampTheme {
     ];
   }
 
-  static StampTheme named(String key) => values.firstWhere(
-    (theme) => theme._keys.contains(key),
-    orElse: () => yours,
-  );
+  /// The theme where [stamp] is found.
+  static StampTheme holding(StampArt? stamp) => stamp == null
+      ? yours
+      : stamp.isOwn
+      ? mine
+      : values.firstWhere(
+          (theme) => theme._keys.contains(stamp.key),
+          orElse: () => yours,
+        );
 }
 
 /// The catalogue of this process, read from the core on first use.
@@ -482,26 +505,10 @@ class StampCatalog {
       if (fields.length != 3 || int.tryParse(fields[0]) != stamps.length) {
         throw const FormatException('Catalogue de tampons illisible.');
       }
-      final layers = <StampLayerArt>[];
-      for (final description in fields[2].split(';')) {
-        final parts = description.split(',');
-        final width = parts.length == 4 ? double.tryParse(parts[2]) : null;
-        if (width == null || !width.isFinite || width < 0 || width > 24) {
-          throw const FormatException('Catalogue de tampons illisible.');
-        }
-        layers.add(
-          StampLayerArt(
-            parts[3],
-            _parsePaint(parts[0]),
-            _parsePaint(parts[1]),
-            width,
-          ),
-        );
-      }
-      if (fields[1].isEmpty || layers.isEmpty) {
+      if (fields[1].isEmpty) {
         throw const FormatException('Catalogue de tampons illisible.');
       }
-      stamps.add(StampArt(stamps.length, fields[1], layers));
+      stamps.add(StampArt(stamps.length, fields[1], _parseLayers(fields[2])));
     }
     if (stamps.isEmpty) {
       throw const FormatException('Catalogue de tampons vide.');
@@ -516,9 +523,51 @@ class StampCatalog {
   static StampCatalog get instance =>
       _instance ??= StampCatalog.parse(RustDocument.readStampCatalog());
 
-  /// Null for an identifier this catalogue does not know.
-  StampArt? operator [](int id) =>
-      id >= 0 && id < stamps.length ? stamps[id] : null;
+  // `fill,stroke,width,path;…`
+  static List<StampLayerArt> _parseLayers(String text) => [
+    for (final description in text.split(';')) _parseLayer(description),
+  ];
+
+  static StampLayerArt _parseLayer(String description) {
+    final parts = description.split(',');
+    final width = parts.length == 4 ? double.tryParse(parts[2]) : null;
+    if (width == null || !width.isFinite || width < 0 || width > 24) {
+      throw const FormatException('Catalogue de tampons illisible.');
+    }
+    return StampLayerArt(
+      parts[3],
+      _parsePaint(parts[0]),
+      _parsePaint(parts[1]),
+      width,
+    );
+  }
+
+  // Those of the child that were asked for, by number.
+  final _own = <int, StampArt?>{};
+
+  // Its paths are read at once: a drawing kept in a file that was damaged
+  // gives no stamp, rather than a sheet that cannot be painted.
+  static StampArt? _parseOwn(int id) {
+    final drawing = ownStampDrawing(id);
+    if (drawing == null) return null;
+    try {
+      final layers = _parseLayers(drawing);
+      for (final layer in layers) {
+        layer.path;
+      }
+      return StampArt(id, 'mien-${id - firstOwnStamp + 1}', layers);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  /// A stamp of the catalogue, or one of the child ([OwnStamps]); null for
+  /// an identifier that is neither.
+  StampArt? operator [](int id) => id >= 0 && id < stamps.length
+      ? stamps[id]
+      : id < firstOwnStamp || ownStampDrawing(id) == null
+      ? null
+      : _own.putIfAbsent(id, () => _parseOwn(id));
 
   static StampPaint _parsePaint(String code) {
     switch (code) {

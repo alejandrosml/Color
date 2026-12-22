@@ -20,8 +20,8 @@ pub(crate) const VERSION: u16 = 6;
 /// readable by Color 1.1 and 1.2. Its document block also counts the holes.
 pub(crate) const HOLES_VERSION: u16 = 7;
 /// Version 8 (Color 1.5) is version 7, with holes or without, for a drawing
-/// that has a pattern of the paint pot (motifs.rs) or a stamp beyond the
-/// first 24 (stamps.rs): written only for one, so that every other drawing
+/// that has a pattern of the paint pot (motifs.rs), a stamp beyond the
+/// first 24, or one of the child's own (stamps.rs): written only for one, so that every other drawing
 /// stays readable by the Colors before.
 pub(crate) const NEWER_VERSION: u16 = 8;
 pub(crate) const VERSIONS: [u16; 3] = [VERSION, HOLES_VERSION, NEWER_VERSION];
@@ -308,7 +308,7 @@ fn put_object(
             output.varint(ring)?;
         }
     }
-    if stroke.style.kind == KIND_TEXT {
+    if carries_text(stroke.style.kind, stroke.param) {
         output.varint(stroke.text.len() as u32)?;
         output.put(&stroke.text)?;
     }
@@ -947,13 +947,23 @@ fn read_object(
         }
     }
     let mut text = Vec::new();
-    if kind == KIND_TEXT {
+    if carries_text(kind, param) {
+        let most = if kind == KIND_TEXT {
+            MAX_TEXT_BYTES
+        } else {
+            MAX_DRAWING_BYTES
+        };
         let length = input.varint()? as usize;
-        if !(1..=MAX_TEXT_BYTES).contains(&length) {
+        if !(1..=most).contains(&length) {
             return Err(INVALID);
         }
         let bytes = input.take(length)?;
-        if !text::valid_text(bytes) {
+        let valid = if kind == KIND_TEXT {
+            text::valid_text(bytes)
+        } else {
+            valid_drawing(bytes)
+        };
+        if !valid {
             return Err(INVALID);
         }
         text.try_reserve_exact(length)

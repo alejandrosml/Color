@@ -897,6 +897,18 @@ size_t ep_film_finish(EpFilm *film);
 size_t ep_film_copy(EpFilm *film, uint8_t *out, size_t capacity);
 void ep_film_free(EpFilm *film);
 
+/* « Mes tampons » (Color 1.5): the drawing of a stamp made of a picture of
+ * what a child drew. `pixels`: width × height × 4 bytes (8 to 2048 a side):
+ * red, green, blue, not multiplied by the opacity that follows, 0 where
+ * nothing is drawn. An owned text in the words of ep_stamp_catalog,
+ * `fill,stroke,width,path;...`, at most 16384 bytes: the text of a stamp of
+ * ep_add_object whose param is EP_OWN_STAMP. Such an object carries its
+ * drawing: ep_copy_object_text gives it back. Release with ep_string_free.
+ * NULL with `out_status` (which may be NULL) 1 when nothing is drawn, -1 for
+ * an invalid request or a picture with too much in it, -2 without memory. */
+#define EP_OWN_STAMP ((uint32_t)0xffffffff)
+char *ep_stamp_from_picture(const uint8_t *pixels, uint32_t width, uint32_t height, int32_t *out_status);
+
 /* « Imprimer » on 64-bit Windows: the print dialog of the system and one
  * image on one page, asked of a thread of the core. Elsewhere the application
  * prints itself, and ep_print_start always returns 3.

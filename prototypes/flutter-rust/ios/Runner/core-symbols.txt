@@ -97,6 +97,7 @@ _ep_sound_play
 _ep_sound_wav_size
 _ep_stamp_catalog
 _ep_stamp_count
+_ep_stamp_from_picture
 _ep_string_free
 _ep_stroke_count
 _ep_stroke_info

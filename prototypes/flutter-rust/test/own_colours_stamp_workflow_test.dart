@@ -36,7 +36,7 @@ void main() {
       expect(
         stamp.takesColour,
         stamp.key != 'arcenciel' &&
-            StampTheme.named(stamp.key) == StampTheme.yours,
+            StampTheme.holding(stamp) == StampTheme.yours,
         reason: stamp.key,
       );
     }
