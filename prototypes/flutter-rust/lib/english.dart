@@ -293,6 +293,25 @@ const englishWords = <String, String>{
   'Accessibilité': 'Accessibility',
   'Dessiner sans tenir le bouton': 'Draw without holding the button',
   'Un clic commence, un autre clic arrête : pour tracer au pinceau, pour déplacer un élément ou la feuille.': 'One click starts, another click stops: to draw with the brush, to move an element or the sheet.',
+  'Cliquer en s’arrêtant': 'Click by resting',
+  'Le pointeur clique tout seul quand il reste sur un bouton ou sur la feuille : pour une commande oculaire, une souris de tête, une main qui ne peut pas appuyer. À côté, il se repose. Il faut une souris, ou ce qui en tient lieu.':
+      'The pointer clicks by itself when it rests on a button or on the sheet: for eye control, a head mouse, a hand that cannot press. Anywhere else, it just rests. It needs a mouse, or whatever stands in for one.',
+  'Non': 'No',
+  'Une seconde': 'One second',
+  'Longtemps': 'A long time',
+  'Contacteurs': 'Switches',
+  'Espace passe au bouton suivant, Entrée le choisit. Sur la feuille, une rose des vents mène le pinceau.':
+      'Space moves to the next button, Enter chooses it. On the sheet, a compass rose leads the brush.',
+  'Les boutons s’éclairent l’un après l’autre ; Espace ou Entrée choisit celui qui est éclairé. Sur la feuille, une rose des vents mène le pinceau.':
+      'The buttons light up one after the other; Space or Enter chooses the one that is lit. On the sheet, a compass rose leads the brush.',
+  'Un contacteur': 'One switch',
+  'Deux contacteurs': 'Two switches',
+  'Allure des contacteurs': 'Switch pace',
+  'Le temps passé sur chaque bouton, et la vitesse du pinceau.':
+      'The time spent on each button, and the speed of the brush.',
+  'Lent': 'Slow',
+  'Rapide': 'Fast',
+  'La feuille': 'The sheet',
   'Trait tranquille': 'Steady line',
   'Le pinceau suit le pointeur au bout d’une petite ficelle : une main qui tremble trace un trait calme.': 'The brush follows the pointer at the end of a little string: a shaky hand draws a calm line.',
   'Régler le toucher': 'Adjust touch',

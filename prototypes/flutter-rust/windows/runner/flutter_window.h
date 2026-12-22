@@ -2,11 +2,17 @@
 #define RUNNER_FLUTTER_WINDOW_H_
 
 #include <flutter/dart_project.h>
+#include <flutter/encodable_value.h>
 #include <flutter/flutter_view_controller.h>
+#include <flutter/method_channel.h>
 
 #include <memory>
 
 #include "win32_window.h"
+
+// Marks the WM_COPYDATA by which a second start of Color gives its drawing
+// to the studio that runs: « COLR ».
+constexpr ULONG_PTR kOpenDrawingMessage = 0x434f4c52;
 
 // A window that does nothing but host a Flutter view.
 class FlutterWindow : public Win32Window {
@@ -28,6 +34,10 @@ class FlutterWindow : public Win32Window {
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
+
+  // Where the studio hears of a drawing to open (lib/open_requests.dart).
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      open_channel_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

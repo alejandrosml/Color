@@ -82,13 +82,17 @@ import 'decor_view.dart';
 import 'universe.dart';
 import 'universe_dialog.dart';
 import 'galets.dart';
+import 'hands_free.dart';
 import 'image_choice.dart';
 import 'studio_theme.dart';
 
 part 'studio_documents.dart';
 part 'studio_galets.dart';
+part 'studio_hands.dart';
 
-Future<void> main() async {
+/// [arguments]: on Windows and Linux, the drawing whose file was opened by a
+/// double-click (Color 1.5).
+Future<void> main([List<String> arguments = const []]) async {
   WidgetsFlutterBinding.ensureInitialized();
   // A telephone is turned on its side, and the bars of the system give the
   // studio their room.
@@ -107,7 +111,12 @@ Future<void> main() async {
   wornUniverse = universe;
   final kept = await KeptColours.open();
   runApp(
-    EduPaintApp(options: options, sounds: SystemSounds(), keptColours: kept),
+    EduPaintApp(
+      options: options,
+      sounds: SystemSounds(),
+      keptColours: kept,
+      openRequests: () => systemOpenRequests(arguments),
+    ),
   );
 }
 
@@ -197,9 +206,16 @@ class EduPaintApp extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     // On a tablet or a telephone: inside the safe area, and scaled down
     // whole on a screen smaller than the studio needs.
-    builder: touchFirst
-        ? (context, child) => FitToScreen(child: child ?? const SizedBox())
-        : null,
+    // Above everything, the ways to lead Color without pressing nor touching
+    // (Color 1.5).
+    builder: (context, child) {
+      final screen = child ?? const SizedBox();
+      final fitted = touchFirst ? FitToScreen(child: screen) : screen;
+      final options = this.options;
+      return options == null
+          ? fitted
+          : HandsFree(options: options, child: fitted);
+    },
     // The dialogs and their controls wear the matter of the pebbles, in
     // the look of the moment (studio_theme.dart).
     theme: studioTheme(),
@@ -817,6 +833,7 @@ abstract class _StudioCore extends _StudioDocuments
       onError: (Object _) {},
     );
     _optionsStore.addListener(_optionsChanged);
+    sheetPilot = _pilot;
     appLanguage.addListener(_sayStatusAgain);
     // The language of the options: main() set it before the first frame;
     // another store, in a test, sets it after this one.
@@ -880,6 +897,7 @@ abstract class _StudioCore extends _StudioDocuments
 
   @override
   void dispose() {
+    if (identical(sheetPilot, _pilot)) sheetPilot = null;
     _optionsStore.removeListener(_optionsChanged);
     appLanguage.removeListener(_sayStatusAgain);
     if (widget.options == null) _optionsStore.dispose();
@@ -2298,7 +2316,9 @@ abstract class _StudioCore extends _StudioDocuments
     final pointer = _toolPointer;
     _hint
       ..pointer = pointer
-      ..keyAt = _options.keyboardPointer ? _keyPointerAt : null;
+      ..keyAt = _options.keyboardPointer || _options.switches != SwitchMode.off
+          ? _keyPointerAt
+          : null;
     final document = _document;
     if (_tool != StudioTool.fill) _dropPourHint();
     if (viewport == null ||
@@ -3120,7 +3140,7 @@ abstract class _StudioCore extends _StudioDocuments
   /// pointer that moves without touching: it keeps its own gestures.
   bool _beginLatch() {
     final pressed = _pressPosition;
-    if (!_options.holdFree ||
+    if (!_options.clicksHold ||
         !_pressByMouse ||
         pressed == null ||
         _pressTravel >= clickTravel(touch: false)) {
@@ -3159,7 +3179,7 @@ abstract class _StudioCore extends _StudioDocuments
   /// sheet, the next click lets it go.
   bool _beginPanLatch() {
     final pressed = _panStart;
-    if (!_options.holdFree ||
+    if (!_options.clicksHold ||
         !_panning ||
         !_panByMouse ||
         pressed == null ||
@@ -3203,7 +3223,7 @@ abstract class _StudioCore extends _StudioDocuments
   bool _isBounce(PointerDownEvent event) {
     final at = _bounceAt;
     return at != null &&
-        _options.holdFree &&
+        _options.clicksHold &&
         event.kind == PointerDeviceKind.mouse &&
         (event.localPosition - at).distance <= _bounceReach;
   }
@@ -3597,7 +3617,7 @@ abstract class _StudioCore extends _StudioDocuments
         context,
         initialSize: _textSize,
         initialFont: _textFont,
-        screenKeyboard: _options.screenKeyboard,
+        screenKeyboard: _options.keysOnScreen,
         onKeyStruck: _keyStruck,
         problem: (text, choice, font) =>
             _placeText(text, sizeOf(choice), anchor, font: font) == null
@@ -3668,7 +3688,7 @@ abstract class _StudioCore extends _StudioDocuments
         initialSize: currentSize,
         initialFont: object.font,
         editing: true,
-        screenKeyboard: _options.screenKeyboard,
+        screenKeyboard: _options.keysOnScreen,
         onKeyStruck: _keyStruck,
         problem: (text, choice, font) =>
             _placeText(text, sizeOf(choice), anchor, font: font) == null
@@ -4040,6 +4060,11 @@ abstract class _StudioCore extends _StudioDocuments
   DocumentViewport? _keyViewport;
   Size? _keySheetSize;
   final _keyClock = Stopwatch()..start();
+
+  /// The part of the studio that hears the pointer for the sheet, for the
+  /// switches and a pointer at rest (studio_hands.dart).
+  final _surfaceKey = GlobalKey();
+  late final _pilot = _StudioPilot(this);
   static const _keyPointerId = 0x4b4559;
 
   void _pointerUp(PointerUpEvent event, DocumentViewport viewport) {
@@ -4076,45 +4101,68 @@ abstract class _StudioCore extends _StudioDocuments
     };
     if (direction == null && !press) return false;
     if (event is KeyUpEvent) return true;
+    if (press) {
+      if (event is! KeyRepeatEvent) _keyPress();
+      return true;
+    }
+    final at = _keyPointerAt ?? size.center(Offset.zero);
+    final distance = HardwareKeyboard.instance.isShiftPressed ? 2.0 : 10.0;
+    _keyLead(
+      Offset(
+        (at.dx + direction!.dx * distance).clamp(0, size.width),
+        (at.dy + direction.dy * distance).clamp(0, size.height),
+      ),
+    );
+    return true;
+  }
+
+  /// Presses the pointer of the keyboard or of the switches where it is, or
+  /// releases it.
+  void _keyPress() {
+    final viewport = _keyViewport;
+    final size = _keySheetSize;
+    if (viewport == null || size == null) return;
     final at = _keyPointerAt ?? size.center(Offset.zero);
     final time = _keyClock.elapsed;
     // What the tool would do is shown where this pointer is (Color 1.2).
     _hintByKey = true;
     _hintByFinger = false;
-    if (press) {
-      if (event is KeyRepeatEvent) return true;
-      _hintAt = at;
-      _keyDown = !_keyDown;
-      if (_keyDown) {
-        _pointerDown(
-          PointerDownEvent(
-            pointer: _keyPointerId,
-            position: at,
-            kind: PointerDeviceKind.mouse,
-            buttons: kPrimaryButton,
-            timeStamp: time,
-          ),
-          viewport,
-        );
-      } else {
-        _pointerUp(
-          PointerUpEvent(
-            pointer: _keyPointerId,
-            position: at,
-            kind: PointerDeviceKind.mouse,
-            timeStamp: time,
-          ),
-          viewport,
-        );
-      }
-      setState(() => _keyPointerAt = at);
-      return true;
+    _hintAt = at;
+    _keyDown = !_keyDown;
+    if (_keyDown) {
+      _pointerDown(
+        PointerDownEvent(
+          pointer: _keyPointerId,
+          position: at,
+          kind: PointerDeviceKind.mouse,
+          buttons: kPrimaryButton,
+          timeStamp: time,
+        ),
+        viewport,
+      );
+    } else {
+      _pointerUp(
+        PointerUpEvent(
+          pointer: _keyPointerId,
+          position: at,
+          kind: PointerDeviceKind.mouse,
+          timeStamp: time,
+        ),
+        viewport,
+      );
     }
-    final distance = HardwareKeyboard.instance.isShiftPressed ? 2.0 : 10.0;
-    final next = Offset(
-      (at.dx + direction!.dx * distance).clamp(0, size.width),
-      (at.dy + direction.dy * distance).clamp(0, size.height),
-    );
+    setState(() => _keyPointerAt = at);
+  }
+
+  /// Leads that pointer to [next], in the frame of the sheet.
+  void _keyLead(Offset next) {
+    final viewport = _keyViewport;
+    final size = _keySheetSize;
+    if (viewport == null || size == null) return;
+    final at = _keyPointerAt ?? size.center(Offset.zero);
+    final time = _keyClock.elapsed;
+    _hintByKey = true;
+    _hintByFinger = false;
     _hintAt = next;
     if (_keyDown) {
       _pointerMove(
@@ -4140,7 +4188,6 @@ abstract class _StudioCore extends _StudioDocuments
       );
     }
     setState(() => _keyPointerAt = next);
-    return true;
   }
 
   KeyEventResult _shapeModifiers(FocusNode node, KeyEvent event) {
@@ -4600,7 +4647,7 @@ abstract class _StudioCore extends _StudioDocuments
       : _latch == _Latch.pan
       ? tr('Bouge pour déplacer la feuille. Clique pour la lâcher.')
       : _panning
-      ? (_options.holdFree
+      ? (_options.clicksHold
             ? tr(
                 'Clique pour prendre la feuille, bouge, puis clique pour la lâcher. Les boutons + et − rapprochent ou éloignent ton dessin.',
               )
@@ -4626,7 +4673,7 @@ abstract class _StudioCore extends _StudioDocuments
       : _holdFreeHelp ?? _tool.help;
 
   // What « dessiner sans tenir le bouton » changes in the sentence of a tool.
-  String? get _holdFreeHelp => !_options.holdFree
+  String? get _holdFreeHelp => !_options.clicksHold
       ? null
       : switch (_tool) {
           StudioTool.brush => tr(
@@ -4985,6 +5032,7 @@ abstract class _StudioCore extends _StudioDocuments
               ),
               Positioned.fill(
                 child: Semantics(
+                  key: _surfaceKey,
                   label: forTouch(
                     trf(
                       'Feuille de dessin {0} par {1} unités. Souris ou stylet.',
@@ -5140,7 +5188,9 @@ abstract class _StudioCore extends _StudioDocuments
                 ),
               ),
               // The pointer of the keyboard or the gamepad (Color 1.1).
-              if (_options.keyboardPointer && _keyPointerAt != null)
+              if (_keyPointerAt != null &&
+                  (_options.keyboardPointer ||
+                      _options.switches != SwitchMode.off))
                 Positioned(
                   left: _keyPointerAt!.dx - 14,
                   top: _keyPointerAt!.dy - 14,

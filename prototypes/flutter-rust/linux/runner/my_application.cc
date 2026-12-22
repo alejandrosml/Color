@@ -11,6 +11,8 @@
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  // Where the studio hears of a drawing to open (lib/open_requests.dart).
+  FlMethodChannel* open_channel;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -211,7 +213,31 @@ static void my_application_activate(GApplication* application) {
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
   color_print_channel_register(view);
 
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  self->open_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "org.edupaint/open", FL_METHOD_CODEC(codec));
+
   gtk_widget_grab_focus(GTK_WIDGET(view));
+}
+
+// Implements GApplication::open: a second start of Color gives its drawing to
+// the studio that runs, and ends.
+static void my_application_open(GApplication* application, GFile** files,
+                                gint count, const gchar* hint) {
+  MyApplication* self = MY_APPLICATION(application);
+  g_application_activate(application);
+  if (count < 1 || self->open_channel == nullptr) {
+    return;
+  }
+  g_autofree gchar* path = g_file_get_path(files[0]);
+  if (path == nullptr) {
+    return;
+  }
+  g_autoptr(FlValue) message = fl_value_new_map();
+  fl_value_set_string_take(message, "path", fl_value_new_string(path));
+  fl_method_channel_invoke_method(self->open_channel, "open", message, nullptr,
+                                  nullptr, nullptr);
 }
 
 // Implements GApplication::local_command_line.
@@ -229,7 +255,22 @@ static gboolean my_application_local_command_line(GApplication* application,
     return TRUE;
   }
 
-  g_application_activate(application);
+  // The first start opens its drawing by itself: the words go to Dart. A
+  // second one hands it over.
+  const gchar* drawing = nullptr;
+  for (gchar** word = self->dart_entrypoint_arguments;
+       *word != nullptr && drawing == nullptr; word++) {
+    if (**word != '-' && **word != '\0') {
+      drawing = *word;
+    }
+  }
+  if (drawing != nullptr && g_application_get_is_remote(application)) {
+    GFile* file = g_file_new_for_commandline_arg(drawing);
+    g_application_open(application, &file, 1, "");
+    g_object_unref(file);
+  } else {
+    g_application_activate(application);
+  }
   *exit_status = 0;
 
   return TRUE;
@@ -257,11 +298,13 @@ static void my_application_shutdown(GApplication* application) {
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
+  g_clear_object(&self->open_channel);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 
 static void my_application_class_init(MyApplicationClass* klass) {
   G_APPLICATION_CLASS(klass)->activate = my_application_activate;
+  G_APPLICATION_CLASS(klass)->open = my_application_open;
   G_APPLICATION_CLASS(klass)->local_command_line =
       my_application_local_command_line;
   G_APPLICATION_CLASS(klass)->startup = my_application_startup;
@@ -278,11 +321,10 @@ MyApplication* my_application_new() {
   // the application to be recognized beyond its binary name.
   g_set_prgname(APPLICATION_ID);
 
-  // No flag: the application is unique, which is GApplication's default (the
-  // name of that default changed with GLib 2.74, hence the number). With a
+  // The application is unique, which is GApplication's default. With a
   // session bus, a second launch reaches the first process and ends; without
   // one, GLib runs each launch on its own, as before.
-  const GApplicationFlags flags = static_cast<GApplicationFlags>(0);
+  const GApplicationFlags flags = G_APPLICATION_HANDLES_OPEN;
   return MY_APPLICATION(g_object_new(my_application_get_type(),
                                      "application-id", APPLICATION_ID, "flags",
                                      flags, nullptr));

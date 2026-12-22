@@ -88,6 +88,10 @@ Set<String> frenchOfValues() => {
   for (final size in ObjectSize.values) size.frenchLabel,
   for (final shape in NewSheetShape.values) shape.frenchLabel,
   for (final level in InterfaceLevel.values) level.frenchLabel,
+  // The ways to lead Color without pressing nor touching (Color 1.5).
+  for (final time in DwellTime.values) time.frenchLabel,
+  for (final mode in SwitchMode.values) mode.frenchLabel,
+  for (final pace in SwitchPace.values) pace.frenchLabel,
   for (final colour in [
     ...paintColors,
     ...morePaintColors,

@@ -261,4 +261,13 @@ void main() {
       [1, 2],
     );
   });
+
+  test('on Windows and Linux, the drawing is among the words of the start', () {
+    expect(requestOfArguments(const []), isNull);
+    expect(requestOfArguments(const ['--verbose-logging']), isNull);
+    final request = requestOfArguments(const ['--x', 'Mon dessin.edupaint'])!;
+    expect(request.path, endsWith('Mon dessin.edupaint'));
+    expect(File(request.path).isAbsolute, isTrue);
+    expect(request.copy, isFalse, reason: 'it is saved in its own place');
+  });
 }
