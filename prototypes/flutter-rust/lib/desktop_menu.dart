@@ -287,12 +287,7 @@ class _EduPaintDesktopMenuState extends State<EduPaintDesktopMenu> {
           PlatformMenuItem(
             // « Annuler » undoes here; in the other languages that is not
             // the word of the dialogs, « Cancel ».
-            label: inLanguage(
-              french: 'Annuler',
-              english: 'Undo',
-              spanish: 'Deshacer',
-              portuguese: 'Anular',
-            ),
+            label: languagePack.undo,
             onSelected: _command((menu) => menu.onUndo),
             shortcut: const SingleActivator(
               LogicalKeyboardKey.keyZ,

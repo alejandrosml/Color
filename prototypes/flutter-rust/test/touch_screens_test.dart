@@ -36,9 +36,9 @@ void main() {
     );
     expect(
       forTouch(
-        'Glisse pour créer un rectangle, ou clique un coin puis le coin d’en face. Avec la touche Maj, il devient un carré !',
+        'Glisse pour créer un rectangle, ou clique sur un coin puis clique sur celui d’en face. Avec la touche Maj, il devient un carré !',
       ),
-      'Glisse pour créer un rectangle, ou touche un coin puis le coin d’en face.',
+      'Glisse pour créer un rectangle, ou touche un coin puis touche celui d’en face.',
     );
     expect(
       forTouch(
@@ -47,12 +47,12 @@ void main() {
       'Touche une couleur de ton dessin pour la reprendre.',
     );
     expect(
-      forTouch('Clique-le pour le prendre.'),
+      forTouch('Clique dessus pour le prendre.'),
       'Touche-le pour le prendre.',
     );
     expect(
-      forTouch('Une couleur cliquée le change aussitôt.'),
-      'Une couleur touchée le change aussitôt.',
+      forTouch('Clique sur une couleur : il change aussitôt.'),
+      'Touche une couleur : il change aussitôt.',
     );
     expect(forTouch('Souris ou stylet.'), 'Doigt ou stylet.');
     expect(thisDevice, 'cet appareil');

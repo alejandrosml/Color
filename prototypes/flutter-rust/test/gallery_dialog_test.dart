@@ -135,6 +135,60 @@ void main() {
           'Dezembro de 2026',
           ['0 elementos', '1 elemento', '2 elementos'],
         ),
+        (
+          AppLanguage.german,
+          ['heute um 14:05', 'gestern um 1:30', 'am 1. Oktober um 8:00'],
+          'Dezember 2026',
+          ['0 Elemente', '1 Element', '2 Elemente'],
+        ),
+        (
+          AppLanguage.italian,
+          ['oggi alle 14:05', 'ieri all’1:30', 'il 1º ottobre alle 8:00'],
+          'Dicembre 2026',
+          ['0 elementi', '1 elemento', '2 elementi'],
+        ),
+        (
+          AppLanguage.dutch,
+          ['vandaag om 14:05', 'gisteren om 1:30', 'op 1 oktober om 8:00'],
+          'December 2026',
+          ['0 onderdelen', '1 onderdeel', '2 onderdelen'],
+        ),
+        (
+          AppLanguage.brazilian,
+          ['hoje às 14:05', 'ontem à 1:30', 'em 1º de outubro às 8:00'],
+          'Dezembro de 2026',
+          ['0 elemento', '1 elemento', '2 elementos'],
+        ),
+        (
+          AppLanguage.russian,
+          ['сегодня в 14:05', 'вчера в 1:30', '1 октября в 8:00'],
+          'Декабрь 2026',
+          ['0 элементов', '1 элемент', '2 элемента'],
+        ),
+        (
+          AppLanguage.japanese,
+          ['きょうの14:05', 'きのうの1:30', '10月1日の8:00'],
+          '2026年12月',
+          ['パーツ0個', 'パーツ1個', 'パーツ2個'],
+        ),
+        (
+          AppLanguage.korean,
+          ['오늘 14:05', '어제 1:30', '10월 1일 8:00'],
+          '2026년 12월',
+          ['조각 0개', '조각 1개', '조각 2개'],
+        ),
+        (
+          AppLanguage.simplifiedChinese,
+          ['今天 14:05', '昨天 1:30', '10月1日 8:00'],
+          '2026年12月',
+          ['0 个元素', '1 个元素', '2 个元素'],
+        ),
+        (
+          AppLanguage.traditionalChinese,
+          ['今天 14:05', '昨天 1:30', '10月1日 8:00'],
+          '2026年12月',
+          ['0 個物件', '1 個物件', '2 個物件'],
+        ),
       ]) {
         appLanguage.value = language;
         expect([
@@ -148,14 +202,49 @@ void main() {
         expect(monthName(DateTime(2026, 12, 5)), month);
         expect([0, 1, 2].map(elementCount), counts);
       }
-      appLanguage.value = AppLanguage.spanish;
-      expect(
-        savedMoment(
-          DateTime(2025, 5, 3, 9, 15),
-          now: now,
-        ).replaceAll('\u00a0', ' '),
-        'el 3 de mayo de 2025 a las 9:15',
-      );
+      // Another year is said.
+      for (final (language, moment) in [
+        (AppLanguage.spanish, 'el 3 de mayo de 2025 a las 9:15'),
+        (AppLanguage.portuguese, 'a 3 de maio de 2025 às 9:15'),
+        (AppLanguage.german, 'am 3. Mai 2025 um 9:15'),
+        (AppLanguage.italian, 'il 3 maggio 2025 alle 9:15'),
+        (AppLanguage.dutch, 'op 3 mei 2025 om 9:15'),
+        (AppLanguage.brazilian, 'em 3 de maio de 2025 às 9:15'),
+        (AppLanguage.russian, '3 мая 2025 года в 9:15'),
+        (AppLanguage.japanese, '2025年5月3日の9:15'),
+        (AppLanguage.korean, '2025년 5월 3일 9:15'),
+        (AppLanguage.simplifiedChinese, '2025年5月3日 9:15'),
+      ]) {
+        appLanguage.value = language;
+        expect(
+          savedMoment(
+            DateTime(2025, 5, 3, 9, 15),
+            now: now,
+          ).replaceAll('\u00a0', ' '),
+          moment,
+        );
+      }
+      // Before 8 and 11 the Italian article loses its vowel.
+      appLanguage.value = AppLanguage.italian;
+      for (final (day, said) in [(8, 'l’8'), (11, 'l’11'), (18, 'il 18')]) {
+        expect(
+          savedMoment(DateTime(2026, 9, day, 9), now: now),
+          startsWith('$said\u00a0settembre'),
+        );
+      }
+      // The Russian plural goes by the last digits.
+      appLanguage.value = AppLanguage.russian;
+      expect([4, 5, 11, 12, 14, 21, 22, 25, 111].map(elementCount), [
+        '4 элемента',
+        '5 элементов',
+        '11 элементов',
+        '12 элементов',
+        '14 элементов',
+        '21 элемент',
+        '22 элемента',
+        '25 элементов',
+        '111 элементов',
+      ]);
     } finally {
       appLanguage.value = AppLanguage.french;
     }

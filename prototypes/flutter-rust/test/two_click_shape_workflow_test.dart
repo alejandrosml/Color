@@ -89,7 +89,7 @@ void main() {
 
   const waitingHelp = {
     'line': 'Clique maintenant là où ta ligne doit s’arrêter. Échap enlève le petit cercle.',
-    'rectangle': 'Clique maintenant le coin d’en face de ton rectangle. Échap enlève le petit cercle.',
+    'rectangle': 'Clique maintenant sur le coin d’en face de ton rectangle. Échap enlève le petit cercle.',
     'ellipse': 'Clique maintenant plus loin, en biais : ton ovale se placera entre tes deux clics. Échap enlève le petit cercle.',
   };
 

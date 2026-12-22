@@ -171,6 +171,7 @@ TextStyle galetText(
   double height = 1.2,
 }) => TextStyle(
   fontFamily: 'ColorAtkinson',
+  fontFamilyFallback: languagePack.fonts,
   fontSize: size,
   height: height,
   fontWeight: bold ? FontWeight.w700 : FontWeight.w400,

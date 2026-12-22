@@ -18,13 +18,13 @@ enum StudioTool {
     'Ligne',
     EduArt.line,
     VectorKind.line,
-    'Glisse du début au bout de ta ligne, ou clique le début puis clique le bout. Maj aide à la garder droite.',
+    'Glisse du début au bout de ta ligne, ou clique sur le début puis clique sur le bout. Maj aide à la garder droite.',
   ),
   rectangle(
     'Rectangle',
     EduArt.rectangle,
     VectorKind.rectangle,
-    'Glisse pour créer un rectangle, ou clique un coin puis le coin d’en face. Avec la touche Maj, il devient un carré !',
+    'Glisse pour créer un rectangle, ou clique sur un coin puis clique sur celui d’en face. Avec la touche Maj, il devient un carré !',
   ),
   ellipse(
     'Ovale',
@@ -60,7 +60,7 @@ enum StudioTool {
     'Choisir',
     EduArt.select,
     null,
-    'Clique un élément, puis glisse pour le déplacer. Clique une couleur ou change l’épaisseur : il change aussitôt. Échap annule le déplacement.',
+    'Clique sur un élément, puis glisse pour le déplacer. Clique sur une couleur ou change l’épaisseur : il change aussitôt. Échap annule le déplacement.',
   ),
   // Color 1.1: after the nine of 1.0, which keep their number keys.
   magic(
@@ -111,7 +111,7 @@ enum StudioTool {
     ellipse => ('Un ovale.', 'Glisse en biais pour le dessiner.'),
     text => ('Des mots sur ta feuille.', 'Clique là où ils commencent.'),
     stamp => ('Un tampon, et hop !', 'Pose-le sur ta feuille.'),
-    fill => ('De la couleur partout.', 'Clique une zone pour la remplir.'),
+    fill => ('De la couleur partout.', 'Clique sur une zone pour la remplir.'),
     eraser => ('On efface.', 'Frotte là où tu veux effacer.'),
     select => ('Choisis un élément.', 'Glisse-le pour le déplacer.'),
     magic => ('De la magie !', 'Glisse sur ta feuille.'),

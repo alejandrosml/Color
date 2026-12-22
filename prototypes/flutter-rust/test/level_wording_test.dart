@@ -63,7 +63,7 @@ void main() {
       final text = shown(tester);
       final where = level.code;
       expect(text, contains('Enregistrer permet de reprendre'), reason: where);
-      expect(text, contains('Mes dessins range'), reason: where);
+      expect(text, contains('« Mes dessins » range'), reason: where);
       expect(text.contains('Exporter crée'), options.exports, reason: where);
       expect(text.contains('calque caché'), options.layers, reason: where);
       expect(

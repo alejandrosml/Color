@@ -40,7 +40,7 @@ struct Language {
     windows: &'static [&'static str],
 }
 
-static LANGUAGES: [Language; 4] = [
+static LANGUAGES: [Language; 13] = [
     Language {
         code: c"fr",
         windows: &["40C", "C0C", "80C", "100C"],
@@ -57,10 +57,51 @@ static LANGUAGES: [Language; 4] = [
         code: c"pt",
         windows: &["816", "416"],
     },
+    Language {
+        code: c"de",
+        windows: &["407", "C07", "807"],
+    },
+    Language {
+        code: c"it",
+        windows: &["410", "810"],
+    },
+    Language {
+        code: c"nl",
+        windows: &["413", "813"],
+    },
+    Language {
+        code: c"pt-BR",
+        windows: &["416", "816"],
+    },
+    Language {
+        code: c"ru",
+        windows: &["419"],
+    },
+    Language {
+        code: c"ja",
+        windows: &["411"],
+    },
+    Language {
+        code: c"ko",
+        windows: &["412"],
+    },
+    // Two ways to write one language: the voices of Beijing and of Taipei
+    // read both. That of Hong Kong, C04, speaks Cantonese.
+    Language {
+        code: c"zh",
+        windows: &["804", "404", "1004"],
+    },
+    Language {
+        code: c"zh",
+        windows: &["404", "804", "1004"],
+    },
 ];
 
-/// Whether the voice of this system can say something in `language`
-/// (0 French, 1 English, 2 Spanish, 3 Portuguese): 0 it can, 1 the core has
+/// Whether the voice of this system can say something in `language` (0
+/// French, 1 English, 2 Spanish, 3 Portuguese of Portugal, 4 German, 5
+/// Italian, 6 Dutch, 7 Portuguese of Brazil, 8 Russian, 9 Japanese, 10
+/// Korean, 11 and 12 Chinese, in simplified and traditional characters): 0
+/// it can, 1 the core has
 /// no voice on this system (the caller asks the application's runner), 2
 /// there is none in that language, -1 unknown language. Opens the voice the
 /// first time, which can take a second: never from the thread of the
@@ -305,7 +346,7 @@ mod dispatcher {
             })
         }
 
-        /// The service speaks the four languages with the voices it comes
+        /// The service speaks these languages with the voices it comes
         /// with; it says no when it knows none for one of them.
         pub(super) fn speaks(&self, language: &Language) -> bool {
             unsafe { (self.language)(self.connection, language.code.as_ptr()) == 0 }

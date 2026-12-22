@@ -73,12 +73,8 @@ class SystemVoice implements SpeakingVoice {
       Isolate.run(() => RustDocument.voiceReady(language));
 
   /// The number the core gives a language, and its name for the runners.
-  static (int, String) _named(AppLanguage language) => switch (language) {
-    AppLanguage.french => (0, 'fr-FR'),
-    AppLanguage.english => (1, 'en-GB'),
-    AppLanguage.spanish => (2, 'es-ES'),
-    AppLanguage.portuguese => (3, 'pt-PT'),
-  };
+  static (int, String) _named(AppLanguage language) =>
+      (language.index, language.voice);
 
   @override
   Future<bool> ready(AppLanguage language) async {

@@ -166,7 +166,7 @@ void main() {
     await mouse.down(tester.getCenter(key('tool-fill')));
     await mouse.up();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(heard.sentences.last, 'Clique une zone pour la remplir.');
+    expect(heard.sentences.last, 'Clique sur une zone pour la remplir.');
     // On the sheet there is nothing to name.
     heard.sentences.clear();
     await mouse.moveTo(studio.sheetCenter);

@@ -26,6 +26,13 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/studio_driver.dart';
 
+/// The languages written without spaces between the sentences.
+const _spaceless = {
+  AppLanguage.japanese,
+  AppLanguage.simplifiedChinese,
+  AppLanguage.traditionalChinese,
+};
+
 /// The French sentences given to `tr` and `trf` in [source]: the string
 /// literals right after the opening parenthesis, adjacent ones joined, their
 /// escapes read as Dart reads them.
@@ -150,10 +157,7 @@ void main() {
     final used = <String>{};
     for (final file in Directory('lib').listSync()) {
       if (file is! File || !file.path.endsWith('.dart')) continue;
-      if (RegExp(r'(english|spanish|portuguese|language)\.dart$')
-          .hasMatch(file.path)) {
-        continue;
-      }
+      if (file.path.endsWith('language.dart')) continue;
       used.addAll(sentencesOf(file.readAsStringSync()));
     }
     used.addAll(frenchOfValues());
@@ -161,7 +165,7 @@ void main() {
     final placeholder = RegExp(r'\{\d\}');
     for (final language in AppLanguage.values) {
       if (language == AppLanguage.french) continue;
-      final words = wordsOf(language);
+      final words = language.pack.words;
       final missing = [
         for (final french in used)
           if (!words.containsKey(french)) french,
@@ -179,32 +183,55 @@ void main() {
         };
         expect(places(said), places(french), reason: french);
         expect(said.trim().isNotEmpty, isTrue, reason: french);
+        // Chinese and Japanese put no space between two sentences.
+        if (_spaceless.contains(language) && !french.startsWith(' · ')) {
+          expect(said, isNot(matches(RegExp(r'^ | $'))), reason: french);
+          continue;
+        }
         expect(said.startsWith(' '), french.startsWith(' '), reason: french);
         expect(said.endsWith(' '), french.endsWith(' '), reason: french);
       }
     }
-    // Neither writes the spaces of French before a mark, nor its « ».
-    for (final language in [AppLanguage.spanish, AppLanguage.portuguese]) {
-      for (final said in wordsOf(language).values) {
+    // None writes the spaces of French before a mark, nor inside its « ».
+    for (final language in AppLanguage.values) {
+      if (language == AppLanguage.french) continue;
+      for (final said in language.pack.words.values) {
         expect(said, isNot(matches(RegExp(r' [:;!?»]|« '))));
       }
     }
   });
 
-  test('the device chooses: French first if it prefers it, else English', () {
-    expect(deviceLanguage(const [Locale('fr', 'BE')]), AppLanguage.french);
-    expect(
-      deviceLanguage(const [Locale('de'), Locale('fr'), Locale('en')]),
-      AppLanguage.french,
-    );
-    expect(deviceLanguage(const [Locale('en', 'US')]), AppLanguage.english);
-    expect(deviceLanguage(const [Locale('es', 'MX')]), AppLanguage.spanish);
-    expect(
-      deviceLanguage(const [Locale('it'), Locale('pt', 'BR'), Locale('en')]),
-      AppLanguage.portuguese,
-    );
-    expect(deviceLanguage(const [Locale('de')]), AppLanguage.english);
-    expect(deviceLanguage(const []), AppLanguage.english);
+  test('the device chooses: the first language it prefers that Color speaks, '
+      'else English', () {
+    const chinese = Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant');
+    for (final (preferred, language) in [
+      (const [Locale('fr', 'BE')], AppLanguage.french),
+      (const [Locale('sv'), Locale('fr'), Locale('en')], AppLanguage.french),
+      (const [Locale('en', 'US')], AppLanguage.english),
+      (const [Locale('es', 'MX')], AppLanguage.spanish),
+      (const [Locale('de', 'AT')], AppLanguage.german),
+      (const [Locale('it'), Locale('en')], AppLanguage.italian),
+      (const [Locale('nl', 'BE')], AppLanguage.dutch),
+      (const [Locale('ru')], AppLanguage.russian),
+      (const [Locale('ja', 'JP')], AppLanguage.japanese),
+      (const [Locale('ko', 'KR')], AppLanguage.korean),
+      // Two Portuguese, by the country; that of Brazil when none is said.
+      (const [Locale('pt', 'PT')], AppLanguage.portuguese),
+      (const [Locale('pt', 'AO')], AppLanguage.portuguese),
+      (const [Locale('pt', 'BR')], AppLanguage.brazilian),
+      (const [Locale('pt')], AppLanguage.brazilian),
+      // Two Chinese, by the characters, or else by the country.
+      (const [chinese], AppLanguage.traditionalChinese),
+      (const [Locale('zh', 'TW')], AppLanguage.traditionalChinese),
+      (const [Locale('zh', 'HK')], AppLanguage.traditionalChinese),
+      (const [Locale('zh', 'CN')], AppLanguage.simplifiedChinese),
+      (const [Locale('zh')], AppLanguage.simplifiedChinese),
+      // One that Color does not speak, or none: English.
+      (const [Locale('sv')], AppLanguage.english),
+      (const <Locale>[], AppLanguage.english),
+    ]) {
+      expect(deviceLanguage(preferred), language, reason: '$preferred');
+    }
     // In the tests the device is French; the options decide otherwise.
     expect(languageOf(LanguageChoice.device), AppLanguage.french);
     expect(languageOf(LanguageChoice.english), AppLanguage.english);
@@ -238,7 +265,7 @@ void main() {
           'l’enregistrer dans un fichier Color.',
           ['3 elements'],
         ),
-        'A local copy holds 3 elements. You can take it back and save it in '
+        'A local copy holds 3 elements. You can go on with it and save it in '
         'a Color file.',
       );
     } finally {
@@ -254,21 +281,21 @@ void main() {
         (
           AppLanguage.spanish,
           [
-            'Toca un elemento para elegirlo. Tócalo otra vez para cogerlo, '
-                'muévete y toca para dejarlo.',
+            'Toca un elemento para elegirlo. Tócalo otra vez para agarrarlo, '
+                'mueve el dedo y toca para dejarlo.',
             'Ahora toca más lejos, en diagonal: tu óvalo se pondrá entre tus '
                 'dos toques.',
-            'Un color que tocas lo cambia enseguida.',
+            'Toca un color: cambia enseguida.',
           ],
         ),
         (
           AppLanguage.portuguese,
           [
             'Toca num elemento para o escolheres. Toca outra vez para pegares '
-                'nele, move e toca para o pousares.',
+                'nele, move o dedo e toca para o pousares.',
             'Agora toca mais longe, na diagonal: a tua oval vai ficar entre '
                 'os teus dois toques.',
-            'Uma cor em que tocas muda-o logo.',
+            'Toca numa cor: ele muda logo.',
           ],
         ),
       ]) {
@@ -276,8 +303,8 @@ void main() {
         expect([
           forTouch(
             tr(
-              'Clique un élément pour le choisir. Clique-le encore pour le '
-              'prendre, bouge, puis clique pour le poser.',
+              'Clique sur un élément pour le choisir. Clique encore dessus pour '
+              'le prendre, bouge, puis clique pour le poser.',
             ),
           ),
           forTouch(
@@ -286,10 +313,10 @@ void main() {
               'entre tes deux clics. Échap enlève le petit cercle.',
             ),
           ),
-          forTouch(tr('Une couleur cliquée le change aussitôt.')),
+          forTouch(tr('Clique sur une couleur : il change aussitôt.')),
         ], said);
         // Nothing of the mouse is left in what a finger reads.
-        for (final sentence in wordsOf(language).values) {
+        for (final sentence in language.pack.words.values) {
           final shown = forTouch(sentence);
           if (sentence.contains('doble clic') ||
               sentence.contains('duplo clique')) {
@@ -301,6 +328,71 @@ void main() {
     } finally {
       debugTouchFirstOverride = null;
       appLanguage.value = AppLanguage.french;
+    }
+  });
+
+  test('nothing of the mouse is left in what a finger reads, in no language', () {
+    debugTouchFirstOverride = true;
+    // The options for who leads Color with a pointer still speak of it.
+    final pointer = RegExp(
+      '^(Cliquer en|Le pointeur|Un double-clic|Pointeur|Les flèches|Le pinceau '
+      'suit|La petite pointe|La pointe|Toute la surface|Dessiner sans|'
+      // The hands of a clock are « ponteiros » in Portuguese.
+      'Elle donne l’heure)',
+    );
+    final mouse = {
+      AppLanguage.french: RegExp(r'\b[Cc]li(c|qu)'),
+      AppLanguage.english: RegExp(r'\b[Cc]lick|\b[Mm]ouse'),
+      AppLanguage.spanish: RegExp(r'\bclic|[Rr]atón|puntero'),
+      AppLanguage.portuguese: RegExp(r'\b[Cc]li[cq]|\b[Rr]ato\b|ponteiro'),
+      AppLanguage.brazilian: RegExp(r'\b[Cc]li[cq]|[Mm]ouse|ponteiro'),
+      AppLanguage.german: RegExp(r'[Kk]lick|\bMaus\b|Zeiger'),
+      AppLanguage.italian: RegExp(r'\bclic\b|[Mm]ouse|puntatore'),
+      AppLanguage.dutch: RegExp(r'\b[Kk]lik|\b[Mm]uis\b|aanwijzer'),
+      AppLanguage.russian: RegExp(r'[Мм]ышь|указател'),
+      AppLanguage.japanese: RegExp('クリック|マウス|ポインター'),
+      AppLanguage.korean: RegExp('클릭|마우스|포인터'),
+      AppLanguage.simplifiedChinese: RegExp('点击|双击|鼠标|指针'),
+      AppLanguage.traditionalChinese: RegExp('點選|按兩下|滑鼠|指標'),
+    };
+    try {
+      for (final language in AppLanguage.values) {
+        appLanguage.value = language;
+        expect(
+          [
+            for (final french in AppLanguage.english.pack.words.keys)
+              if (!pointer.hasMatch(french) &&
+                  mouse[language]!.hasMatch(forTouch(tr(french))))
+                forTouch(tr(french)),
+          ],
+          isEmpty,
+          reason: language.name,
+        );
+      }
+    } finally {
+      debugTouchFirstOverride = null;
+      appLanguage.value = AppLanguage.french;
+    }
+  });
+
+  test('the privacy policy says the same thing in each language', () {
+    for (final language in AppLanguage.values) {
+      final pack = language.pack;
+      String said(String french) => pack.words[french] ?? french;
+      final policy = pack.privacyPolicy;
+      expect(policy.split('\n\n'), hasLength(7), reason: language.name);
+      expect(policy, contains('2026'), reason: language.name);
+      for (final name in ['Color', 'Apple', 'Google', 'iPhone']) {
+        expect(policy, contains(name), reason: '${language.name}: $name');
+      }
+      // It names what the interface shows as the interface names it; Russian
+      // declines these titles.
+      if (language == AppLanguage.russian) continue;
+      for (final title in ['Mes dessins', 'Dessins retirés']) {
+        expect(policy, contains(said(title)), reason: language.name);
+      }
+      expect(pack.legalese, contains('MIT'), reason: language.name);
+      expect(pack.legalese, contains('Flutter'), reason: language.name);
     }
   });
 

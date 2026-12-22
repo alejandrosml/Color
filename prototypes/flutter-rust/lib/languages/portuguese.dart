@@ -1,10 +1,149 @@
 // SPDX-License-Identifier: MIT
-// The interface of Color in Portuguese (Color 1.5): each sentence of the
-// interface, as the code writes it in French, and what it says in the
-// Portuguese of Portugal, said to a child: « tu ». The test of the languages
-// holds this table to that of the English.
+// The interface of Color in the Portuguese of Portugal (Color 1.5), said to a
+// child: « tu ». Words checked in the Dicionário Priberam and in that of
+// Porto Editora (Infopédia).
+import 'language_pack.dart';
 
-const portugueseWords = <String, String>{
+const portuguesePack = LanguagePack(
+  words: _words,
+  undo: 'Anular',
+  thisComputer: 'este computador',
+  thisDevice: 'este aparelho',
+  elements: _elements,
+  monthTitle: _monthTitle,
+  savedMoment: _savedMoment,
+  touchWords: _touchWords,
+  keyboard: _keyboard,
+  legalese: _legalese,
+  privacyPolicy: _privacyPolicy,
+);
+
+String _elements(int count) => '$count elemento${count == 1 ? '' : 's'}';
+
+const _months = [
+  'janeiro',
+  'fevereiro',
+  'março',
+  'abril',
+  'maio',
+  'junho',
+  'julho',
+  'agosto',
+  'setembro',
+  'outubro',
+  'novembro',
+  'dezembro',
+];
+
+String _monthTitle(DateTime moment) {
+  final month = _months[moment.month - 1];
+  return '${month[0].toUpperCase()}${month.substring(1)} de ${moment.year}';
+}
+
+// « hoje às 14:05 », « ontem à 1:30 », « a 1 de outubro às 8:00 », « a 3 de
+// maio de 2025 às 9:15 ».
+String _savedMoment(
+  DateTime moment, {
+  required bool? today,
+  required bool thisYear,
+}) {
+  final hour = '${moment.hour == 1 ? 'à' : 'às'}\u00a0${clockOf(moment)}';
+  if (today != null) return today ? 'hoje $hour' : 'ontem $hour';
+  final year = thisYear ? '' : ' de ${moment.year}';
+  return 'a ${moment.day}\u00a0de ${_months[moment.month - 1]}$year $hour';
+}
+
+const _touchWords = [
+  ('Move o ponteiro', 'Move o dedo'),
+  ('move o ponteiro', 'move o dedo'),
+  ('a clicar', 'com o dedo'),
+  ('Clica', 'Toca'),
+  ('clica', 'toca'),
+  ('dois cliques', 'dois toques'),
+  ('Um clique', 'Um toque'),
+  ('outro clique', 'outro toque'),
+  ('Rato ou caneta', 'Dedo ou caneta'),
+];
+
+const _keyboard = KeyboardPlan(
+  letters: ['qwertyuiop', 'asdfghjklç', 'zxcvbnm-.,'],
+  accents: ['áàâãéêíóôõ', 'úüçñèìòù«»', 'äëïöîûœæ…’'],
+  signs: ['1234567890', '?!:;()+=♥★', '-×÷<>€%"/@'],
+  names: {
+    '’': 'apóstrofo',
+    '-': 'hífen',
+    '.': 'ponto',
+    ',': 'vírgula',
+    '?': 'ponto de interrogação',
+    '!': 'ponto de exclamação',
+    ':': 'dois pontos',
+    ';': 'ponto e vírgula',
+    '(': 'abrir parênteses',
+    ')': 'fechar parênteses',
+    '+': 'mais',
+    '=': 'igual',
+    '♥': 'coração',
+    '★': 'estrela',
+    '«': 'abrir aspas',
+    '»': 'fechar aspas',
+    '…': 'reticências',
+    '×': 'vezes',
+    '÷': 'a dividir por',
+    '<': 'menor que',
+    '>': 'maior que',
+    '€': 'euro',
+    '%': 'por cento',
+    '"': 'aspas retas',
+    '/': 'barra',
+    '@': 'arroba',
+  },
+);
+
+const _legalese =
+    'O Color é um programa livre, publicado com a licença MIT: qualquer '
+    'pessoa pode usá-lo, copiá-lo, alterá-lo e dá-lo, desde que mantenha o '
+    'nome do seu autor e esta licença. É entregue sem qualquer '
+    'garantia.\n\n'
+    'Em baixo, a licença do Color e depois as daquilo com que é feito: '
+    'o Flutter e os seus pacotes, os sons gravados, as letras dos textos.';
+
+const _privacyPolicy =
+    'O Color não recolhe nenhum dado. Não pede conta, nem nome, nem morada, e '
+    'nunca se liga à Internet: nada do que a criança faz sai do '
+    'aparelho.\n\n'
+    'O que o Color guarda, e onde. Os desenhos que guardas: num computador, '
+    'onde escolheres pô-los; num tablet ou num telemóvel, na pasta do Color '
+    'neste aparelho, que um adulto também pode abrir com a app Ficheiros do '
+    'iPhone e do iPad. Na pasta privada do Color: uma pequena imagem e uma '
+    'cópia de cada desenho guardado, com o momento em que o foi, para «Os meus '
+    'desenhos»; uma cópia de segurança do desenho em curso, para o encontrar '
+    'depois de uma interrupção; as opções escolhidas, as últimas cores '
+    'escolhidas e os carimbos que a criança fez com os seus desenhos. Nada '
+    'disto é enviado a ninguém: nem ao autor do Color, nem à Apple, nem à '
+    'Google, nem a qualquer outro serviço.\n\n'
+    'Sem publicidade, sem medição de audiência, sem seguimento e sem nenhuma '
+    'biblioteca de terceiros que o faça. O Color não pede autorização para ler '
+    'nada além dos ficheiros que tu próprio abres nele. Para saber se o balde '
+    'de tinta pode fechar os pequenos buracos, o Color lê no aparelho o país '
+    'que este indica (a sua região, o seu fuso horário, a loja, o cartão SIM e '
+    'a rede móvel): esse país não é guardado nem enviado. Do mesmo modo, para '
+    'a luz do cenário da mesa e o seu relógio, o Color lê a hora do aparelho: '
+    'não é guardada nem enviada.\n\n'
+    'Imprimir. Quando imprimes, a imagem do desenho vai para a impressora que '
+    'escolheres, através do sistema do aparelho.\n\n'
+    'Apagar. Retirar um cartão de «Os meus desenhos» apaga a sua cópia; num '
+    'tablet ou num telemóvel, o desenho retirado não é apagado, espera em '
+    '«Desenhos retirados». Eliminar o Color do aparelho apaga toda a sua pasta '
+    'privada — num tablet ou num telemóvel, também os desenhos guardados. Os '
+    'ficheiros que guardaste ou exportaste para outro sítio continuam a ser '
+    'teus.\n\n'
+    'As crianças. O Color é feito para elas: não recolhe nada sobre elas, nem '
+    'sobre ninguém.\n\n'
+    'Esta política pode mudar com uma nova versão do Color; pode sempre ser '
+    'lida aqui, em «Acerca». Última atualização: 22 de dezembro de 2026.';
+
+// dart format off
+const _words = <String, String>{
   'Combien font {0} fois {1} ?': 'Quanto é {0} vezes {1}?',
   'Pour les adultes': 'Para os adultos',
   'Les options sont réservées aux adultes. Pour entrer, donne le résultat :': 'As opções são só para adultos. Para entrar, dá o resultado:',
@@ -143,7 +282,7 @@ const portugueseWords = <String, String>{
   'Options': 'Opções',
   'Avec le clavier': 'Com o teclado',
   '1 à {0}': '1 a {0}',
-  'Choisir un outil, dans leur ordre.': 'Escolher uma ferramenta, pela ordem delas.',
+  'Choisir un outil, dans leur ordre.': 'Escolher uma ferramenta, por ordem.',
   'Annuler le dernier geste.': 'Anular o último gesto.',
   'Maj + {0} + Z': 'Shift + {0} + Z',
   'Rétablir le geste annulé.': 'Refazer o gesto anulado.',
@@ -201,9 +340,9 @@ const portugueseWords = <String, String>{
   'Tous les calques de ce dessin sont cachés. Un adulte peut en montrer un dans l’interface complète (Options).': 'Todas as camadas deste desenho estão escondidas. Um adulto pode mostrar uma na interface completa (Opções).',
   'Ce changement de calque n’a pas pu être fait.': 'Não foi possível fazer esta mudança de camada.',
   'Dessin récupéré · enregistre-le pour choisir son emplacement.': 'Desenho recuperado · guarda-o para escolheres onde o pôr.',
-  'Récupération indisponible · enregistre régulièrement ton dessin.': 'Recuperação indisponível · guarda o teu desenho muitas vezes.',
-  'La copie de récupération vient d’une version plus récente de Color : elle est conservée telle quelle. Enregistre régulièrement ton dessin.': 'A cópia de recuperação vem de uma versão mais recente do Color: fica guardada tal como está. Guarda o teu desenho muitas vezes.',
-  'La récupération n’est pas disponible pour le moment. Enregistre régulièrement ton dessin.': 'A recuperação não está disponível de momento. Guarda o teu desenho muitas vezes.',
+  'Récupération indisponible · enregistre régulièrement ton dessin.': 'Recuperação indisponível · guarda o teu desenho com frequência.',
+  'La copie de récupération vient d’une version plus récente de Color : elle est conservée telle quelle. Enregistre régulièrement ton dessin.': 'A cópia de recuperação vem de uma versão mais recente do Color: fica guardada tal como está. Guarda o teu desenho com frequência.',
+  'La récupération n’est pas disponible pour le moment. Enregistre régulièrement ton dessin.': 'A recuperação não está disponível de momento. Guarda o teu desenho com frequência.',
   'Modifications non enregistrées · récupération locale indisponible.': 'Alterações por guardar · recuperação local indisponível.',
   'Copie de récupération à jour · projet à enregistrer.': 'Cópia de recuperação em dia · projeto por guardar.',
   'Récupération non mise à jour · enregistre ton dessin.': 'Recuperação por atualizar · guarda o teu desenho.',
@@ -229,7 +368,7 @@ const portugueseWords = <String, String>{
   'Préparation de ton projet…': 'A preparar o teu projeto…',
   'Le projet est enregistré. L’ancienne copie de récupération n’a pas pu être retirée.': 'O projeto está guardado. Não foi possível retirar a cópia de recuperação antiga.',
   'Enregistrement non terminé. Le dessin reste ouvert.': 'Não se acabou de guardar. O desenho continua aberto.',
-  'Ce dossier est celui où Color range ses propres copies. Choisis un autre endroit pour ton dessin.': 'Esta pasta é a das cópias do próprio Color. Escolhe outro sítio para o teu desenho.',
+  'Ce dossier est celui où Color range ses propres copies. Choisis un autre endroit pour ton dessin.': 'É nesta pasta que o Color guarda as suas próprias cópias. Escolhe outro sítio para o teu desenho.',
   'Ce dessin vient d’un dossier que Color vide lui-même : il n’est pas encore rangé. Enregistrer te demandera où le mettre.': 'Este desenho vem de uma pasta que o próprio Color esvazia: ainda não está no seu lugar. Ao guardar, vai perguntar-te onde o pôr.',
   'Dessin repris de la galerie, tel qu’il était {0} · Enregistrer te demandera où le ranger.': 'Desenho retomado da galeria, tal como estava {0} · Ao guardar, vai perguntar-te onde o pôr.',
   'Dessin repris de la galerie, tel qu’il était {0}.': 'Desenho retomado da galeria, tal como estava {0}.',
@@ -262,24 +401,24 @@ const portugueseWords = <String, String>{
   'Toute la feuille': 'Toda a folha',
   'À propos': 'Acerca',
   'Clique sur une couleur de ton dessin pour la reprendre. Échap garde ta couleur.': 'Clica numa cor do teu desenho para a apanhares. Esc mantém a tua cor.',
-  'Bouge pour dessiner. Clique pour arrêter ton trait. Échap l’enlève.': 'Move para desenhares. Clica para parares o teu traço. Esc tira-o.',
-  'Bouge pour déplacer l’élément. Clique pour le poser.': 'Move para deslocares o elemento. Clica para o pousares.',
-  'Bouge pour déplacer la feuille. Clique pour la lâcher.': 'Move para deslocares a folha. Clica para a largares.',
-  'Clique pour prendre la feuille, bouge, puis clique pour la lâcher. Les boutons + et − rapprochent ou éloignent ton dessin.': 'Clica para pegares na folha, move e clica para a largares. Os botões + e − aproximam ou afastam o teu desenho.',
+  'Bouge pour dessiner. Clique pour arrêter ton trait. Échap l’enlève.': 'Move o ponteiro para desenhares. Clica para parares o teu traço. Esc tira-o.',
+  'Bouge pour déplacer l’élément. Clique pour le poser.': 'Move o ponteiro para deslocares o elemento. Clica para o pousares.',
+  'Bouge pour déplacer la feuille. Clique pour la lâcher.': 'Move o ponteiro para deslocares a folha. Clica para a largares.',
+  'Clique pour prendre la feuille, bouge, puis clique pour la lâcher. Les boutons + et − rapprochent ou éloignent ton dessin.': 'Clica para pegares na folha, move o ponteiro e clica para a largares. Os botões + e − aproximam ou afastam o teu desenho.',
   'Glisse pour déplacer la feuille. Les boutons + et − rapprochent ou éloignent ton dessin.': 'Arrasta para moveres a folha. Os botões + e − aproximam ou afastam o teu desenho.',
   'Clique maintenant là où ta ligne doit s’arrêter. Échap enlève le petit cercle.': 'Agora clica onde a tua linha deve acabar. Esc tira o circulozinho.',
-  'Clique maintenant le coin d’en face de ton rectangle. Échap enlève le petit cercle.': 'Agora clica no canto oposto do teu retângulo. Esc tira o circulozinho.',
+  'Clique maintenant sur le coin d’en face de ton rectangle. Échap enlève le petit cercle.': 'Agora clica no canto oposto do teu retângulo. Esc tira o circulozinho.',
   'Clique maintenant plus loin, en biais : ton ovale se placera entre tes deux clics. Échap enlève le petit cercle.': 'Agora clica mais longe, na diagonal: a tua oval vai ficar entre os teus dois cliques. Esc tira o circulozinho.',
   'Clique maintenant plus loin, en biais : ta forme se placera entre tes deux clics. Échap enlève le petit cercle.': 'Agora clica mais longe, na diagonal: a tua forma vai ficar entre os teus dois cliques. Esc tira o circulozinho.',
-  'Clique pour commencer ton trait, bouge, puis clique pour l’arrêter. Tu peux aussi glisser.': 'Clica para começares o teu traço, move e clica para o parares. Também podes arrastar.',
-  'Clique un élément pour le choisir. Clique-le encore pour le prendre, bouge, puis clique pour le poser.': 'Clica num elemento para o escolheres. Clica outra vez para pegares nele, move e clica para o pousares.',
+  'Clique pour commencer ton trait, bouge, puis clique pour l’arrêter. Tu peux aussi glisser.': 'Clica para começares o teu traço, move o ponteiro e clica para o parares. Também podes arrastar.',
+  'Clique sur un élément pour le choisir. Clique encore dessus pour le prendre, bouge, puis clique pour le poser.': 'Clica num elemento para o escolheres. Clica outra vez para pegares nele, move o ponteiro e clica para o pousares.',
   'Feuille de dessin {0} par {1} unités. Souris ou stylet.': 'Folha de desenho de {0} por {1} unidades. Rato ou caneta.',
   'du tampon': 'do carimbo',
   'de la gomme': 'da borracha',
   'du texte': 'do texto',
   'du trait': 'do traço',
-  'Paysage': 'Deitada',
-  'Portrait': 'Ao alto',
+  'Paysage': 'Horizontal',
+  'Portrait': 'Vertical',
   'Carré': 'Quadrada',
   'Choisis la forme de ta feuille': 'Escolhe a forma da tua folha',
   'Ou une page à colorier': 'Ou uma página para colorir',
@@ -308,7 +447,7 @@ const portugueseWords = <String, String>{
   'Valider': 'Confirmar',
   'C’est le nom qu’il a dans « Mes dessins ». Son fichier garde le sien.': 'É o nome que tem em «Os meus desenhos». O ficheiro mantém o dele.',
   '{0}.zip': '{0}.zip',
-  'Archive ZIP': 'Arquivo ZIP',
+  'Archive ZIP': 'Ficheiro ZIP',
   'Je rassemble tes dessins : {0} sur {1}…': 'Junto os teus desenhos: {0} de {1}…',
   'Dessins exportés : {0} · {1}': 'Desenhos exportados: {0} · {1}',
   'Tous tes dessins sont dans un seul fichier : une image et un projet Color pour chacun.': 'Todos os teus desenhos estão num só ficheiro: uma imagem e um projeto do Color para cada um.',
@@ -321,23 +460,23 @@ const portugueseWords = <String, String>{
   'Commencer': 'Começar',
   'Pour sortir, un adulte garde le doigt sur le cadenas.': 'Para sair, um adulto mantém o dedo no cadeado.',
   'Feuille à gribouiller': 'Folha para rabiscar',
-  'Sortir du mode gribouille : garder le doigt appuyé': 'Sair do modo rabiscos: manter o dedo premido',
+  'Sortir du mode gribouille : garder le doigt appuyé': 'Sair do modo rabiscos: manter premido',
   'Bonjour ! Maintenant, je dis le nom des boutons.': 'Olá! Agora digo o nome dos botões.',
   'Pour qui ne lit pas encore : la voix de l’appareil dit le nom des boutons et des couleurs, le conseil de l’outil, les questions et les fiches du décor. Rien ne sort de l’appareil.': 'Para quem ainda não lê: a voz do aparelho diz o nome dos botões e das cores, o conselho da ferramenta, as perguntas e as fichas do cenário. Nada sai do aparelho.',
-  'Cet appareil n’a pas de voix pour cette langue. On en ajoute une dans ses réglages, puis on rallume cette option.': 'Este aparelho não tem voz para esta língua. Junta-se uma nas definições dele e depois volta-se a ligar esta opção.',
+  'Cet appareil n’a pas de voix pour cette langue. On en ajoute une dans ses réglages, puis on rallume cette option.': 'Este aparelho não tem voz para esta língua. Acrescenta-se uma nas definições e depois volta a ligar-se esta opção.',
   'Sons': 'Sons',
   'De petits sons répondent à ce que fait l’enfant.': 'Pequenos sons respondem ao que a criança faz.',
   'Accessibilité': 'Acessibilidade',
   'Dessiner sans tenir le bouton': 'Desenhar sem manter o botão premido',
   'Un clic commence, un autre clic arrête : pour tracer au pinceau, pour déplacer un élément ou la feuille.': 'Um clique começa, outro clique para: para traçar com o pincel, para mover um elemento ou a folha.',
   'Cliquer en s’arrêtant': 'Clicar ao parar',
-  'Le pointeur clique tout seul quand il reste sur un bouton ou sur la feuille : pour une commande oculaire, une souris de tête, une main qui ne peut pas appuyer. À côté, il se repose. Il faut une souris, ou ce qui en tient lieu.': 'O ponteiro clica sozinho quando fica sobre um botão ou sobre a folha: para um comando ocular, um rato de cabeça, uma mão que não consegue premir. Ao lado, descansa. É preciso um rato, ou algo que faça as vezes dele.',
+  'Le pointeur clique tout seul quand il reste sur un bouton ou sur la feuille : pour une commande oculaire, une souris de tête, une main qui ne peut pas appuyer. À côté, il se repose. Il faut une souris, ou ce qui en tient lieu.': 'O ponteiro clica sozinho quando fica sobre um botão ou sobre a folha: para um controlo ocular, um rato de cabeça, uma mão que não consegue premir. Ao lado, descansa. É preciso um rato, ou algo que faça as vezes dele.',
   'Non': 'Não',
   'Une seconde': 'Um segundo',
   'Longtemps': 'Muito tempo',
   'Contacteurs': 'Manípulos',
-  'Espace passe au bouton suivant, Entrée le choisit. Sur la feuille, une rose des vents mène le pinceau.': 'Espaço passa ao botão seguinte, Enter escolhe-o. Sobre a folha, uma rosa dos ventos conduz o pincel.',
-  'Les boutons s’éclairent l’un après l’autre ; Espace ou Entrée choisit celui qui est éclairé. Sur la feuille, une rose des vents mène le pinceau.': 'Os botões acendem-se um a seguir ao outro; Espaço ou Enter escolhe o que está aceso. Sobre a folha, uma rosa dos ventos conduz o pincel.',
+  'Espace passe au bouton suivant, Entrée le choisit. Sur la feuille, une rose des vents mène le pinceau.': 'Espaço passa ao botão seguinte, Enter escolhe-o. Sobre a folha, uma rosa-dos-ventos conduz o pincel.',
+  'Les boutons s’éclairent l’un après l’autre ; Espace ou Entrée choisit celui qui est éclairé. Sur la feuille, une rose des vents mène le pinceau.': 'Os botões acendem-se um a seguir ao outro; Espaço ou Enter escolhe o que está aceso. Sobre a folha, uma rosa-dos-ventos conduz o pincel.',
   'Un contacteur': 'Um manípulo',
   'Deux contacteurs': 'Dois manípulos',
   'Allure des contacteurs': 'Ritmo dos manípulos',
@@ -347,14 +486,14 @@ const portugueseWords = <String, String>{
   'La feuille': 'A folha',
   'Trait tranquille': 'Traço tranquilo',
   'Le pinceau suit le pointeur au bout d’une petite ficelle : une main qui tremble trace un trait calme.': 'O pincel segue o ponteiro na ponta de um cordelinho: uma mão que treme faz um traço calmo.',
-  'Régler le toucher': 'Acertar o toque',
+  'Régler le toucher': 'Ajustar o toque',
   'Trois cibles à toucher du doigt : si le doigt tombe toujours un peu à côté, ses traits sont décalés d’autant.': 'Três alvos para tocar com o dedo: se o dedo cai sempre um pouco ao lado, os seus traços são deslocados outro tanto.',
   'Les traits du doigt sont décalés de {0} et {1} points.': 'Os traços do dedo são deslocados {0} e {1} pontos.',
-  'Régler': 'Acertar',
+  'Régler': 'Ajustar',
   'Pointeur au clavier ou à la manette': 'Ponteiro com o teclado ou o comando',
   'Les flèches déplacent un pointeur sur la feuille ; Entrée, ou le bouton A d’une manette, appuie puis relâche : pour dessiner, poser, choisir.': 'As setas movem um ponteiro sobre a folha; Enter, ou o botão A de um comando, prime e larga: para desenhar, pôr, escolher.',
   'Clavier à l’écran': 'Teclado no ecrã',
-  'Des touches à cliquer pour écrire un texte.': 'Teclas em que se clica para escrever um texto.',
+  'Des touches à l’écran, pour écrire un texte en cliquant.': 'Teclas no ecrã, para escrever um texto a clicar.',
   'Pour l’adulte': 'Para o adulto',
   'Protéger les options par un calcul': 'Proteger as opções com uma conta',
   'Une multiplication à résoudre avant d’ouvrir les options : les plus petits n’y entrent pas par hasard.': 'Uma multiplicação para resolver antes de abrir as opções: assim os mais pequenos não entram por acaso.',
@@ -367,7 +506,6 @@ const portugueseWords = <String, String>{
   'Ton dessin est fini.': 'O teu desenho está acabado.',
   'Ta feuille est encore vide : il n’y a rien à refaire.': 'A tua folha ainda está vazia: não há nada para refazer.',
   'Tu n’as encore rien colorié ni dessiné sur ta page : il n’y a rien à refaire.': 'Ainda não coloriste nem desenhaste nada na tua página: não há nada para refazer.',
-  'Clavier à cliquer': 'Teclado para clicar',
   'Majuscule pour la prochaine lettre': 'Maiúscula para a próxima letra',
   'Les lettres': 'As letras',
   'Les lettres accentuées': 'As letras com acento',
@@ -442,7 +580,7 @@ const portugueseWords = <String, String>{
   'Amanite': 'Amanita',
   'Coquelicots': 'Papoilas',
   'Marguerites': 'Margaridas',
-  'Jacinthe des bois': 'Jacinto silvestre',
+  'Jacinthe des bois': 'Jacinto-silvestre',
   'Épicéa': 'Pícea',
   'Vache': 'Vaca',
   'Mouton': 'Ovelha',
@@ -501,7 +639,7 @@ const portugueseWords = <String, String>{
   'Chêne': 'Carvalho',
   'Cèpe': 'Boleto',
   'Grosse pomme': 'Maçã grande',
-  'Petite voiture': 'Carrinho',
+  'Petite voiture': 'Carro pequeno',
   'Voilier': 'Veleiro',
   'Fusée spatiale': 'Foguetão espacial',
   'Maison fleurie': 'Casa florida',
@@ -514,9 +652,9 @@ const portugueseWords = <String, String>{
   'Mon coloriage': 'Para colorir',
   'Ton dessin devient une page à colorier : ses contours seulement, sur une nouvelle feuille.': 'O teu desenho torna-se uma página para colorir: só os seus contornos, numa folha nova.',
   'Mes tampons': 'Os meus carimbos',
-  'Parmi les tampons, « Mon dessin en tampon » fait un tampon de tout ce qui est sur ta feuille. Tu le retrouveras les fois suivantes.': 'Entre os carimbos, «O meu desenho em carimbo» faz um carimbo de tudo o que está na tua folha. Voltas a encontrá-lo das próximas vezes.',
+  'Parmi les tampons, « Mon dessin en tampon » fait un tampon de tout ce qui est sur ta feuille. Tu le retrouveras les fois suivantes.': 'Entre os carimbos, «O meu desenho como carimbo» faz um carimbo de tudo o que está na tua folha. Voltas a encontrá-lo das próximas vezes.',
   'Mon tampon': 'O meu carimbo',
-  'Mon dessin en tampon': 'O meu desenho em carimbo',
+  'Mon dessin en tampon': 'O meu desenho como carimbo',
   'Retirer ce tampon': 'Retirar este carimbo',
   'Retirer « {0} » ?': 'Retirar «{0}»?',
   'Il quitte « Mes tampons ». Les dessins où tu l’as posé le gardent.': 'Sai de «Os meus carimbos». Os desenhos onde o puseste ficam com ele.',
@@ -528,7 +666,7 @@ const portugueseWords = <String, String>{
   'Le tampon n’a pas pu être préparé.': 'Não foi possível preparar o carimbo.',
   'Ton papier': 'O teu papel',
   'Papier': 'Papel',
-  'Carreaux': 'Quadrados',
+  'Carreaux': 'Quadrícula',
   'Lignes': 'Linhas',
   'Points': 'Pontos',
   'Musique': 'Música',
@@ -542,13 +680,13 @@ const portugueseWords = <String, String>{
   'Rosace': 'Rosácea',
   'Tourbillon': 'Remoinho',
   'Copier': 'Copiar',
-  'Clique un élément pour le choisir.': 'Clica num elemento para o escolheres.',
-  'Bouge pour le déplacer. Clique pour le poser.': 'Move para o deslocares. Clica para o pousares.',
-  'Clique-le pour le prendre.': 'Clica nele para lhe pegares.',
+  'Clique sur un élément pour le choisir.': 'Clica num elemento para o escolheres.',
+  'Bouge pour le déplacer. Clique pour le poser.': 'Move o ponteiro para o deslocares. Clica para o pousares.',
+  'Clique dessus pour le prendre.': 'Clica nele para lhe pegares.',
   'Glisse pour déplacer.': 'Arrasta para o moveres.',
   'Modifier change les mots.': 'Alterar muda as palavras.',
-  'Clique une couleur pour le colorier.': 'Clica numa cor para o colorires.',
-  'Une couleur cliquée le change aussitôt.': 'Uma cor em que clicas muda-o logo.',
+  'Clique sur une couleur pour le colorier.': 'Clica numa cor para o colorires.',
+  'Clique sur une couleur : il change aussitôt.': 'Clica numa cor: ele muda logo.',
   'Ordre des éléments': 'Ordem dos elementos',
   'Tout devant': 'À frente de tudo',
   'Tout derrière': 'Atrás de tudo',
@@ -606,10 +744,10 @@ const portugueseWords = <String, String>{
   'Un dessin que tu peux retrouver.': 'Um desenho que podes voltar a encontrar.',
   'Les projets Color gardent les traits, les formes, les textes, les tampons, les calques, les couleurs, la taille et la couleur de la feuille et les images de fond.\n\nEnregistrer permet de reprendre le projet. {0}Une copie locale prépare la récupération après une interruption ; elle ne remplace pas ton fichier enregistré.\n\n{1}{2}{3}': 'Os projetos do Color guardam os traços, as formas, os textos, os carimbos, as camadas, as cores, o tamanho e a cor da folha e as imagens de fundo.\n\nGuardar permite retomar o projeto. {0}Uma cópia local prepara a recuperação depois de uma interrupção; não substitui o teu ficheiro guardado.\n\n{1}{2}{3}',
   'Exporter crée une image PNG ou SVG pour partager ton dessin. ': 'Exportar cria uma imagem PNG ou SVG para partilhares o teu desenho. ',
-  'Mes dessins range, dans le dossier de Color sur {0}, une petite image et une copie de chaque dessin enregistré. Retirer une carte les enlève ; ton fichier enregistré reste à sa place.\n\n': 'Os meus desenhos guarda, na pasta do Color em {0}, uma pequena imagem e uma cópia de cada desenho guardado. Retirar um cartão elimina-as; o teu ficheiro guardado fica no seu lugar.\n\n',
-  'Mes dessins montre tous les dessins enregistrés dans le dossier de Color sur {0}. Un dessin retiré n’est pas effacé : il reste dans « Dessins retirés ».{1}\n\n': 'Os meus desenhos mostra todos os desenhos guardados na pasta do Color em {0}. Um desenho retirado não é apagado: fica em «Desenhos retirados».{1}\n\n',
+  '« Mes dessins » range, dans le dossier de Color sur {0}, une petite image et une copie de chaque dessin enregistré. Retirer une carte les enlève ; ton fichier enregistré reste à sa place.\n\n': '«Os meus desenhos» guarda, na pasta do Color em {0}, uma imagem pequena e uma cópia de cada desenho guardado. Retirar um cartão elimina-as; o teu ficheiro guardado fica no seu lugar.\n\n',
+  '« Mes dessins » montre tous les dessins enregistrés dans le dossier de Color sur {0}. Un dessin retiré n’est pas effacé : il reste dans « Dessins retirés ».{1}\n\n': '«Os meus desenhos» mostra todos os desenhos guardados na pasta do Color em {0}. Um desenho retirado não é apagado: fica em «Desenhos retirados».{1}\n\n',
   ' Un adulte les trouve aussi dans l’app Fichiers, dans le dossier Color.': ' Um adulto encontra-os também na app Ficheiros, na pasta Color.',
-  'Tu peux dessiner sur une image PNG ou JPEG. Son fond reste fixe. ': 'Podes desenhar sobre uma imagem PNG ou JPEG. O fundo dela não se mexe. ',
+  'Tu peux dessiner sur une image PNG ou JPEG. Son fond reste fixe. ': 'Podes desenhar sobre uma imagem PNG ou JPEG. Ela fica fixa por baixo. ',
   'Un calque caché reste dans le projet, mais pas dans les images exportées. ': 'Uma camada escondida continua no projeto, mas não nas imagens exportadas. ',
   'Color {0}': 'Color {0}',
   '{0} · licence MIT': '{0} · licença MIT',
@@ -621,9 +759,9 @@ const portugueseWords = <String, String>{
   'Pinceau': 'Pincel',
   'Choisis ta couleur et dessine librement. Annuler est là si tu changes d’idée !': 'Escolhe a tua cor e desenha à vontade. Anular está lá se mudares de ideias!',
   'Ligne': 'Linha',
-  'Glisse du début au bout de ta ligne, ou clique le début puis clique le bout. Maj aide à la garder droite.': 'Arrasta do princípio ao fim da tua linha, ou clica no princípio e depois no fim. Shift ajuda a mantê-la direita.',
+  'Glisse du début au bout de ta ligne, ou clique sur le début puis clique sur le bout. Maj aide à la garder droite.': 'Arrasta do princípio ao fim da tua linha, ou clica no princípio e depois no fim. Shift ajuda a mantê-la direita.',
   'Rectangle': 'Retângulo',
-  'Glisse pour créer un rectangle, ou clique un coin puis le coin d’en face. Avec la touche Maj, il devient un carré !': 'Arrasta para criares um retângulo, ou clica num canto e depois no canto oposto. Com a tecla Shift, torna-se um quadrado!',
+  'Glisse pour créer un rectangle, ou clique sur un coin puis clique sur celui d’en face. Avec la touche Maj, il devient un carré !': 'Arrasta para criares um retângulo, ou clica num canto e depois no canto oposto. Com a tecla Shift, torna-se um quadrado!',
   'Ovale': 'Oval',
   'Glisse pour créer un ovale, ou clique deux fois, en biais : il se place entre tes deux clics. Avec la touche Maj, il devient un cercle !': 'Arrasta para criares uma oval, ou clica duas vezes, na diagonal: fica entre os teus dois cliques. Com a tecla Shift, torna-se um círculo!',
   'Texte': 'Texto',
@@ -634,13 +772,13 @@ const portugueseWords = <String, String>{
   'Gomme': 'Borracha',
   'Frotte là où tu veux effacer : la gomme efface tout ce qui est peint là, sur tous les calques. Choisis sa taille près des couleurs. Annuler fait tout revenir.': 'Esfrega onde queres apagar: a borracha apaga tudo o que está pintado aí, em todas as camadas. Escolhe o tamanho dela perto das cores. Anular faz voltar tudo.',
   'Choisir': 'Escolher',
-  'Clique un élément, puis glisse pour le déplacer. Clique une couleur ou change l’épaisseur : il change aussitôt. Échap annule le déplacement.': 'Clica num elemento e arrasta-o para o moveres. Clica numa cor ou muda a espessura: ele muda logo. Esc anula o movimento.',
+  'Clique sur un élément, puis glisse pour le déplacer. Clique sur une couleur ou change l’épaisseur : il change aussitôt. Échap annule le déplacement.': 'Clica num elemento e arrasta-o para o moveres. Clica numa cor ou muda a espessura: ele muda logo. Esc anula o movimento.',
   'Magie': 'Magia',
   'Choisis une magie près des couleurs, puis glisse sur ta feuille : un arc-en-ciel, de l’herbe, des briques, des confettis, ou un miroir qui dessine deux fois !': 'Escolhe uma magia perto das cores e arrasta pela tua folha: um arco-íris, erva, tijolos, confetes, ou um espelho que desenha duas vezes!',
   'Formes': 'Formas',
   'Choisis une forme près des couleurs, puis glisse pour la dessiner : triangle, étoile, cœur, losange, hexagone ou flèche.': 'Escolhe uma forma perto das cores e arrasta para a desenhares: triângulo, estrela, coração, losango, hexágono ou seta.',
   'Aimant': 'Íman',
-  'Dessine une forme à main levée : quand tu lèves le doigt, elle devient toute droite. Un rond devient un cercle, une boîte un rectangle !': 'Desenha uma forma à mão livre: quando levantas o dedo, fica toda direita. Uma roda torna-se um círculo, uma caixa um retângulo!',
+  'Dessine une forme à main levée : quand tu lèves le doigt, elle devient toute droite. Un rond devient un cercle, une boîte un rectangle !': 'Desenha uma forma à mão livre: quando levantas o dedo, fica bem direita. Uma roda torta torna-se um círculo, uma caixa torta um retângulo!',
   'Choisis une forme près des couleurs : un rectangle, un ovale, un triangle, une étoile, un cœur… ou l’aimant, qui redresse ce que tu dessines.': 'Escolhe uma forma perto das cores: um retângulo, uma oval, um triângulo, uma estrela, um coração… ou o íman, que endireita o que desenhas.',
   'Arc-en-ciel': 'Arco-íris',
   'Herbe': 'Erva',
@@ -678,12 +816,12 @@ const portugueseWords = <String, String>{
   'Étoiles': 'Estrelas',
   'Cœurs': 'Corações',
   'Vagues': 'Ondas',
-  'Le doigt touche juste là où il vise : rien à régler.': 'O dedo toca mesmo onde aponta: não há nada para acertar.',
+  'Le doigt touche juste là où il vise : rien à régler.': 'O dedo toca mesmo onde aponta: não há nada para ajustar.',
   'C’est fait : les traits du doigt seront décalés de {0} et {1} points.': 'Já está: os traços do dedo serão deslocados {0} e {1} pontos.',
   'Touche le centre de la cible avec le doigt, comme pour dessiner ({0} sur {1}).': 'Toca no centro do alvo com o dedo, como para desenhar ({0} de {1}).',
-  'Aucun réglage': 'Nenhum acerto',
+  'Aucun réglage': 'Nenhum ajuste',
   'Recommencer': 'Recomeçar',
-  'Garder ce réglage': 'Guardar este acerto',
+  'Garder ce réglage': 'Guardar este ajuste',
   'Éloigner la feuille': 'Afastar a folha',
   'Rapprocher la feuille': 'Aproximar a folha',
   'Voir toute la feuille': 'Ver a folha toda',
@@ -856,7 +994,7 @@ const portugueseWords = <String, String>{
   'Le poisson-papillon': 'O peixe-borboleta',
   'Un poisson tout plat et très coloré, qui vit près des coraux.': 'Um peixe muito achatado e muito colorido, que vive perto dos corais.',
   'Le Soleil': 'O Sol',
-  'C’est une étoile : une énorme boule de gaz brûlant. Il nous donne la lumière et la chaleur.': 'É uma estrela: uma enorme bola de gás a arder. Dá-nos a luz e o calor.',
+  'C’est une étoile : une énorme boule de gaz brûlant. Il nous donne la lumière et la chaleur.': 'É uma estrela: uma enorme bola de gás muitíssimo quente. Dá-nos a luz e o calor.',
   'La Terre': 'A Terra',
   'Notre planète ! Le bleu, ce sont les océans : ils recouvrent presque les trois quarts de la Terre.': 'O nosso planeta! O azul são os oceanos: cobrem quase três quartos da Terra.',
   'La Lune': 'A Lua',
@@ -893,10 +1031,10 @@ const portugueseWords = <String, String>{
   'Le bouleau': 'A bétula',
   'On le reconnaît à son tronc blanc, taché de noir. Ses branches fines se balancent au moindre vent.': 'Reconhece-se pelo seu tronco branco, manchado de preto. Os seus ramos finos baloiçam ao mais leve vento.',
   'Le hêtre': 'A faia',
-  'Son écorce grise est toute lisse. Ses petits fruits s’appellent les faînes.': 'A sua casca cinzenta é muito lisa. Os seus pequenos frutos chamam-se frutos de faia.',
+  'Son écorce grise est toute lisse. Ses petits fruits s’appellent les faînes.': 'A sua casca cinzenta é muito lisa. Os seus pequenos frutos, de três lados, nascem dentro de uma casca com picos.',
   'L’écureuil': 'O esquilo',
   'Il grimpe aux arbres à toute vitesse et cache des provisions pour l’hiver.': 'Trepa às árvores a toda a velocidade e esconde provisões para o inverno.',
-  'L’amanite tue-mouches': 'O mata-moscas',
+  'L’amanite tue-mouches': 'A amanita-mata-moscas',
   'Très jolie avec son chapeau rouge à pois blancs, mais on n’y goûte pas : elle rend malade.': 'Um cogumelo muito bonito, com o seu chapéu vermelho às pintas brancas, mas não se prova: faz mal.',
   'Le coquelicot': 'A papoila',
   'Une fleur rouge aux pétales fins comme du papier de soie.': 'Uma flor vermelha com pétalas finas como papel de seda.',
@@ -904,7 +1042,7 @@ const portugueseWords = <String, String>{
   'Des pétales blancs autour d’un cœur jaune. Elle fleurit dans les prés, du printemps à l’été.': 'Pétalas brancas à volta de um coração amarelo. Floresce nos prados, da primavera ao verão.',
   'Le hérisson': 'O ouriço',
   'Quand il a peur, il se roule en boule sous ses piquants. Il sort surtout la nuit.': 'Quando tem medo, enrola-se numa bola debaixo dos seus picos. Sai sobretudo à noite.',
-  'La jacinthe des bois': 'O jacinto silvestre',
+  'La jacinthe des bois': 'O jacinto-silvestre',
   'Au printemps, ses clochettes bleues couvrent le sol de certaines forêts.': 'Na primavera, as suas campainhas azuis cobrem o chão de algumas florestas.',
   'Le rouge-gorge': 'O pisco',
   'Un petit oiseau curieux à la poitrine orange, qui chante même en hiver.': 'Um passarinho curioso de peito cor de laranja, que canta até no inverno.',
@@ -937,7 +1075,7 @@ const portugueseWords = <String, String>{
   'L’épouvantail': 'O espantalho',
   'Un bonhomme de paille planté dans le champ pour faire peur aux oiseaux gourmands.': 'Um boneco de palha plantado no campo para assustar os pássaros gulosos.',
   'Le canard': 'O pato',
-  'Ses pattes palmées lui servent de rames pour nager sur la mare.': 'As suas patas com membranas servem-lhe de remos para nadar no charco.',
+  'Ses pattes palmées lui servent de rames pour nager sur la mare.': 'As suas patas com membranas servem-lhe de remos para nadar no lago.',
   'L’hirondelle': 'A andorinha',
   'Elle arrive au printemps et repart en automne vers les pays chauds.': 'Chega na primavera e parte no outono para os países quentes.',
   'La montagne': 'A montanha',
@@ -1026,7 +1164,7 @@ const portugueseWords = <String, String>{
   'Façon de remplir': 'Maneira de preencher',
   'Sorte de forme': 'Tipo de forma',
   'Rien à choisir pour cet outil': 'Nada para escolher nesta ferramenta',
-  'Rien à régler pour cet outil': 'Nada para regular nesta ferramenta',
+  'Rien à régler pour cet outil': 'Nada para ajustar nesta ferramenta',
   'Nouveau, ouvrir, exporter, imprimer, aide, options': 'Novo, abrir, exportar, imprimir, ajuda, opções',
   'Taille du tampon': 'Tamanho do carimbo',
   'Taille du texte': 'Tamanho do texto',
@@ -1047,7 +1185,7 @@ const portugueseWords = <String, String>{
   'Clique là où ils commencent.': 'Clica onde elas começam.',
   'Pose-le sur ta feuille.': 'Põe-no na tua folha.',
   'De la couleur partout.': 'Cor por todo o lado.',
-  'Clique une zone pour la remplir.': 'Clica numa zona para a preencheres.',
+  'Clique sur une zone pour la remplir.': 'Clica numa zona para a preencheres.',
   'On efface.': 'Vamos apagar.',
   'Frotte là où tu veux effacer.': 'Esfrega onde queres apagar.',
   'Choisis un élément.': 'Escolhe um elemento.',
@@ -1080,7 +1218,7 @@ const portugueseWords = <String, String>{
   'Violet très foncé': 'Violeta muito escuro',
   'Rose très clair': 'Rosa muito claro',
   'Rose vif': 'Rosa-vivo',
-  'Teint clair': 'Tom de pele claro',
+  'Teint clair': 'Pele clara',
   'Caramel': 'Caramelo',
   'Marron foncé': 'Castanho-escuro',
   'Gris très clair': 'Cinzento muito claro',
@@ -1094,7 +1232,7 @@ const portugueseWords = <String, String>{
   'Les outils': 'As ferramentas',
   'Les couleurs': 'As cores',
   'Choisir un tampon': 'Escolher um carimbo',
-  'Champ de couleurs : touche une couleur pour la prendre. « Mélanger » la règle avec le clavier.': 'Campo de cores: toca numa cor para a apanhares. «Misturar» regula-a com o teclado.',
+  'Champ de couleurs : touche une couleur pour la prendre. « Mélanger » la règle avec le clavier.': 'Campo de cores: toca numa cor para a apanhares. «Misturar» ajusta-a com o teclado.',
   'Couleur récente : {0}': 'Cor recente: {0}',
   'Éloigner': 'Afastar',
   'Rapprocher': 'Aproximar',
