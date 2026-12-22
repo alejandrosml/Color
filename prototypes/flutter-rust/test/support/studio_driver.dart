@@ -150,6 +150,8 @@ class StudioDriver {
     'importImage',
     'exportImage',
     'printDrawing',
+    'drawingIdea',
+    'drawingToPage',
     'replayDrawing',
     'layersButton',
     'fitPage',
@@ -250,6 +252,8 @@ class StudioDriver {
   /// What the studio says of the drawing, on the button « Mon dessin ».
   String get _pebbleCaption =>
       tester.widget<GaletButton>(find.byKey(const Key('myDrawing'))).label;
+
+  String get caption => _pebbleCaption;
 
   void expectCount(int count) {
     final said = count <= 1 ? '$count élément · ' : '$count éléments · ';
@@ -391,6 +395,8 @@ const _inMyDrawing = {
   'importImage',
   'exportImage',
   'printDrawing',
+  'drawingIdea',
+  'drawingToPage',
   'showHelp',
   'openOptions',
   'aboutColor',

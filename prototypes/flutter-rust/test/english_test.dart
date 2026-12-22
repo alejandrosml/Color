@@ -6,12 +6,14 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:edupaint_flutter_study/drawing_ideas.dart';
 import 'package:edupaint_flutter_study/color_palette.dart';
 import 'package:edupaint_flutter_study/decor_motion.dart';
 import 'package:edupaint_flutter_study/english.dart';
 import 'package:edupaint_flutter_study/galets.dart';
 import 'package:edupaint_flutter_study/language.dart';
 import 'package:edupaint_flutter_study/new_sheet_dialog.dart';
+import 'package:edupaint_flutter_study/sheet_paper.dart';
 import 'package:edupaint_flutter_study/platform_words.dart';
 import 'package:edupaint_flutter_study/size_choice.dart';
 import 'package:edupaint_flutter_study/stamp_catalog.dart';
@@ -87,7 +89,11 @@ Set<String> frenchOfValues() => {
   for (final pour in PourKind.values) pour.frenchLabel,
   for (final size in ObjectSize.values) size.frenchLabel,
   for (final shape in NewSheetShape.values) shape.frenchLabel,
+  for (final paper in SheetPaper.values) paper.frenchLabel,
   for (final level in InterfaceLevel.values) level.frenchLabel,
+  // What « Une idée ? » draws by lot (Color 1.5).
+  for (final part in [...ideaSubjects, ...ideaTwists, ...ideaMoments])
+    part.french,
   // The ways to lead Color without pressing nor touching (Color 1.5).
   for (final time in DwellTime.values) time.frenchLabel,
   for (final mode in SwitchMode.values) mode.frenchLabel,

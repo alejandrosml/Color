@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
+import 'pot_motifs.dart';
 import 'rust_document.dart';
 import 'stamp_catalog.dart';
 import 'text_layout.dart';
@@ -87,6 +88,8 @@ Paint insidePaint(StrokeData data, Rect box) {
     ..isAntiAlias = true;
   final look = data.look;
   if (!look.hasGradient || box.width == 0 || box.height == 0) return paint;
+  // A pattern is painted on this ground: see RenderedElement.
+  if (look.gradient.motif != null) return paint;
   final colours = _gradientColours(data.fillRgb!, look.gradientRgb);
   final stops = [
     for (var i = 0; i < gradientStops; i++) i / (gradientStops - 1),
@@ -542,9 +545,28 @@ final class RenderedElement {
     }
     final path = _path!;
     final fill = _fill;
-    if (fill != null) canvas.drawPath(path, fill);
+    if (fill != null) _paintInside(canvas, path, fill);
     canvas.drawPath(path, _stroke!);
   }
+
+  void _paintInside(Canvas canvas, Path path, Paint fill) {
+    canvas.drawPath(path, fill);
+    final motif = _motif;
+    if (motif == null) return;
+    canvas.save();
+    canvas.clipPath(path);
+    canvas.drawPath(motif, _motifPaint);
+    canvas.restore();
+  }
+
+  /// The pattern of its inside (Color 1.5), made once, on the first paint.
+  late final Path? _motif = switch (data.look.gradient.motif) {
+    final motif? when data.fillRgb != null => motifOver(motif, controlBounds),
+    _ => null,
+  };
+  late final Paint _motifPaint = Paint()
+    ..color = Color(0xff000000 | data.look.gradientRgb)
+    ..isAntiAlias = true;
 
   /// The share of its time that a filled shape spends on its outline; its
   /// inside appears during the rest.

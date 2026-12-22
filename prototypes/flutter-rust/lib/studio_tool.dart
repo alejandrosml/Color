@@ -196,7 +196,15 @@ enum Magic {
 
   /// Each stroke drawn twice, the second one in the mirror of the middle of
   /// the sheet.
-  mirror('Miroir');
+  mirror('Miroir'),
+
+  /// Each stroke repeated around the middle of the sheet (Color 1.5,
+  /// symmetry.dart): six petals and their mirrors, or eight turns.
+  rosette('Rosace'),
+  swirl('Tourbillon');
+
+  /// Whether the brush draws, as many times as the magic says.
+  bool get repeats => this == mirror || this == rosette || this == swirl;
 
   const Magic(this.frenchLabel);
   final String frenchLabel;

@@ -17,11 +17,11 @@ fn text(pointer: *mut c_char) -> String {
 
 #[test]
 fn every_core_serves_the_pictures_and_the_pages() {
-    assert_eq!(ep_art_count(), 44);
+    assert_eq!(ep_art_count(), 46);
     let art = text(ep_art_catalog());
     assert_eq!(
         art.lines().filter(|line| line.starts_with("P ")).count(),
-        44
+        46
     );
     assert!(art.is_ascii() && art.ends_with("X\n"));
     let count = ep_page_count();

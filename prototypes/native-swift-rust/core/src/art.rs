@@ -62,6 +62,7 @@ static INTERFACE: &[(&str, &str)] = &[
     ("annuler", include_str!("../art/interface/annuler.svg")),
     ("calques", include_str!("../art/interface/calques.svg")),
     ("choisir", include_str!("../art/interface/choisir.svg")),
+    ("coloriage", include_str!("../art/interface/coloriage.svg")),
     ("deplacer", include_str!("../art/interface/deplacer.svg")),
     ("en-grand", include_str!("../art/interface/en-grand.svg")),
     (
@@ -73,6 +74,7 @@ static INTERFACE: &[(&str, &str)] = &[
     ("formes", include_str!("../art/interface/formes.svg")),
     ("galerie", include_str!("../art/interface/galerie.svg")),
     ("gomme", include_str!("../art/interface/gomme.svg")),
+    ("idee", include_str!("../art/interface/idee.svg")),
     ("imprimer", include_str!("../art/interface/imprimer.svg")),
     ("ligne", include_str!("../art/interface/ligne.svg")),
     ("logo", include_str!("../art/interface/logo.svg")),

@@ -80,6 +80,8 @@ void main() {
       EduArt.allTools,
       EduArt.pipette,
       EduArt.palette,
+      EduArt.idea,
+      EduArt.toPage,
     };
     for (final art in EduArt.values) {
       expect(catalogue!.keys, contains(art.svgKey), reason: art.name);

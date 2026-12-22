@@ -73,7 +73,8 @@ class ReplayScene {
   /// the sheet from the first frame (see [fixedCount]). Its zones that the
   /// paint pot coloured come next, in the order of their indices: white from
   /// the first frame, they take their colour in turn (see
-  /// [recolouredCount]) before the other elements are revealed.
+  /// [recolouredCount]) before the other elements are revealed. Those of its
+  /// [lineLayers] are its lines: whatever their colour, no pot gave it.
   factory ReplayScene.fromDocumentOrder({
     required List<RenderedElement> all,
     required List<int> paintOrder,
@@ -82,12 +83,16 @@ class ReplayScene {
     required int paperRgb,
     required ui.Image? background,
     Set<int> fixedLayers = const {},
+    Set<int> lineLayers = const {},
   }) {
     final rankOf = List<int>.filled(all.length, -1);
     final elements = <RenderedElement>[];
     final paintRank = <int>[];
     bool onPage(int index) => fixedLayers.contains(all[index].data.layer);
-    bool coloured(int index) => onPage(index) && all[index].data.colouredInside;
+    bool coloured(int index) =>
+        onPage(index) &&
+        !lineLayers.contains(all[index].data.layer) &&
+        all[index].data.colouredInside;
     for (var rank = 0; rank < paintOrder.length; rank++) {
       final index = paintOrder[rank];
       if (index < 0 || index >= all.length || rankOf[index] != -1) {

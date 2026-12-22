@@ -6,6 +6,8 @@
 //! by project v4. An image background, when present, is painted over it.
 use super::*;
 
+mod patterns;
+
 /// Colour of the sheet, 24-bit RGB; `u32::MAX` for NULL.
 ///
 /// # Safety
