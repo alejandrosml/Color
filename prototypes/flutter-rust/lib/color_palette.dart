@@ -119,7 +119,9 @@ String paintColorName(int rgb) {
   }
   final hueName = _hueName(hsv.hue);
   // « Rouge foncé », but « Dark red ».
-  final within = inEnglish ? hueName.toLowerCase() : hueName;
+  final within = appLanguage.value == AppLanguage.english
+      ? hueName.toLowerCase()
+      : hueName;
   return hsv.value < .48
       ? trf('{0} foncé', [within])
       : hsv.saturation < .45

@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:edupaint_flutter_study/french.dart';
 import 'package:edupaint_flutter_study/gallery_dialog.dart';
+import 'package:edupaint_flutter_study/language.dart';
 import 'package:edupaint_flutter_study/gallery_storage.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
@@ -111,6 +112,54 @@ void main() {
       expect(cardTitle('  .edupaint'), '  .edupaint');
     },
   );
+
+  test('the moments, the months and the plurals in each language', () {
+    final now = DateTime(2026, 10, 3, 16, 30);
+    try {
+      for (final (language, moments, month, counts) in [
+        (
+          AppLanguage.english,
+          ['today at 14:05', 'yesterday at 1:30', 'on 1 October at 8:00'],
+          'December 2026',
+          ['0 elements', '1 element', '2 elements'],
+        ),
+        (
+          AppLanguage.spanish,
+          ['hoy a las 14:05', 'ayer a la 1:30', 'el 1 de octubre a las 8:00'],
+          'Diciembre de 2026',
+          ['0 elementos', '1 elemento', '2 elementos'],
+        ),
+        (
+          AppLanguage.portuguese,
+          ['hoje às 14:05', 'ontem à 1:30', 'a 1 de outubro às 8:00'],
+          'Dezembro de 2026',
+          ['0 elementos', '1 elemento', '2 elementos'],
+        ),
+      ]) {
+        appLanguage.value = language;
+        expect([
+          for (final moment in [
+            DateTime(2026, 10, 3, 14, 5),
+            DateTime(2026, 10, 2, 1, 30),
+            DateTime(2026, 10, 1, 8),
+          ])
+            savedMoment(moment, now: now).replaceAll('\u00a0', ' '),
+        ], moments);
+        expect(monthName(DateTime(2026, 12, 5)), month);
+        expect([0, 1, 2].map(elementCount), counts);
+      }
+      appLanguage.value = AppLanguage.spanish;
+      expect(
+        savedMoment(
+          DateTime(2025, 5, 3, 9, 15),
+          now: now,
+        ).replaceAll('\u00a0', ' '),
+        'el 3 de mayo de 2025 a las 9:15',
+      );
+    } finally {
+      appLanguage.value = AppLanguage.french;
+    }
+  });
 
   test('the moment of a save is said as a child would say it', () {
     final now = DateTime(2026, 10, 3, 16, 30);

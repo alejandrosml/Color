@@ -1,18 +1,25 @@
 // SPDX-License-Identifier: MIT
 // The language of the interface (Color 1.1): French, in which Color is
-// written, or English. Every sentence of the interface is written in French
-// in the code, and `tr` gives it in the language of the interface: in
-// English, from the table of english.dart. A sentence missing from the table
-// stays in French, which a test forbids.
+// written, English, Spanish or Portuguese (Color 1.5). Every sentence of the
+// interface is written in French in the code, and `tr` gives it in the
+// language of the interface, from the table of that language: english.dart,
+// spanish.dart, portuguese.dart. A sentence missing from a table stays in
+// French, which a test forbids. What is more than a sentence — a plural, a
+// date, a whole page — is chosen by `inLanguage`, which asks for each
+// language: none can be forgotten.
 import 'dart:ui' show Locale, PlatformDispatcher;
 
 import 'package:flutter/foundation.dart';
 
 import 'english.dart';
+import 'portuguese.dart';
+import 'spanish.dart';
 
 enum AppLanguage {
   french('fr'),
-  english('en');
+  english('en'),
+  spanish('es'),
+  portuguese('pt');
 
   const AppLanguage(this.code);
 
@@ -27,7 +34,9 @@ enum AppLanguage {
 enum LanguageChoice {
   device('appareil'),
   french('fr'),
-  english('en');
+  english('en'),
+  spanish('es'),
+  portuguese('pt');
 
   const LanguageChoice(this.key);
 
@@ -64,20 +73,40 @@ AppLanguage languageOf(LanguageChoice choice) => switch (choice) {
   LanguageChoice.device => deviceLanguage(),
   LanguageChoice.french => AppLanguage.french,
   LanguageChoice.english => AppLanguage.english,
+  LanguageChoice.spanish => AppLanguage.spanish,
+  LanguageChoice.portuguese => AppLanguage.portuguese,
 };
 
 /// The language of the interface: the studio sets it from the options, and
 /// rebuilds what it shows when it changes.
 final appLanguage = ValueNotifier<AppLanguage>(AppLanguage.french);
 
-bool get inEnglish => appLanguage.value == AppLanguage.english;
+/// What is said in the language of the interface, one of these.
+T inLanguage<T>({
+  required T french,
+  required T english,
+  required T spanish,
+  required T portuguese,
+}) => switch (appLanguage.value) {
+  AppLanguage.french => french,
+  AppLanguage.english => english,
+  AppLanguage.spanish => spanish,
+  AppLanguage.portuguese => portuguese,
+};
+
+/// The sentences of [language] by those of the code; none for the French.
+Map<String, String> wordsOf(AppLanguage language) => switch (language) {
+  AppLanguage.french => const {},
+  AppLanguage.english => englishWords,
+  AppLanguage.spanish => spanishWords,
+  AppLanguage.portuguese => portugueseWords,
+};
 
 /// [french] in the language of the interface.
-String tr(String french) =>
-    inEnglish ? (englishWords[french] ?? french) : french;
+String tr(String french) => wordsOf(appLanguage.value)[french] ?? french;
 
 /// [french] in the language of the interface, its {0}, {1}… replaced by
-/// [values] in their order, in either language.
+/// [values] in their order, in every language.
 String trf(String french, List<Object?> values) => tr(
   french,
 ).replaceAllMapped(_placeholder, (match) => '${values[int.parse(match[1]!)]}');

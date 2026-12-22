@@ -66,12 +66,17 @@ class UniverseDialog extends StatelessWidget {
   /// The size of the picture of a card.
   static const picture = Size(232, 150);
 
-  /// Three cards in a row; the list scrolls.
-  static const perRow = 3;
+  /// Three cards in a row, two in the smallest window; the list scrolls.
+  static int perRowIn(double width) =>
+      ((width - 2 * (16 + 24) + 14) / (picture.width + 4 + 14)).floor().clamp(
+        1,
+        3,
+      );
 
   @override
   Widget build(BuildContext context) {
     final universes = catalog.universes;
+    final perRow = perRowIn(MediaQuery.sizeOf(context).width);
     // A place for « Regarder » on every card as soon as one has it: the
     // cards of a row keep the same height.
     final watched =

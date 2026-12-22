@@ -403,6 +403,8 @@ class _OptionsDialogState extends State<OptionsDialog> {
                       // Each language named in itself.
                       LanguageChoice.french => 'Français',
                       LanguageChoice.english => 'English',
+                      LanguageChoice.spanish => 'Español',
+                      LanguageChoice.portuguese => 'Português',
                     }),
                     labelStyle: const TextStyle(fontSize: 15),
                     padding: const EdgeInsets.symmetric(

@@ -57,7 +57,7 @@ func expect(_ description: String, _ done: Bool) {
   count += 1
   print("PASS \\(description)")
 }
-let film = EduPaintFilm()
+private let film = EduPaintFilm()
 func ask(_ method: String, _ arguments: Any? = nil) -> Bool? {
   var answer: Any?
   var answered = false
@@ -127,7 +127,7 @@ func near(_ seen: [Int], _ wanted: [Int]) -> Bool { zip(seen, wanted).allSatisfy
 expect("its colours are those of the pictures", colours.count == 3 && near(colours[0], [232, 61, 72])
   && near(colours[1], [255, 255, 255]) && near(colours[2], [77, 178, 102]))
 
-let voice = EduPaintVoice()
+private let voice = EduPaintVoice()
 func speak(_ method: String, _ arguments: Any? = nil) -> Bool? {
   var answer: Any?
   voice.answer(FlutterMethodCall(method, arguments)) { answer = $0 }

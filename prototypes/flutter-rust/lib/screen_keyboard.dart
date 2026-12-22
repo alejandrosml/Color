@@ -49,12 +49,20 @@ class _ScreenKeyboardState extends State<ScreenKeyboard> {
   // An English keyboard in English (Color 1.1), with the same three rows of
   // ten keys.
   static const _englishLetters = ['qwertyuiop', 'asdfghjkl’', 'zxcvbnm-.,'];
-  // The letters of French first, then those of first names from elsewhere.
+  // A Spanish one, with its ñ, and a Portuguese one, with its ç.
+  static const _spanishLetters = ['qwertyuiop', 'asdfghjklñ', 'zxcvbnm-.,'];
+  static const _portugueseLetters = ['qwertyuiop', 'asdfghjklç', 'zxcvbnm-.,'];
+  // The letters of the language first, then those of first names from
+  // elsewhere.
   static const _accents = ['éèêëàâùûüç', 'îïôöœæÿ«»…', 'áíóúñãõäìò'];
+  static const _spanishAccents = ['áéíóúüñç«»', 'àèìòùâêîôû', 'ãõäëïöœæ…’'];
+  static const _portugueseAccents = ['áàâãéêíóôõ', 'úüçñèìòù«»', 'äëïöîûœæ…’'];
   static const _signs = ['1234567890', '?!:;()+=♥★', '-×÷<>€%"/@'];
   // British, as the English of Color is: the pound where French has the
   // euro.
   static const _englishSigns = ['1234567890', '?!:;()+=♥★', '-×÷<>£%"/@'];
+  // The marks that open a question and a joy.
+  static const _spanishSigns = ['1234567890', '¿?¡!:;()+=', '♥★-×÷€%"/@'];
 
   var _page = _Page.letters;
   // Capitals for the next letter only, as on a telephone.
@@ -166,9 +174,12 @@ class _ScreenKeyboardState extends State<ScreenKeyboard> {
           _key(
             key: Key('key-${_shown(String.fromCharCode(rune))}'),
             spoken:
-                (inEnglish ? _englishNames : _spokenNames)[String.fromCharCode(
-                  rune,
-                )] ??
+                inLanguage(
+                  french: _spokenNames,
+                  english: _englishNames,
+                  spanish: _spanishNames,
+                  portuguese: _portugueseNames,
+                )[String.fromCharCode(rune)] ??
                 _shown(String.fromCharCode(rune)),
             onPressed: () => _type(_shown(String.fromCharCode(rune))),
             // In the letters of the sheet: the key shows what it will write,
@@ -242,6 +253,64 @@ class _ScreenKeyboardState extends State<ScreenKeyboard> {
     '@': 'at sign',
   };
 
+  static const _spanishNames = {
+    '’': 'apóstrofo',
+    '-': 'guion',
+    '.': 'punto',
+    ',': 'coma',
+    '¿': 'abre interrogación',
+    '?': 'cierra interrogación',
+    '¡': 'abre exclamación',
+    '!': 'cierra exclamación',
+    ':': 'dos puntos',
+    ';': 'punto y coma',
+    '(': 'abre paréntesis',
+    ')': 'cierra paréntesis',
+    '+': 'más',
+    '=': 'igual',
+    '♥': 'corazón',
+    '★': 'estrella',
+    '«': 'abre comillas',
+    '»': 'cierra comillas',
+    '…': 'puntos suspensivos',
+    '×': 'multiplicado por',
+    '÷': 'dividido entre',
+    '€': 'euro',
+    '%': 'por ciento',
+    '"': 'comillas rectas',
+    '/': 'barra',
+    '@': 'arroba',
+  };
+
+  static const _portugueseNames = {
+    '’': 'apóstrofo',
+    '-': 'hífen',
+    '.': 'ponto',
+    ',': 'vírgula',
+    '?': 'ponto de interrogação',
+    '!': 'ponto de exclamação',
+    ':': 'dois pontos',
+    ';': 'ponto e vírgula',
+    '(': 'abrir parênteses',
+    ')': 'fechar parênteses',
+    '+': 'mais',
+    '=': 'igual',
+    '♥': 'coração',
+    '★': 'estrela',
+    '«': 'abrir aspas',
+    '»': 'fechar aspas',
+    '…': 'reticências',
+    '×': 'vezes',
+    '÷': 'a dividir por',
+    '<': 'menor que',
+    '>': 'maior que',
+    '€': 'euro',
+    '%': 'por cento',
+    '"': 'aspas direitas',
+    '/': 'barra',
+    '@': 'arroba',
+  };
+
   Widget _pageKey(_Page page, String label, String spoken) => _key(
     key: Key('keys-${page.name}'),
     spoken: spoken,
@@ -265,9 +334,24 @@ class _ScreenKeyboardState extends State<ScreenKeyboard> {
           mainAxisSize: MainAxisSize.min,
           children: [
             for (final row in switch (_page) {
-              _Page.letters => inEnglish ? _englishLetters : _letters,
-              _Page.accents => _accents,
-              _Page.signs => inEnglish ? _englishSigns : _signs,
+              _Page.letters => inLanguage(
+                french: _letters,
+                english: _englishLetters,
+                spanish: _spanishLetters,
+                portuguese: _portugueseLetters,
+              ),
+              _Page.accents => inLanguage(
+                french: _accents,
+                english: _accents,
+                spanish: _spanishAccents,
+                portuguese: _portugueseAccents,
+              ),
+              _Page.signs => inLanguage(
+                french: _signs,
+                english: _englishSigns,
+                spanish: _spanishSigns,
+                portuguese: _signs,
+              ),
             })
               _row(row),
             Row(
