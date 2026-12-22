@@ -279,7 +279,7 @@ void main() {
     await mouse.moveTo(at);
     await tester.pump();
     final twice = hint.preview as DotPreview;
-    expect(twice.mirrored, isTrue);
+    expect(twice.copies, hasLength(1));
     expect(twice.hollow, isFalse);
 
     // The hand that moves the sheet has the pointer of the system.

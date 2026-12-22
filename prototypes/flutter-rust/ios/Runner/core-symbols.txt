@@ -23,10 +23,12 @@ _ep_document_free
 _ep_document_from_background_png
 _ep_document_from_damaged_project
 _ep_document_from_page
+_ep_document_from_picture
 _ep_document_from_project
 _ep_document_height
 _ep_document_load_project
 _ep_document_new
+_ep_document_on_paper
 _ep_document_width
 _ep_duplicate_object
 _ep_erase

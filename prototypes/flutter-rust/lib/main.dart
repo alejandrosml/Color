@@ -83,8 +83,11 @@ import 'universe.dart';
 import 'universe_dialog.dart';
 import 'galets.dart';
 import 'hands_free.dart';
+import 'drawing_ideas.dart';
+import 'drawing_to_page.dart';
 import 'image_choice.dart';
 import 'studio_theme.dart';
+import 'symmetry.dart';
 
 part 'studio_documents.dart';
 part 'studio_galets.dart';
@@ -536,6 +539,11 @@ abstract class _StudioCore extends _StudioDocuments
   int _previousColor = 0xffffff;
   late final _seeds = debugMarkSeeds?.call() ?? math.Random();
 
+  /// The idea of « Une idée ? » that the child kept, and how many times the
+  /// drawing was saved by then (drawing_ideas.dart).
+  DrawingIdea? _keptIdea;
+  int _ideaSaves = 0;
+
   /// What a trait of the current tool is drawn with.
   BrushTool get _strokeTool => switch (_tool) {
     StudioTool.brush => _brushTool,
@@ -544,7 +552,7 @@ abstract class _StudioCore extends _StudioDocuments
       Magic.grass => BrushTool.grass,
       Magic.bricks => BrushTool.bricks,
       Magic.confetti => BrushTool.confetti,
-      Magic.mirror => BrushTool.round,
+      Magic.mirror || Magic.rosette || Magic.swirl => BrushTool.round,
     },
     _ => BrushTool.round,
   };
@@ -1652,18 +1660,19 @@ abstract class _StudioCore extends _StudioDocuments
         }
       }
       final look = fills
-          ? _pourKind.lookOf(object.look, _previousColor)
+          ? _pourKind.lookOf(object.look, _color, _previousColor)
           : object.look;
+      final inside = _pourKind.fillOf(_color);
       if (look == object.look) {
         document.setObjectStyle(
           target,
           rgb: fills ? object.rgb : _color,
           width: object.width,
-          fillRgb: fills ? _color : null,
+          fillRgb: fills ? inside : null,
         );
       } else {
         // A gradient, or one taken away: the inside and its look together.
-        document.setObjectPaint(target, fillRgb: _color, look: look);
+        document.setObjectPaint(target, fillRgb: inside, look: look);
       }
     } catch (error) {
       _error(error);
@@ -1696,7 +1705,7 @@ abstract class _StudioCore extends _StudioDocuments
             for (final index in document.paintOrder)
               if (!poured.contains(index) &&
                   (!document.isLockedObject(index) ||
-                      document.strokes[index].fillRgb != null))
+                      document.isPageZone(index)))
                 index,
           ];
     // The pot touches what is seen under the pointer, then the frame around
@@ -1768,10 +1777,10 @@ abstract class _StudioCore extends _StudioDocuments
       document.addObject(
         VectorKind.contour,
         points,
-        rgb: _color,
+        rgb: _pourKind.fillOf(_color),
         width: _zoneOutline,
-        fillRgb: _color,
-        look: _pourKind.lookOf(ObjectLook.pouredZone, _previousColor),
+        fillRgb: _pourKind.fillOf(_color),
+        look: _pourKind.lookOf(ObjectLook.pouredZone, _color, _previousColor),
         rings: rings.length > 1 ? rings : null,
         quant: 4,
         bottom: paper.above == null,
@@ -1808,11 +1817,12 @@ abstract class _StudioCore extends _StudioDocuments
           );
     final ink = [
       for (final index in document.paintOrder)
-        if (!poured.contains(index)) index,
+        if (!poured.contains(index) && !document.isPaperPattern(index)) index,
     ];
     // A colouring page draws its zones itself: beside them is the sheet, as
-    // in Color 1.0.
-    if (ink.isEmpty || document.lockedLayers.isNotEmpty) {
+    // in Color 1.0. One made of a drawing (Color 1.5) has its lines only: the
+    // pot finds what they close, as in any drawing.
+    if (ink.isEmpty || document.hasPageZones) {
       return _PotPaper.over(under);
     }
     return _potZoneAt(point, viewScale, poured, under, ink);
@@ -1968,7 +1978,7 @@ abstract class _StudioCore extends _StudioDocuments
     final before = document.undoCount;
     try {
       if (zone == null) {
-        if (_pourKind == PourKind.plain || document.lockedLayers.isNotEmpty) {
+        if (_pourKind == PourKind.plain || document.hasPageZones) {
           document.setPaperColor(_color);
         } else {
           final (w, h) = (
@@ -1983,26 +1993,31 @@ abstract class _StudioCore extends _StudioDocuments
               DocumentPoint(w, h),
               DocumentPoint(0, h),
             ],
-            rgb: _color,
+            rgb: _pourKind.fillOf(_color),
             width: _zoneOutline,
-            fillRgb: _color,
-            look: _pourKind.lookOf(ObjectLook.pouredZone, _previousColor),
+            fillRgb: _pourKind.fillOf(_color),
+            look: _pourKind.lookOf(
+              ObjectLook.pouredZone,
+              _color,
+              _previousColor,
+            ),
             quant: 4,
             bottom: true,
           );
         }
       } else {
         final object = document.strokes[zone];
-        final look = _pourKind.lookOf(object.look, _previousColor);
+        final look = _pourKind.lookOf(object.look, _color, _previousColor);
+        final inside = _pourKind.fillOf(_color);
         if (look == object.look) {
           document.setObjectStyle(
             zone,
-            rgb: _color,
+            rgb: inside,
             width: object.width,
-            fillRgb: _color,
+            fillRgb: inside,
           );
         } else {
-          document.setObjectPaint(zone, fillRgb: _color, look: look);
+          document.setObjectPaint(zone, fillRgb: inside, look: look);
         }
       }
     } catch (error) {
@@ -2027,7 +2042,7 @@ abstract class _StudioCore extends _StudioDocuments
     final zones = <int>[];
     for (final index in document.paintOrder) {
       if (!document.isLockedObject(index)) continue;
-      (strokes[index].fillRgb == null ? lines : zones).add(index);
+      (document.isPageZone(index) ? zones : lines).add(index);
     }
     if (lines.isEmpty || zones.isEmpty) return null;
     final line = _objectAt(
@@ -2127,6 +2142,22 @@ abstract class _StudioCore extends _StudioDocuments
       if (rgb != _color) _previousColor = _color;
       _color = rgb;
     }
+  }
+
+  /// A new sheet on which the colour in hand could not be seen — a blue as
+  /// dark as a black paper, white on white — puts one that shows in hand.
+  @override
+  void _seenOnPaper() {
+    Color of(int rgb) => Color(0xff000000 | rgb);
+    final paper = of(_document!.paperRgb);
+    double seen(int rgb) => StudioLook.contrast(of(rgb), paper);
+    if (seen(_color) >= 1.6) return;
+    final shown = [
+      for (final colour in galetColours)
+        if (seen(colour.rgb) >= 3) colour.rgb,
+    ];
+    if (shown.isEmpty) return;
+    setState(() => _chooseColor(shown.last));
   }
 
   static const _growFactor = 1.25;
@@ -2394,9 +2425,16 @@ abstract class _StudioCore extends _StudioDocuments
       opacity: tool == BrushTool.felt ? markerAlpha / 255 : 1,
       // The rainbow and the confetti have colours of their own.
       hollow: tool == BrushTool.rainbow || tool == BrushTool.confetti,
-      mirrored: _tool == StudioTool.magic && _magic == Magic.mirror,
+      copies: _tool == StudioTool.magic ? _copies : const [],
     );
   }
+
+  /// The other places where the magic in hand draws the same trait.
+  List<SymmetryCopy> get _copies => symmetryOf(
+    _magic,
+    _document!.width.toDouble(),
+    _document!.height.toDouble(),
+  );
 
   // The stroke where the first letter of a text begun at [anchor] would be
   // written, at the size chosen last: the top of its first line, kept on
@@ -2783,9 +2821,7 @@ abstract class _StudioCore extends _StudioDocuments
         final tool = _strokeTool;
         _drafting.tool = tool;
         _drafting.seed = tool.scatters ? 1 + _seeds.nextInt(1 << 30) : 0;
-        if (_tool == StudioTool.magic && _magic == Magic.mirror) {
-          _drafting.mirrorWidth = _document!.width.toDouble();
-        }
+        if (_tool == StudioTool.magic) _drafting.copies = _copies;
         // The magnet straightens what is drawn: no pressure to keep.
         final pressure = _tool == StudioTool.magnet ? null : _pressureOf(event);
         if (pressure != null) _drafting.pressures = [pressure];
@@ -3402,8 +3438,8 @@ abstract class _StudioCore extends _StudioDocuments
   }
 
   // A finished trait becomes what its tool makes of it: a trait painted as
-  // a line, its marks (a tool of 1.1, a stylus), the same in the mirror of
-  // the middle of the sheet, or, with the magnet, the shape it draws.
+  // a line, its marks (a tool of 1.1, a stylus), the same wherever a magic
+  // repeats it, or, with the magnet, the shape it draws.
   void _addTrait(List<DocumentPoint> points, List<int>? pressures) {
     final document = _document!;
     final drawn = _drafting;
@@ -3420,8 +3456,7 @@ abstract class _StudioCore extends _StudioDocuments
     final marked = drawn.tool.paintsMarks || pressures != null;
     final kept = marked ? points : _simplified(points);
     final pressed = pressures == null ? null : Uint8List.fromList(pressures);
-    final mirror = drawn.mirrorWidth;
-    if (mirror == null && look.isPlain && pressed == null) {
+    if (drawn.copies.isEmpty && look.isPlain && pressed == null) {
       document.addStroke(kept, rgb: _draftColor, width: _draftWidth);
       return;
     }
@@ -3434,10 +3469,13 @@ abstract class _StudioCore extends _StudioDocuments
         look: look,
         pressures: pressed,
       ),
-      if (mirror != null)
+      for (final copy in drawn.copies)
         NewObject(
           VectorKind.stroke,
-          [for (final p in kept) DocumentPoint(mirror - p.x, p.y)],
+          [
+            for (final p in kept)
+              DocumentPoint(copy.x(p.x, p.y), copy.y(p.x, p.y)),
+          ],
           rgb: _draftColor,
           width: _draftWidth,
           look: look,
@@ -4352,6 +4390,7 @@ abstract class _StudioCore extends _StudioDocuments
       paperRgb: document.paperRgb,
       background: _backgroundImage,
       fixedLayers: document.lockedLayers,
+      lineLayers: document.lockedLayers.difference({document.pageZoneLayer}),
     );
     await _guardedDialog<void>(
       () => showReplayDialog(

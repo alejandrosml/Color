@@ -67,6 +67,7 @@ abstract class _StudioDocuments extends State<DrawingStudio> {
   void _showProblem(StudioProblem problem);
   void _sound(StudioSound sound);
   void _react();
+  void _seenOnPaper();
 
   // --- The files -----------------------------------------------------------
 
@@ -424,6 +425,57 @@ abstract class _StudioDocuments extends State<DrawingStudio> {
     }
   }
 
+  /// « Mon coloriage » (Color 1.5): the drawing, its lines alone, on a sheet
+  /// of their own to colour. The drawing itself stays what it is: the page
+  /// is another drawing, without a file yet, and the usual question comes
+  /// first when the drawing is not saved.
+  Future<void> _drawingToPage() async {
+    _settleLatch();
+    if (!_dialogAllowed) return;
+    _finishStroke();
+    setState(() {
+      _busy = true;
+    });
+    RustDocument? replacement;
+    try {
+      replacement = await colouringPageOf(
+        _document!,
+        background: _backgroundImage,
+      );
+      if (!mounted) return;
+      if (replacement == null) {
+        _showProblem(
+          StudioProblem.notice(
+            tr(
+              'Dessine d’abord quelque chose : ton dessin deviendra un coloriage.',
+            ),
+          ),
+        );
+        return;
+      }
+      if (!await _confirmProceed() || !mounted) return;
+      await _clearRecovery();
+      if (!mounted) return;
+      _replaceDocument(replacement, null);
+      replacement = null;
+      _sound(StudioSound.sheet);
+      _react();
+    } on PictureTooBusy {
+      _showProblem(
+        StudioProblem.notice(
+          tr(
+            'Il y a trop de détails dans ce dessin pour en faire un coloriage.',
+          ),
+        ),
+      );
+    } catch (error) {
+      _error(error, message: tr('Le coloriage n’a pas pu être préparé.'));
+    } finally {
+      replacement?.dispose();
+      _releaseBusy();
+    }
+  }
+
   Future<void> _newDrawing() async {
     _settleLatch();
     if (!_dialogAllowed) return;
@@ -443,13 +495,21 @@ abstract class _StudioDocuments extends State<DrawingStudio> {
       // A page makes a document of its own, on its locked layers: the sheet
       // starts clean, with no step for « Annuler », which never takes the
       // page away.
-      replacement = choice is ColoringPage
-          ? RustDocument.fromPage(choice.id)
-          : RustDocument(width: choice.width, height: choice.height);
+      replacement = switch (choice) {
+        ColoringPage() => RustDocument.fromPage(choice.id),
+        PaperSheet(:final paper) => RustDocument.onPaper(
+          width: choice.width,
+          height: choice.height,
+          paperRgb: paper.rgb,
+          pattern: paper.pattern,
+        ),
+        _ => RustDocument(width: choice.width, height: choice.height),
+      };
       await _clearRecovery();
       if (!mounted) return;
       _replaceDocument(replacement, null);
       replacement = null;
+      _seenOnPaper();
       _sound(StudioSound.sheet);
       _react();
     } catch (error) {

@@ -19,6 +19,11 @@ pub(crate) const VERSION: u16 = 6;
 /// only for a drawing that has some, so that one never erased stays
 /// readable by Color 1.1 and 1.2. Its document block also counts the holes.
 pub(crate) const HOLES_VERSION: u16 = 7;
+/// Version 8 (Color 1.5) is version 7, with holes or without, for a drawing
+/// that has a pattern of the paint pot (motifs.rs): written only for one, so
+/// that every other drawing stays readable by the Colors before.
+pub(crate) const MOTIFS_VERSION: u16 = 8;
+pub(crate) const VERSIONS: [u16; 3] = [VERSION, HOLES_VERSION, MOTIFS_VERSION];
 const HEADER_BYTES: usize = 32;
 const BLOCK_HEADER_BYTES: usize = 20;
 const DOC_BYTES: usize = 24;
@@ -26,6 +31,7 @@ const DOC7_BYTES: usize = DOC_BYTES + 8;
 
 const TAG_DOC: [u8; 4] = *b"DOC6";
 const TAG_DOC7: [u8; 4] = *b"DOC7";
+const TAG_DOC8: [u8; 4] = *b"DOC8";
 const TAG_LAYERS: [u8; 4] = *b"LAYS";
 const TAG_OBJECTS: [u8; 4] = *b"OBJS";
 const TAG_BACKGROUND: [u8; 4] = *b"BKGD";
@@ -407,6 +413,28 @@ fn deflated(_raw: &[u8], _packing: Packing) -> Option<Vec<u8>> {
     None
 }
 
+/// Whether the object is filled with a pattern of the paint pot.
+fn has_motif(stroke: &Stroke) -> bool {
+    stroke.extras.look.gradient >= motifs::FIRST
+}
+
+/// The tag and the size of the document block of each version.
+fn document_tag(version: u16) -> [u8; 4] {
+    match version {
+        VERSION => TAG_DOC,
+        HOLES_VERSION => TAG_DOC7,
+        _ => TAG_DOC8,
+    }
+}
+
+fn document_bytes(version: u16) -> usize {
+    if version == VERSION {
+        DOC_BYTES
+    } else {
+        DOC7_BYTES
+    }
+}
+
 /// Writes the project of version 6 into `bytes` (at least `bound(doc)` of
 /// them) and returns its length. [`Packing::Stored`] keeps every block as it
 /// is: the file is then larger, still valid, and written without borrowing
@@ -416,9 +444,15 @@ pub(crate) fn write(doc: &EpDocument, bytes: &mut [u8], packing: Packing) -> Res
     let background = doc.background.as_ref();
     let blocks = 2 + doc.layer_count + usize::from(background.is_some());
     // The header, whose size and CRC come last.
-    let holes = doc.active_holes != 0;
+    let version = if doc.strokes.iter().any(has_motif) {
+        MOTIFS_VERSION
+    } else if doc.active_holes != 0 {
+        HOLES_VERSION
+    } else {
+        VERSION
+    };
     output.put(PROJECT_MAGIC)?;
-    output.put(&(if holes { HOLES_VERSION } else { VERSION }).to_le_bytes())?;
+    output.put(&version.to_le_bytes())?;
     output.put(&0u16.to_le_bytes())?;
     output.u32(0)?;
     output.u32(doc.width)?;
@@ -437,11 +471,8 @@ pub(crate) fn write(doc: &EpDocument, bytes: &mut [u8], packing: Packing) -> Res
         .copy_from_slice(&(background.map_or(0, |b| b.bytes.len()) as u32).to_le_bytes());
     document[24..28].copy_from_slice(&(doc.active_holes as u32).to_le_bytes());
     document[28..32].copy_from_slice(&(doc.active_hole_points as u32).to_le_bytes());
-    let (tag, document) = if holes {
-        (TAG_DOC7, &document[..])
-    } else {
-        (TAG_DOC, &document[..DOC_BYTES])
-    };
+    let document = &document[..document_bytes(version)];
+    let tag = document_tag(version);
     block_header(
         &mut output,
         tag,
@@ -721,7 +752,7 @@ fn read_document_block(raw: &[u8], version: u16) -> Result<DocumentBlock, i32> {
     let layer_count = usize::from(input.u8()?);
     let reserved = [input.u8()?, input.u8()?];
     let background_bytes = input.u32()? as usize;
-    let (holes, hole_points) = if version == HOLES_VERSION {
+    let (holes, hole_points) = if version != VERSION {
         (input.u32()? as usize, input.u32()? as usize)
     } else {
         (0, 0)
@@ -734,14 +765,10 @@ fn read_document_block(raw: &[u8], version: u16) -> Result<DocumentBlock, i32> {
     } else {
         return Err(INVALID);
     };
-    let expected = if version == HOLES_VERSION {
-        DOC7_BYTES
-    } else {
-        DOC_BYTES
-    };
     // A drawing of version 7 has holes: one without is written as version 6.
-    if raw.len() != expected
-        || (version == HOLES_VERSION && !(1..=MAX_TOTAL_HOLES).contains(&holes))
+    if raw.len() != document_bytes(version)
+        || (version == HOLES_VERSION && holes == 0)
+        || holes > MAX_TOTAL_HOLES
         || hole_points > MAX_TOTAL_HOLE_POINTS
         || hole_points < holes
         || objects > MAX_STROKES
@@ -1091,7 +1118,7 @@ fn read(bytes: &[u8], reading: Reading) -> Result<(EpDocument, u32), i32> {
     let block_count = input.u32()? as usize;
     let header_crc = input.u32()?;
     if magic != PROJECT_MAGIC
-        || !(version == VERSION || version == HOLES_VERSION)
+        || !VERSIONS.contains(&version)
         || flags != 0
         || (reading == Reading::Whole && size != bytes.len())
         || !(1..=MAX_DIMENSION).contains(&width)
@@ -1120,22 +1147,17 @@ fn read(bytes: &[u8], reading: Reading) -> Result<(EpDocument, u32), i32> {
     input.bytes = &bytes[..body_end];
 
     let document_block = read_block(&mut input)?;
-    let document_tag = if version == HOLES_VERSION {
-        TAG_DOC7
-    } else {
-        TAG_DOC
-    };
-    if document_block.tag != document_tag
+    if document_block.tag != document_tag(version)
         || document_block.compression != STORED
         || !document_block.intact
     {
         return Err(INVALID);
     }
     let document = read_document_block(document_block.stored, version)?;
-    let known_flags = if version == HOLES_VERSION {
-        KNOWN_FLAGS_7
-    } else {
+    let known_flags = if version == VERSION {
         KNOWN_FLAGS
+    } else {
+        KNOWN_FLAGS_7
     };
     let has_background = document.background_bytes != 0;
     if block_count != 2 + document.layer_count + usize::from(has_background) {
@@ -1253,6 +1275,11 @@ fn read(bytes: &[u8], reading: Reading) -> Result<(EpDocument, u32), i32> {
         || holes > MAX_TOTAL_HOLES
         || hole_points > MAX_TOTAL_HOLE_POINTS
     {
+        return Err(INVALID);
+    }
+    // A pattern makes the file version 8, and version 8 has one.
+    let motifs = objects.iter().any(|object| has_motif(&object.stroke));
+    if motifs != (version == MOTIFS_VERSION) && (motifs || complete) {
         return Err(INVALID);
     }
     if complete

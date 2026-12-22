@@ -65,6 +65,8 @@ mod marks;
 pub use marks::*;
 // The mixer, as paint mixes, and the gradients through Oklab.
 mod colours;
+// The patterns of the paint pot (Color 1.5).
+mod motifs;
 pub use colours::*;
 // The new shapes in their box, and the magnet shapes.
 mod shapes;
@@ -201,8 +203,9 @@ pub struct EpObjectLook {
     /// The seed of the scattered marks of chalk, airbrush, grass and
     /// confetti; zero for every other tool.
     pub seed: u32,
-    /// 0 none, 1 linear, 2 radial: only for a filled rectangle, ellipse or
-    /// contour, whose fill colour is the gradient's first colour.
+    /// 0 none, 1 linear, 2 radial, 3 to 8 a pattern (motifs.rs, Color 1.5):
+    /// only for a filled rectangle, ellipse or contour, whose fill colour is
+    /// the gradient's first colour, or the ground of the pattern.
     pub gradient: u32,
     /// The second colour of the gradient, 0x00RRGGBB; zero without one.
     pub gradient_rgb: u32,
@@ -318,7 +321,13 @@ fn valid_look(kind: u32, fill_enabled: u32, look: &EpObjectLook) -> bool {
                 && look.gradient_points.iter().all(|v| (0.0..=1.0).contains(v))
                 && (x0 != x1 || y0 != y1)
         }
-        _ => false,
+        // A pattern, which has no points to choose.
+        pattern => {
+            motifs::motif(pattern).is_some()
+                && fill_enabled == 1
+                && look.gradient_rgb <= 0x00ff_ffff
+                && look.gradient_points == motifs::POINTS
+        }
     };
     turned && look.mirror <= 3 && tool && gradient
 }
@@ -2375,6 +2384,21 @@ pub(crate) fn visible_box(stroke: &Stroke) -> (EpPoint, EpPoint) {
 // as SVG's objectBoundingBox units are. Its colours come through Oklab.
 fn write_gradient_svg(result: &mut String, stroke: &Stroke, index: usize) -> Option<()> {
     let look = &stroke.extras.look;
+    if let Some(motif) = motifs::motif(look.gradient) {
+        let (low, _) = visible_box(stroke);
+        writeln!(
+            result,
+            "<defs><pattern id=\"degrade-{}\" patternUnits=\"userSpaceOnUse\" x=\"{}\" y=\"{}\" width=\"{tile}\" height=\"{tile}\"><rect width=\"{tile}\" height=\"{tile}\" fill=\"#{:06x}\"/><path d=\"{motif}\" fill=\"#{:06x}\"/></pattern></defs>",
+            index + 1,
+            low.x,
+            low.y,
+            stroke.style.fill_rgb,
+            look.gradient_rgb,
+            tile = motifs::TILE,
+        )
+        .ok()?;
+        return Some(());
+    }
     let [x0, y0, x1, y1] = look.gradient_points;
     result.push_str("<defs>");
     if look.gradient == 1 {
@@ -3445,7 +3469,7 @@ fn validate_project(bytes: &[u8]) -> Result<ProjectHeader, i32> {
 
 fn load_project(bytes: &[u8]) -> Result<EpDocument, i32> {
     if bytes.get(..8) == Some(PROJECT_MAGIC.as_slice())
-        && [project_v6::VERSION, project_v6::HOLES_VERSION]
+        && project_v6::VERSIONS
             .iter()
             .any(|version| bytes.get(8..10) == Some(version.to_le_bytes().as_slice()))
     {

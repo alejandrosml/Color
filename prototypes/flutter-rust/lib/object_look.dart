@@ -58,9 +58,23 @@ enum BrushTool {
   bool get paintsMarks => this != round && this != felt;
 }
 
-/// How the inside of a filled shape is painted: one colour, or a gradient
-/// from it to a second one, through Oklab.
-enum GradientKind { none, linear, radial }
+/// How the inside of a filled shape is painted: one colour, a gradient from
+/// it to a second one, through Oklab, or a pattern of the second one on it
+/// (Color 1.5, pot_motifs.dart). The core numbers them in this order.
+enum GradientKind {
+  none,
+  linear,
+  radial,
+  stripes,
+  dots,
+  squares,
+  stars,
+  hearts,
+  waves;
+
+  /// The place of this pattern in `motifOutlines`; null for what is none.
+  int? get motif => index < stripes.index ? null : index - stripes.index;
+}
 
 /// The look of an object that Color 1.1 adds (EpObjectLook): turn and mirror
 /// about the centre of its box; the tool of a freehand stroke and its seed;

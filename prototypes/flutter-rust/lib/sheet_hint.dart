@@ -20,6 +20,7 @@ import 'document_renderer.dart';
 import 'rust_document.dart';
 import 'tool_pointer.dart';
 import 'viewport.dart';
+import 'symmetry.dart';
 
 /// What a press of the tool would do where the pointer is.
 @immutable
@@ -37,7 +38,7 @@ final class DotPreview extends ActionPreview {
     this.square = false,
     this.hollow = false,
     this.opacity = 1,
-    this.mirrored = false,
+    this.copies = const [],
   });
 
   /// Where the pointer is, in logical pixels of the frame of the sheet.
@@ -57,9 +58,8 @@ final class DotPreview extends ActionPreview {
   /// The marker shows through.
   final double opacity;
 
-  /// The mirror of « Magie » draws twice: a second dot, in the mirror of
-  /// the middle of the sheet.
-  final bool mirrored;
+  /// The magics that draw several times show as many dots.
+  final List<SymmetryCopy> copies;
 
   @override
   bool operator ==(Object other) =>
@@ -70,11 +70,11 @@ final class DotPreview extends ActionPreview {
       other.square == square &&
       other.hollow == hollow &&
       other.opacity == opacity &&
-      other.mirrored == mirrored;
+      other.copies.length == copies.length;
 
   @override
   int get hashCode =>
-      Object.hash(at, width, rgb, square, hollow, opacity, mirrored);
+      Object.hash(at, width, rgb, square, hollow, opacity, copies.length);
 }
 
 /// The round of the eraser: what it reaches around the pointer.
@@ -389,9 +389,15 @@ class SheetHintPainter extends CustomPainter {
     }
 
     one(dot.at);
-    if (dot.mirrored) {
-      // The same point in the mirror of the middle of the sheet.
-      one(Offset(2 * viewport.left + viewport.width - dot.at.dx, dot.at.dy));
+    for (final copy in dot.copies) {
+      // The same point, where the magic repeats it on the sheet.
+      final x = (dot.at.dx - viewport.left) / viewport.scale;
+      final y = (dot.at.dy - viewport.top) / viewport.scale;
+      final place = Offset(
+        viewport.left + copy.x(x, y) * viewport.scale,
+        viewport.top + copy.y(x, y) * viewport.scale,
+      );
+      one(place);
     }
   }
 

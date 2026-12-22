@@ -55,9 +55,12 @@ typedef struct EpObjectLook {
                                 18 bricks, 19 confetti; and 32 on a contour,
                                 a zone poured by the paint pot */
     uint32_t seed;           /* chalk, airbrush, grass, confetti; else 0 */
-    uint32_t gradient;       /* 0 none, 1 linear, 2 radial; filled objects */
+    uint32_t gradient;       /* 0 none, 1 linear, 2 radial; filled objects.
+                              * Color 1.5: 3 stripes, 4 dots, 5 squares, 6
+                              * stars, 7 hearts, 8 waves, on the fill colour */
     uint32_t gradient_rgb;   /* 0x00RRGGBB of the second colour, else 0 */
-    float gradient_points[4];/* x0, y0, x1, y1 as fractions of the box (0..1) */
+    float gradient_points[4];/* x0, y0, x1, y1 as fractions of the box (0..1);
+                              * 0, 0, 1, 1 for a pattern */
 } EpObjectLook;
 
 /* Everything a new object is, for ep_add_object. Pointers are read during the
@@ -672,6 +675,32 @@ int32_t ep_fill_zone(const uint8_t *mask, uint32_t width, uint32_t height, uint3
                      uint32_t y, uint32_t radius, EpPoint *out_points, size_t point_capacity,
                      uint32_t *out_rings, size_t ring_capacity, size_t *out_point_count,
                      size_t *out_ring_count);
+
+/* A DRAWING MADE INTO A COLOURING PAGE (Color 1.5). pixels: width x height
+ * pixels (1..4096 each side), four bytes each — red, green, blue and one that
+ * is not read —, the picture of a drawing on a sheet of sheet_width x
+ * sheet_height units whose colour is paper (0x00RRGGBB). A NEW document, a
+ * white sheet with nothing in its history and two layers, bottom to top:
+ * identifier 0, active and empty, where the child draws; identifier 2,
+ * LOCKED, the lines: what is thin in the picture, and the outline of what is
+ * not, as dark closed contours. No zones: the paint pot pours between the
+ * lines as in any drawing. NULL with out_status 1 when the picture shows
+ * nothing to draw a line around, -1 invalid or a picture with too much in it
+ * (a photograph), -2 memory; 0 with a document. Ownership as
+ * ep_document_new. */
+EpDocument *ep_document_from_picture(const uint8_t *pixels, uint32_t width,
+                                     uint32_t height, uint32_t sheet_width,
+                                     uint32_t sheet_height, uint32_t paper,
+                                     int32_t *out_status);
+
+/* PAPERS THAT HELP (Color 1.5): a NEW document of width x height units (1 to
+ * 2400 a side) whose sheet has the colour paper (0x00RRGGBB) and a pattern
+ * printed on it: 0 nothing, 1 squares, 2 the lines of a French exercise book, 3 dots, 4
+ * staves for music; NULL for anything else or missing memory. Layers, bottom
+ * to top: identifier 3, LOCKED, the pattern, a few contours; identifier 0,
+ * active and empty. Nothing in the history. Ownership as ep_document_new. */
+EpDocument *ep_document_on_paper(uint32_t width, uint32_t height,
+                                 uint32_t paper, uint32_t pattern);
 
 /* THE SHAPES OF 1.1, drawn in a box as contours (kind 6): 0 triangle, 1 star,
  * 2 heart, 3 diamond, 4 hexagon, 5 arrow (pointing from a's side towards

@@ -46,8 +46,9 @@ const int whitePaper = 0xffffff;
 /// check, and what objects gained (turn, mirror, tools, pressures, gradients,
 /// fonts, holes); version 7, of Color 1.3, the passes of the eraser, written
 /// only for a drawing that has some, so that one never erased stays
-/// readable by Color 1.1 and 1.2.
-const int newestProjectVersion = 7;
+/// readable by Color 1.1 and 1.2; version 8, of Color 1.5, the patterns of the
+/// paint pot, written only for a drawing that has one.
+const int newestProjectVersion = 8;
 
 /// The format version announced by the first bytes of a Color project, or
 /// null when they are not the beginning of one. Only a hint to explain a
@@ -610,6 +611,11 @@ class RecognisedShape {
   final double rotation;
 }
 
+/// A picture that holds too much to become a colouring page.
+class PictureTooBusy implements Exception {
+  const PictureTooBusy();
+}
+
 /// What a damaged project gave: its [document], the layers that were lost
 /// (bit i for the layer at position i of its table, emptied) and whether its
 /// image was lost.
@@ -1058,6 +1064,32 @@ class _Bindings {
         Pointer<_EpDocument> Function(Uint32),
         Pointer<_EpDocument> Function(int)
       >('ep_document_from_page');
+  late final fromPicture = library
+      .lookupFunction<
+        Pointer<_EpDocument> Function(
+          Pointer<Uint8>,
+          Uint32,
+          Uint32,
+          Uint32,
+          Uint32,
+          Uint32,
+          Pointer<Int32>,
+        ),
+        Pointer<_EpDocument> Function(
+          Pointer<Uint8>,
+          int,
+          int,
+          int,
+          int,
+          int,
+          Pointer<Int32>,
+        )
+      >('ep_document_from_picture');
+  late final onPaper = library
+      .lookupFunction<
+        Pointer<_EpDocument> Function(Uint32, Uint32, Uint32, Uint32),
+        Pointer<_EpDocument> Function(int, int, int, int)
+      >('ep_document_on_paper');
   late final soundCount = library
       .lookupFunction<Uint32 Function(), int Function()>('ep_sound_count');
   late final soundNames = library
@@ -1557,10 +1589,12 @@ const coreFunctionNames = <String>[
   'ep_document_from_background_png',
   'ep_document_from_damaged_project',
   'ep_document_from_page',
+  'ep_document_from_picture',
   'ep_document_from_project',
   'ep_document_height',
   'ep_document_load_project',
   'ep_document_new',
+  'ep_document_on_paper',
   'ep_document_width',
   'ep_duplicate_object',
   'ep_erase',
@@ -1941,6 +1975,108 @@ class RustDocument {
     }
   }
 
+  /// A new sheet of a paper that helps (Color 1.5): of colour [paperRgb],
+  /// with [pattern] printed on it, as the core numbers them (see
+  /// sheet_paper.dart), on a locked layer under the drawing. Nothing is in
+  /// the history: no undo takes the pattern or the colour away.
+  factory RustDocument.onPaper({
+    required int width,
+    required int height,
+    required int paperRgb,
+    required int pattern,
+    String? libraryPath,
+  }) {
+    if (width < 1 || width > 2400 || height < 1 || height > 2400) {
+      throw ArgumentError('Dimensions de document hors limites.');
+    }
+    final path = libraryPath ?? defaultLibraryPath;
+    final bindings = _Bindings(openCoreLibrary(path), path);
+    final handle = bindings.onPaper(width, height, paperRgb, pattern);
+    if (handle == nullptr) {
+      throw StateError('Le cœur Rust ne peut pas créer le document.');
+    }
+    final document = RustDocument._(bindings, handle, width, height);
+    try {
+      document._refresh();
+      return document;
+    } catch (_) {
+      document.dispose();
+      rethrow;
+    }
+  }
+
+  /// The colouring page of a drawing (Color 1.5): a new document whose locked
+  /// lines are those that [pixels] shows — [width] × [height] pixels of a
+  /// sheet of [sheetWidth] × [sheetHeight] units, four bytes each, red, green
+  /// and blue first, on a paper of colour [paperRgb]. Null when the picture
+  /// shows nothing to draw a line around; [PictureTooBusy] when it holds too
+  /// much for a page, as a photograph does. The core looks at the picture
+  /// apart from the interface, which goes on drawing its frames.
+  static Future<RustDocument?> fromPicture(
+    Uint8List pixels, {
+    required int width,
+    required int height,
+    required int sheetWidth,
+    required int sheetHeight,
+    required int paperRgb,
+    String? libraryPath,
+  }) async {
+    if (width < 1 ||
+        height < 1 ||
+        width > 4096 ||
+        height > 4096 ||
+        pixels.length != width * height * 4) {
+      throw ArgumentError('Image invalide.');
+    }
+    final path = libraryPath ?? defaultLibraryPath;
+    final input = TransferableTypedData.fromList([pixels]);
+    // The document made there is this isolate's as soon as its address is:
+    // the core keeps nothing that belongs to a thread.
+    final (address, status) = await Isolate.run(() {
+      final bindings = _Bindings(openCoreLibrary(path), path);
+      final bytes = input.materialize().asUint8List();
+      final native = calloc<Uint8>(bytes.length);
+      final status = calloc<Int32>();
+      try {
+        native.asTypedList(bytes.length).setAll(0, bytes);
+        final handle = bindings.fromPicture(
+          native,
+          width,
+          height,
+          sheetWidth,
+          sheetHeight,
+          paperRgb,
+          status,
+        );
+        return (handle.address, status.value);
+      } finally {
+        calloc.free(status);
+        calloc.free(native);
+      }
+    });
+    if (address == 0) {
+      return switch (status) {
+        1 => null,
+        -1 => throw const PictureTooBusy(),
+        _ => throw RustCoreException('la page à colorier', status),
+      };
+    }
+    final bindings = _Bindings(openCoreLibrary(path), path);
+    final document = RustDocument._(
+      bindings,
+      Pointer<_EpDocument>.fromAddress(address),
+      sheetWidth,
+      sheetHeight,
+    );
+    try {
+      document._refresh();
+      return document;
+    } catch (_) {
+      document.dispose();
+      rethrow;
+    }
+  }
+
   factory RustDocument({
     String? libraryPath,
     int width = 1200,
@@ -1979,6 +2115,8 @@ class RustDocument {
   List<LayerData> _layers = const [];
   List<int> _paintOrder = const [];
   Set<int> _lockedLayers = const {};
+  int? _pageZoneLayer;
+  bool _hasPattern = false;
   List<int> _unlockedPaintOrder = const [];
   List<int> _madePaintOrder = const [];
   int _madeCount = 0;
@@ -2063,11 +2201,34 @@ class RustDocument {
     return locked.isNotEmpty && locked.contains(strokes[index].layer);
   }
 
+  /// The locked layer of the zones of a colouring page: the one under every
+  /// layer of the child's; the lines of the page lie above them, and a page
+  /// made of a drawing (Color 1.5) has nothing but lines. Null without one.
+  int? get pageZoneLayer {
+    _checkAlive();
+    return _pageZoneLayer;
+  }
+
+  /// Whether this is a colouring page that draws its zones itself.
+  bool get hasPageZones => pageZoneLayer != null;
+
+  /// The layer of the pattern printed on a paper that helps, where there is
+  /// one: the identifier the core gives it.
+  static const paperPatternLayer = 3;
+
+  /// Whether the object at [index] is the pattern of the paper, not drawn by
+  /// anyone: the paint pot does not stop at it.
+  bool isPaperPattern(int index) =>
+      _hasPattern && strokes[index].layer == paperPatternLayer;
+
+  /// Whether the object at [index] is a zone of a colouring page.
+  bool isPageZone(int index) =>
+      hasPageZones && strokes[index].layer == _pageZoneLayer;
+
   /// Whether the object at [index] is a zone of a colouring page that the
-  /// paint pot coloured: on a locked layer, with an inside that is no longer
-  /// the white of the page.
+  /// paint pot coloured: its inside is no longer the white of the page.
   bool isColouredZone(int index) =>
-      isLockedObject(index) && strokes[index].colouredInside;
+      isPageZone(index) && strokes[index].colouredInside;
 
   /// [paintOrder] of what the child made: the objects of the layers that are
   /// not locked, and the zones of a colouring page that the paint pot
@@ -3415,6 +3576,12 @@ class RustDocument {
         if (layer.locked) layer.id,
     };
     _lockedLayers = Set.unmodifiable(locked);
+    final under = cache.layers.isNotEmpty && cache.layers.first.locked
+        ? cache.layers.first.id
+        : null;
+    final zones = under == paperPatternLayer ? null : under;
+    _pageZoneLayer = zones;
+    _hasPattern = under == paperPatternLayer;
     if (locked.isEmpty) {
       _unlockedPaintOrder = cache.paintOrder;
       _madePaintOrder = cache.paintOrder;
@@ -3426,7 +3593,8 @@ class RustDocument {
           if (!locked.contains(strokes[index].layer)) index,
       ]);
       bool made(StrokeData object) =>
-          !locked.contains(object.layer) || object.colouredInside;
+          !locked.contains(object.layer) ||
+          (object.layer == zones && object.colouredInside);
       _madePaintOrder = List.unmodifiable([
         for (final index in cache.paintOrder)
           if (made(strokes[index])) index,
@@ -3591,6 +3759,7 @@ class RustDocument {
     _layers = const [];
     _paintOrder = const [];
     _lockedLayers = const {};
+    _pageZoneLayer = null;
     _unlockedPaintOrder = const [];
     _madePaintOrder = const [];
     _madeCount = 0;

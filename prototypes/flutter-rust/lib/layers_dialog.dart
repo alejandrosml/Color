@@ -2,7 +2,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'french.dart';
-import 'rust_document.dart' show LayerData, maxLayers;
+import 'rust_document.dart' show LayerData, RustDocument, maxLayers;
 import 'studio_colors.dart';
 import 'language.dart';
 import 'studio_theme.dart';
@@ -14,6 +14,9 @@ const int maxInterfaceLayers = 8;
 /// The name of a locked layer: it holds a colouring page.
 String get pageLayerName => tr('Page');
 
+/// The name of the locked layer of a paper that helps: its lines.
+String get paperLayerName => tr('Papier');
+
 /// The name of the layer [id] among [layers]: [pageLayerName] for a locked
 /// layer; otherwise « Calque » and a number that stays the same while the
 /// drawing is open. The locked layers take no number: on a colouring page
@@ -22,7 +25,11 @@ String layerName(int id, List<LayerData> layers) {
   var lockedBefore = 0;
   for (final layer in layers) {
     if (!layer.locked) continue;
-    if (layer.id == id) return pageLayerName;
+    if (layer.id == id) {
+      return layer.id == RustDocument.paperPatternLayer
+          ? paperLayerName
+          : pageLayerName;
+    }
     if (layer.id < id) lockedBefore++;
   }
   return trf('Calque {0}', [id + 1 - lockedBefore]);

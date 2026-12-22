@@ -7,12 +7,14 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'document_renderer.dart' show insidePaint, markPaths, markerAlpha;
+import 'document_renderer.dart' show RenderedElement, markPaths, markerAlpha;
 import 'galets.dart';
+import 'pot_motifs.dart';
 import 'rust_document.dart';
 import 'studio_colors.dart';
 import 'studio_tool.dart';
 import 'language.dart';
+import 'symmetry.dart';
 
 /// The name of a tip of the brush, for the child.
 String brushToolName(BrushTool tool) => switch (tool) {
@@ -37,30 +39,44 @@ String newShapeName(NewShape shape) => switch (shape) {
   NewShape.arrow => tr('Flèche'),
 };
 
-/// How the paint pot pours: one colour, or a gradient from the current
-/// colour to the one chosen before it, along the zone or from its middle.
+/// How the paint pot pours: one colour; a gradient from the current colour to
+/// the one chosen before it, along the zone or from its middle; or a pattern
+/// of the current colour (Color 1.5).
 enum PourKind {
-  plain('Une couleur'),
-  linear('Dégradé'),
-  radial('Dégradé rond');
+  plain('Une couleur', GradientKind.none),
+  linear('Dégradé', GradientKind.linear),
+  radial('Dégradé rond', GradientKind.radial),
+  stripes('Rayures', GradientKind.stripes),
+  dots('Pois', GradientKind.dots),
+  squares('Damier', GradientKind.squares),
+  stars('Étoiles', GradientKind.stars),
+  hearts('Cœurs', GradientKind.hearts),
+  waves('Vagues', GradientKind.waves);
 
-  const PourKind(this.frenchLabel);
+  const PourKind(this.frenchLabel, this.kind);
   final String frenchLabel;
   String get label => tr(frenchLabel);
+  final GradientKind kind;
 
-  /// The look a poured inside takes, from [look], to [second].
-  ObjectLook lookOf(ObjectLook look, int second) => switch (this) {
-    plain => look.withGradient(GradientKind.none),
-    linear => look.withGradient(
-      GradientKind.linear,
+  /// The colour that fills an inside poured with [rgb]: the colour itself, or
+  /// the ground of the pattern.
+  int fillOf(int rgb) => kind.motif == null ? rgb : motifGround(rgb);
+
+  /// The look a poured inside takes, from [look]: [rgb] is the colour in
+  /// hand, [second] the one chosen before.
+  ObjectLook lookOf(ObjectLook look, int rgb, int second) => switch (kind) {
+    GradientKind.none => look.withGradient(kind),
+    GradientKind.linear => look.withGradient(
+      kind,
       rgb: second,
       points: const [.5, 0, .5, 1],
     ),
-    radial => look.withGradient(
-      GradientKind.radial,
+    GradientKind.radial => look.withGradient(
+      kind,
       rgb: second,
       points: const [.5, .5, 1, .5],
     ),
+    _ => look.withGradient(kind, rgb: rgb, points: const [0, 0, 1, 1]),
   };
 }
 
@@ -315,7 +331,7 @@ class _VariantPreview extends CustomPainter {
         Magic.grass => BrushTool.grass,
         Magic.bricks => BrushTool.bricks,
         Magic.confetti => BrushTool.confetti,
-        Magic.mirror => BrushTool.round,
+        Magic.mirror || Magic.rosette || Magic.swirl => BrushTool.round,
       },
       shape = null,
       box = null,
@@ -389,22 +405,32 @@ class _VariantPreview extends CustomPainter {
         size.width * .9,
         size.height * .88,
       );
-      final inside = insidePaint(
-        StrokeData(
-          [
-            area.topLeft,
-            area.bottomRight,
-          ].map((p) => DocumentPoint(p.dx, p.dy)).toList(),
-          rgb,
-          1,
-          kind: VectorKind.rectangle,
-          fillRgb: rgb,
-          look: pour.lookOf(ObjectLook.plain, secondRgb),
-        ),
-        area,
+      // At a third of its size, so that a pattern shows a few of its tiles.
+      const scale = 1 / 3;
+      final box = Rect.fromLTRB(
+        area.left / scale,
+        area.top / scale,
+        area.right / scale,
+        area.bottom / scale,
       );
       final rounded = RRect.fromRectAndRadius(area, const Radius.circular(6));
-      canvas.drawRRect(rounded, inside);
+      canvas.save();
+      canvas.clipRRect(rounded);
+      canvas.scale(scale);
+      RenderedElement(
+        StrokeData(
+          [
+            box.topLeft,
+            box.bottomRight,
+          ].map((p) => DocumentPoint(p.dx, p.dy)).toList(),
+          pour.fillOf(rgb),
+          1,
+          kind: VectorKind.rectangle,
+          fillRgb: pour.fillOf(rgb),
+          look: pour.lookOf(ObjectLook.plain, rgb, secondRgb),
+        ),
+      ).paint(canvas);
+      canvas.restore();
       canvas.drawRRect(
         rounded,
         Paint()
@@ -491,6 +517,36 @@ class _VariantPreview extends CustomPainter {
       for (var y = 2.0; y < size.height; y += 5) {
         canvas.drawCircle(Offset(size.width / 2, y), 1, dots);
       }
+      return;
+    }
+    if (magic case final magic? when magic.repeats) {
+      // One short trait, and everywhere the magic repeats it.
+      final side = size.shortestSide;
+      final corner = Offset((size.width - side) / 2, (size.height - side) / 2);
+      final trait = [
+        for (var i = 0; i <= 12; i++)
+          (
+            side * (.5 + .035 * i + (magic == Magic.swirl ? 0 : .02)),
+            side *
+                (magic == Magic.swirl
+                    ? .5 - .16 * math.sin(i / 12 * math.pi * .8)
+                    : .5 - .10 * math.sin(i / 12 * math.pi)),
+          ),
+      ];
+      void draw(SymmetryCopy? copy) => _line(
+        canvas,
+        [
+          for (final (x, y) in trait)
+            DocumentPoint(
+              corner.dx + (copy?.x(x, y) ?? x),
+              corner.dy + (copy?.y(x, y) ?? y),
+            ),
+        ],
+        colour,
+        2.2,
+      );
+      draw(null);
+      symmetryOf(magic, side, side).forEach(draw);
       return;
     }
     final tool = this.tool!;

@@ -869,6 +869,11 @@ class _DrawingStudioState extends _StudioCore {
     if (_helpIsUrgent || _shapeAnchor != null) {
       return (strong: '', text: _toolHelp, urgent: true);
     }
+    // The idea the child kept, until the drawing is saved.
+    final idea = _keptIdea;
+    if (idea != null && _ideaSaves == _successfulSaves) {
+      return (strong: tr('Ton idée'), text: idea.sentence, urgent: false);
+    }
     final (strong, text) = _tool.tip;
     // « Dessiner sans tenir le bouton » changes how a trait is made.
     final holdFree = _holdFreeHelp;
@@ -877,6 +882,23 @@ class _DrawingStudioState extends _StudioCore {
       text: forTouch(holdFree != null && !_choosing ? holdFree : text),
       urgent: false,
     );
+  }
+
+  /// « Une idée ? » (Color 1.5): something to draw, drawn by lot. The one
+  /// kept stays in the bubble of the companion until the drawing is saved.
+  Future<void> _openIdea() async {
+    if (_busy || _confirmationOpen || !_dialogAllowed) return;
+    _settleLatch();
+    final shown = _ideaSaves == _successfulSaves ? _keptIdea : null;
+    final idea = await _guardedDialog<DrawingIdea>(
+      () => showIdeaDialog(context, random: _seeds, first: shown),
+    );
+    if (!mounted || idea == null) return;
+    setState(() {
+      _keptIdea = idea;
+      _ideaSaves = _successfulSaves;
+    });
+    _focus.requestFocus();
   }
 
   /// The pebble of the drawing: the companion and « Mon dessin », which
@@ -1653,6 +1675,13 @@ class _DrawingStudioState extends _StudioCore {
                   EduArt.onPicture,
                   _importImage,
                 ),
+              tile('drawingIdea', tr('Une idée ?'), EduArt.idea, _openIdea),
+              tile(
+                'drawingToPage',
+                tr('Mon coloriage'),
+                EduArt.toPage,
+                _drawingToPage,
+              ),
               if (_options.exports)
                 tile(
                   'exportImage',
@@ -2197,6 +2226,18 @@ class _DrawingStudioState extends _StudioCore {
           picture: (size) => GaletPicture(art: EduArt.onPicture, size: size),
           enabled: true,
         ),
+      PhoneMenuEntry(
+        id: 'drawingIdea',
+        name: tr('Une idée ?'),
+        picture: (size) => GaletPicture(art: EduArt.idea, size: size),
+        enabled: true,
+      ),
+      PhoneMenuEntry(
+        id: 'drawingToPage',
+        name: tr('Mon coloriage'),
+        picture: (size) => GaletPicture(art: EduArt.toPage, size: size),
+        enabled: true,
+      ),
       if (_options.exports)
         PhoneMenuEntry(
           id: 'exportImage',
@@ -2303,6 +2344,10 @@ class _DrawingStudioState extends _StudioCore {
         _openGallery();
       case 'importImage':
         _importImage();
+      case 'drawingIdea':
+        _openIdea();
+      case 'drawingToPage':
+        _drawingToPage();
       case 'exportImage':
         _chooseExport();
       case 'printDrawing':
