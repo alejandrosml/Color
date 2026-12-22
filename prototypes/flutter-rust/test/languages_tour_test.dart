@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:edupaint_flutter_study/galets.dart';
 import 'package:edupaint_flutter_study/language.dart';
 import 'package:edupaint_flutter_study/platform_words.dart';
+import 'package:edupaint_flutter_study/options_dialog.dart';
 import 'package:edupaint_flutter_study/studio_options.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -142,6 +143,12 @@ void main() {
           await studio.tap(key);
           expect(find.text(tr(title)), findsWidgets, reason: key);
           look(key);
+          if (key == 'openOptions') {
+            await tester.pump(OptionsDialog.settling);
+            await studio.tap('allLanguages');
+            expect(find.byKey(const Key('allLanguages')), findsNothing);
+            look('all the languages');
+          }
           await close();
         }
         await studio.finish();

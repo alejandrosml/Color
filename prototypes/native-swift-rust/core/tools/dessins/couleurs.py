@@ -161,15 +161,22 @@ def pommemure():
     for i in range(n): p,r=f[i],f[(i+1)%n];mx,my=(p[0]+r[0])/2,(p[1]+r[1])/2;e+=[p,(mx+(mx-68)*.05,my+(my-13)*.14)]
     bloc(d,e,'#6fa04a');d.pose([forme((53,17.4),(62,17),(74,11.6),(84,9),(74,18),(62,21))],'#4f7f3a');d.ride([(53,17.4),(66,13.4),(82,8.8)],'#356028',1,.3);[d.ride([(x,y),(x+4,y+s*4.4)],'#356028',.6,.3) for x,y in ((60,15.4),(66,13.4),(72,11.6)) for s in (-1,1)];d.contour(e=1.4);return cadre_final(d)
 def voiturette():
-    """Une petite voiture d'aujourd'hui, vue de côté : phares, jantes, reflets."""
-    d=D([],1.7);c=forme((3,62),(4,54),(10,50),(22,47),(32,36.6),(42,31.6),(58,31),(70,34),(80,45),(91,48.6),(96.4,54),(97,63),(95,69),(86,71),(14,71),(5,69));bloc(d,c,C);d.pose([rc(0,61,100,3.4),forme((3,64),(30,66),(70,66),(97,64),(96,74),(4,74))],S);d.pose([forme((8,52.6),(22,49.4),(34,49),(30,51.6),(14,55))],L);d.pose([forme((36,34.6),(46,32),(60,32),(70,35.4),(58,34),(46,34.6))],L);d.pose([rc(2,68,96,5)],'#3b4650');d.contour()
-    for q in ([(27,47.4),(35,38.6),(43,35),(48.4,34.6),(48.4,47.4)],[(52,47.4),(52,34.6),(60,34.8),(67,37),(74.6,46.6),(74,47.4)]): bloc(d,q,'#bfe3f4');x=q[-1][0];d.pose([[(x-14,34),(x-8,34),(x-15,48),(x-21,48)],[(x-5,34),(x-3,34),(x-10,48),(x-12,48)]],'#eaf6fc');d.contour(e=1.3)
-    d.trait([(50.2,34),(50.2,48),(51,66)],e=1);d.trait([(26,48),(24.6,56),(28,64)],e=.9);d.trait([(75.6,48),(77,54)],e=.9);[piece(d,arrondi(x,51.4,6,1.9,.9),'#d9dcdd',.8) for x in (40,65)]
-    piece(d,forme((90,51.6),(94.6,52.4),(96.6,56.4),(92,57.4),(88.6,55)),'#fdf3b8',1.1);piece(d,forme((3.4,55),(7.4,53.8),(8.4,57.6),(4,59.4)),'#e2453b',1);piece(d,forme((74,45.6),(77.6,42.6),(80,44.4),(78.4,47.4)),S,1);piece(d,arrondi(91,64.4,6.4,3,1),'#d9dcdd',.9)
-    for x in (22,78):
-        d.f.append(([[(x+11.6*math.cos(math.radians(t)),70+11.6*math.sin(math.radians(t))) for t in range(180,361,12)]],'#2a333b',None));piece(d,ell(x,70,9.6,n=48),'#33393f',1.5);d.pose([ell(x,70,7.6,n=36)],'#454c53');piece(d,ell(x,70,6.1,n=32),'#d9dcdd',1)
-        for k in range(5): a=math.radians(72*k-90);d.pose([[(x+1.4*math.cos(a+1.4),70+1.4*math.sin(a+1.4)),(x+5.4*math.cos(a+.36),70+5.4*math.sin(a+.36)),(x+5.4*math.cos(a+.9),70+5.4*math.sin(a+.9))]],'#7f8b97')
-        piece(d,ell(x,70,1.5),'#ffffff',.7)
+    """Une petite voiture d'aujourd'hui, vue de côté, l'avant à droite : le hayon droit derrière,
+    le capot devant, UNE portière entière entre les deux roues. La silhouette de la page à colorier."""
+    d=D([],1.7)
+    c=[(4.8,70),(2.8,66),(3,58)]+spline([(3,58),(3.6,48),(7,39),(12,31.4),(19,27.6),(33,26),(47,27),(56,31.4),(63.4,39),(69,45.6)],7)+spline([(69,45.6),(80,47),(90,50.4),(95.6,55),(97.4,61)],7)+[(97.4,66),(95.2,70)]
+    bloc(d,c,C);d.pose([[(0,60),(40,61.6),(70,61.6),(100,59),(100,72),(0,72)]],S)
+    d.pose([forme((14,31.6),(20,28.8),(33,27.4),(46,28.4),(53,31),(46,30),(33,29),(21,30.4))],L);d.pose([forme((70,48),(80,49.2),(88,52),(80,51.8),(71,50.6))],L);d.pose([forme((6,48),(20,47),(60,47),(64,48.4),(40,49.4),(12,50))],L)
+    d.pose([rc(0,66.4,100,6)],'#3b4650');d.contour()
+    for q,rs in (([(10.6,43.6)]+spline([(10.6,43.6),(13.4,36.6),(17.4,32.4),(23,30.6),(31.4,29.9)],5)+[(31.4,43.6)],((22,5),(29.4,1.8))),([(37,43.6),(37,29.8)]+spline([(37,29.8),(46,30.6),(53,34.2),(58.6,39.6),(62,43.6)],5),((46,6),(54.4,2)))):
+        bloc(d,q,'#bfe3f4');d.pose([[(x,28),(x+w,28),(x+w-8,45),(x-8,45)] for x,w in rs],'#eaf6fc');d.contour(e=1.3)
+    d.trait([(34.2,28.2),(34.2,56),(36.6,62),(40,64.8)],e=1);d.trait([(40,64.8),(61.4,64.8),(64.6,60),(65,46.4)],e=1)
+    piece(d,arrondi(38,49.4,6.6,2,.9),'#d9dcdd',.8);piece(d,arrondi(62.4,41.4,6.6,5,2),S,1)
+    piece(d,forme((85.8,50.8),(92,52.6),(96.2,57),(91.6,58.4),(86.8,55.4)),'#fdf3b8',1.1);piece(d,[(3,52),(6.8,52),(6.8,60),(2.6,60)],'#e2453b',1);piece(d,arrondi(90.6,62,6.4,2.6,1),'#d9dcdd',.9)
+    for x in (22.6,75.4):
+        y=68.6;d.f.append(([[(x+11.2*math.cos(math.radians(t)),y+11.2*math.sin(math.radians(t))) for t in range(173,368,13)]],'#2a333b',None));piece(d,ell(x,y,9.4,n=48),'#33393f',1.5);d.pose([ell(x,y,7.6,n=36)],'#454c53');piece(d,ell(x,y,6.1,n=32),'#d9dcdd',1)
+        for k in range(5): a=math.radians(72*k-90);d.pose([[(x+1.4*math.cos(a+1.4),y+1.4*math.sin(a+1.4)),(x+5.4*math.cos(a+.36),y+5.4*math.sin(a+.36)),(x+5.4*math.cos(a+.9),y+5.4*math.sin(a+.9))]],'#7f8b97')
+        piece(d,ell(x,y,1.5),'#ffffff',.7)
     return cadre_final(d)
 def voilier():
     """Un voilier au près : grand-voile lattée, foc, coque de la couleur choisie, sillage."""

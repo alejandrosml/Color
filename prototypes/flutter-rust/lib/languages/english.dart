@@ -1240,4 +1240,5 @@ const _words = <String, String>{
   'Rapprocher': 'Zoom in',
   'Déplacer': 'Move',
   'Pipette : reprendre une couleur du dessin': 'Eyedropper: take a colour from the drawing',
+  'Toutes les langues': 'All languages',
 };

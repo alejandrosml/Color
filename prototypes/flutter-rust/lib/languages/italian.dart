@@ -1261,4 +1261,5 @@ const _words = <String, String>{
   'Rapprocher': 'Avvicina',
   'Déplacer': 'Sposta',
   'Pipette : reprendre une couleur du dessin': 'Contagocce: prendere un colore dal disegno',
+  'Toutes les langues': 'Tutte le lingue',
 };
