@@ -87,7 +87,11 @@ class SystemVoice implements SpeakingVoice {
       final answer = await _coreReady(number);
       if (answer != 1) return answer == 0;
       _throughRunner = true;
-      return await _channel.invokeMethod<bool>('ready', {'language': tag}) ??
+      // A system that does not answer in time, as a simulator without its
+      // speech service, has no voice.
+      return await _channel
+              .invokeMethod<bool>('ready', {'language': tag})
+              .timeout(const Duration(seconds: 10)) ??
           false;
     } catch (_) {
       return false;

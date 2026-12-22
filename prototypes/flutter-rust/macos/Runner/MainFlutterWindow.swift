@@ -265,36 +265,54 @@ private final class EduPaintSounds {
 /// device, and nothing leaves it. The other side is lib/voice.dart. The last
 /// sentence is what matters: it cuts the one before.
 private final class EduPaintVoice {
+  // To find a voice, or to open the one that speaks, can take the system a
+  // while: never on the thread of the interface, which draws meanwhile. One
+  // thing at a time, in their order.
+  private let work = DispatchQueue(label: "org.edupaint.voice", qos: .userInitiated)
   private lazy var synthesizer = AVSpeechSynthesizer()
+  // As `ready` found them, when « Color parle » was last switched on or a
+  // language chosen.
+  private var voices: [String: AVSpeechSynthesisVoice] = [:]
 
   /// Longer than any text of Color.
   private static let mostCharacters = 4096
 
-  func answer(_ call: FlutterMethodCall, _ result: FlutterResult) {
+  func answer(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
+    let method = call.method
+    guard ["ready", "say", "stop"].contains(method) else {
+      result(FlutterMethodNotImplemented)
+      return
+    }
     let values = call.arguments as? [String: Any]
     let language = values?["language"] as? String ?? ""
-    switch call.method {
-    case "ready":
-      result(AVSpeechSynthesisVoice(language: language) != nil)
-    case "say":
-      guard let text = values?["text"] as? String, !text.isEmpty,
-            text.count <= EduPaintVoice.mostCharacters,
-            let voice = AVSpeechSynthesisVoice(language: language) else {
-        result(false)
-        return
+    let text = values?["text"] as? String ?? ""
+    work.async {
+      var said: Any?
+      switch method {
+      case "ready":
+        self.voices[language] = AVSpeechSynthesisVoice(language: language)
+        said = self.voices[language] != nil
+      case "say": said = self.say(text, language)
+      default: self.stop()
       }
-      stop()
-      let sentence = AVSpeechUtterance(string: text)
-      sentence.voice = voice
-      // A little slower than the voice's own pace.
-      sentence.rate = AVSpeechUtteranceDefaultSpeechRate * 0.92
-      synthesizer.speak(sentence)
-      result(true)
-    case "stop":
-      stop()
-      result(nil)
-    default: result(FlutterMethodNotImplemented)
+      let answer = said
+      DispatchQueue.main.async { result(answer) }
     }
+  }
+
+  private func say(_ text: String, _ language: String) -> Bool {
+    guard !text.isEmpty, text.count <= EduPaintVoice.mostCharacters,
+          let voice = voices[language] ?? AVSpeechSynthesisVoice(language: language) else {
+      return false
+    }
+    voices[language] = voice
+    stop()
+    let sentence = AVSpeechUtterance(string: text)
+    sentence.voice = voice
+    // A little slower than the voice's own pace.
+    sentence.rate = AVSpeechUtteranceDefaultSpeechRate * 0.92
+    synthesizer.speak(sentence)
+    return true
   }
 
   private func stop() {

@@ -68,7 +68,13 @@ void main() {
     ]);
     expect(files.values.first, big);
     if (!Platform.isWindows && File('/usr/bin/unzip').existsSync()) {
-      final said = Process.runSync('/usr/bin/unzip', ['-t', path]);
+      // The one of the Mac says the names in an encoding of its own.
+      final said = Process.runSync(
+        '/usr/bin/unzip',
+        ['-t', path],
+        stdoutEncoding: latin1,
+        stderrEncoding: latin1,
+      );
       expect(said.exitCode, 0, reason: '${said.stdout}${said.stderr}');
     }
   });

@@ -40,7 +40,9 @@ Future<Map<String, Object?>> runDeviceSelfTest() async {
   final results = <String, Object?>{};
   Future<void> check(String name, Future<Object?> Function() run) async {
     try {
-      final detail = await run();
+      // What the system never answers is a failure too, and the next checks
+      // are made all the same.
+      final detail = await run().timeout(const Duration(seconds: 90));
       results[name] = {'ok': true, 'detail': detail};
     } catch (error) {
       results[name] = {'ok': false, 'error': '$error'};

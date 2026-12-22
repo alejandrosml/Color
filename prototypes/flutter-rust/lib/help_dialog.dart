@@ -109,6 +109,31 @@ class HelpDialog extends StatelessWidget {
                 'En haut à gauche : une nouvelle feuille, ouvrir, mes dessins, exporter, imprimer, l’aide, les options et « À propos ». Sur un téléphone, tout est dans le tiroir.',
               ),
             ),
+            // What Color 1.5 does with a drawing.
+            _HelpRow(
+              key: Key('help-idea'),
+              picture: const GaletPicture(art: EduArt.idea, size: 40),
+              title: tr('Une idée ?'),
+              text: tr(
+                'Color te propose quelque chose à dessiner : un animal, un endroit, un détail drôle. À toi de l’inventer.',
+              ),
+            ),
+            _HelpRow(
+              key: Key('help-to-page'),
+              picture: const GaletPicture(art: EduArt.toPage, size: 40),
+              title: tr('Mon coloriage'),
+              text: tr(
+                'Ton dessin devient une page à colorier : ses contours seulement, sur une nouvelle feuille.',
+              ),
+            ),
+            _HelpRow(
+              key: Key('help-own-stamps'),
+              picture: const GaletPicture(art: EduArt.toStamp, size: 40),
+              title: tr('Mes tampons'),
+              text: tr(
+                'Parmi les tampons, « Mon dessin en tampon » fait un tampon de tout ce qui est sur ta feuille. Tu le retrouveras les fois suivantes.',
+              ),
+            ),
             if (!options.universeFixed)
               _HelpRow(
                 key: Key('help-universes'),
@@ -159,9 +184,9 @@ class HelpDialog extends StatelessWidget {
                 key: Key('help-gallery'),
                 picture: GaletPicture(art: EduArt.gallery, size: 40),
                 title: tr('Mes dessins'),
-                text: tr(
-                  'Chaque dessin que tu enregistres y laisse une carte : Color en garde une copie. Clique sur une carte pour reprendre le dessin, ou sur Diaporama pour les voir l’un après l’autre.',
-                ),
+                text:
+                    '${tr('Chaque dessin que tu enregistres y laisse une carte : Color en garde une copie. Clique sur une carte pour reprendre le dessin, ou sur Diaporama pour les voir l’un après l’autre.')} '
+                    '${tr('Le cœur range un dessin parmi tes préférés, et le crayon lui donne un nom.')}',
               ),
             _HelpRow(
               key: Key('help-film'),
@@ -171,6 +196,15 @@ class HelpDialog extends StatelessWidget {
                 'Ton dessin se refait tout seul sous tes yeux, élément par élément, de celui du dessous à celui du dessus. Il ne change pas.',
               ),
             ),
+            if (options.exports)
+              _HelpRow(
+                key: Key('help-take-film'),
+                picture: GaletPicture(art: EduArt.film, size: 40),
+                title: tr('Emporter le film'),
+                text: tr(
+                  'Quand ton dessin se refait tout seul, ce bouton en fait un film à garder et à montrer.',
+                ),
+              ),
             if (options.printing)
               _HelpRow(
                 key: Key('help-print'),
