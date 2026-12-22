@@ -59,14 +59,14 @@
         "marge": 0.5
       },
       "scenario-rasterisation-p90": {
-        "reference": 50.15,
-        "mesure": "1.0.1+40, scénario de test/live/studio_scenario.dart (application Linux en profile, cœur des boutiques), sous Xvfb sur une machine calme à deux cœurs x86-64 partagés, rendu llvmpipe (LLVM 20.1.2, 256 bits) : la plus lente de deux passages (50,15 et 49,73 ms). Marge de moitié, pour une machine partagée ; avant les images de la feuille (F-01), une image du tracé coûtait autant que le dessin est grand.",
+        "reference": 81.16,
+        "mesure": "1.5.0+47 en travail, le 22 décembre 2026 : la plus lente de deux passages de la recette Linux (81,16 et 76,59 ms). Deux causes, mesurées ce jour-là sur la même machine. La machine : la 1.4.1 y donne 66,79 ms, un tiers de plus que la référence d’avant. Et Flutter 3.50, qui dessine sous Linux avec Impeller (OpenGLESSDF) au lieu de Skia : sans carte graphique, l’image coûte de 15 à 20 % de plus, dès le commit qui n’apporte que Flutter 3.50 (0f89984, 81,58 ms) ; les nouveautés de Color n’y ajoutent rien (e4c2e49, 76,16 ms). Avec une vraie carte graphique, cette mesure ne dit rien. Avant : 1.0.1+40, scénario de test/live/studio_scenario.dart (application Linux en profile, cœur des boutiques), sous Xvfb sur une machine calme à deux cœurs x86-64 partagés, rendu llvmpipe (LLVM 20.1.2, 256 bits) : la plus lente de deux passages (50,15 et 49,73 ms). Marge de moitié, pour une machine partagée ; avant les images de la feuille (F-01), une image du tracé coûtait autant que le dessin est grand.",
         "rendu": "llvmpipe (LLVM 20.1.2, 256 bits)",
         "marge": 0.5
       },
       "scenario-rasterisation-p99": {
-        "reference": 57.92,
-        "mesure": "1.0.1+40, scénario de test/live/studio_scenario.dart (application Linux en profile, cœur des boutiques), sous Xvfb sur une machine calme à deux cœurs x86-64 partagés, rendu llvmpipe (LLVM 20.1.2, 256 bits) : la plus lente de deux passages (57,92 et 55,77 ms).",
+        "reference": 91.09,
+        "mesure": "1.5.0+47 en travail, le 22 décembre 2026 : la plus lente de deux passages de la recette Linux (91,09 et 89,94 ms). Deux causes, mesurées ce jour-là sur la même machine. La machine : la 1.4.1 y donne 73,37 ms, un tiers de plus que la référence d’avant. Et Flutter 3.50, qui dessine sous Linux avec Impeller (OpenGLESSDF) au lieu de Skia : sans carte graphique, l’image coûte de 15 à 20 % de plus, dès le commit qui n’apporte que Flutter 3.50 (0f89984, 94,74 ms) ; les nouveautés de Color n’y ajoutent rien (e4c2e49, 88,90 ms). Avec une vraie carte graphique, cette mesure ne dit rien. Avant : 1.0.1+40, scénario de test/live/studio_scenario.dart (application Linux en profile, cœur des boutiques), sous Xvfb sur une machine calme à deux cœurs x86-64 partagés, rendu llvmpipe (LLVM 20.1.2, 256 bits) : la plus lente de deux passages (57,92 et 55,77 ms).",
         "rendu": "llvmpipe (LLVM 20.1.2, 256 bits)",
         "marge": 0.5
       }
