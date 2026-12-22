@@ -213,6 +213,18 @@ final class Color {
   /// What « Mon dessin » says of the drawing.
   var caption: String { find("Mon dessin :")?.name ?? "" }
 
+  /// Whether a drawing with something on it is in the studio.
+  var holdsSomething: Bool {
+    let said = caption
+    return said.contains("élément") && !said.contains(": 0 élément")
+  }
+
+  /// « Mon dessin » closed again: a small window, as on the screen of 1024
+  /// points of GitHub's Macs, opens it as a menu that has its own button.
+  func closeMenu() -> Bool {
+    find("Fermer le menu") != nil ? press("Fermer le menu") : press("Mon dessin")
+  }
+
   func ends(within seconds: Double) -> Bool { wait(seconds) { self.running.isTerminated } }
 
   /// The request to quit that macOS sends when it shuts down.
@@ -252,7 +264,7 @@ try! files.copyItem(at: URL(fileURLWithPath: arguments[2]), to: drawing)
 
 print("1. Un dessin ouvert depuis le Finder")
 guard var color = Color.start(drawing) else { finish() }
-let named = wait(30) { color.caption.contains("élément") && !color.caption.contains("0 élément") }
+let named = wait(30) { color.holdsSomething }
 expect(named, "le dessin ouvert est dans l’atelier", color.caption)
 color.keep("1-ouvert")
 
@@ -273,7 +285,7 @@ for (step, size) in [(1280, 850), (900, 640), (1500, 900), (760, 700), (1280, 85
   color.keep("2-taille-\(step + 1)")
 }
 expect(color.press("Mon dessin") && wait(5) { color.find("Nouveau") != nil }, "« Mon dessin » s’ouvre")
-expect(color.press("Mon dessin") && wait(5) { color.find("Nouveau") == nil }, "et se referme")
+expect(color.closeMenu() && wait(5) { color.find("Nouveau") == nil }, "et se referme")
 
 print("3. Un trait, enregistré dans son fichier")
 var before = bytes(drawing)
@@ -297,7 +309,7 @@ expect(color.press("Mon dessin", within: 30) && color.press("Mes dessins"), "« 
 pause(1.5)
 color.keep("4-mes-dessins")
 expect(color.press("Reprendre "), "le dessin y est")
-expect(wait(10) { color.caption.contains("élément") && !color.caption.contains("0 élément") },
+expect(wait(10) { color.holdsSomething },
        "il revient", color.caption)
 color.draw(60)
 expect(color.press("Enregistrer") && wait(10) { bytes(drawing) != before },
@@ -320,7 +332,7 @@ if !ended { color.running.forceTerminate(); pause(2) }
 guard let third = Color.start(nil) else { finish() }
 color = third
 expect(color.press("Reprendre le dessin", within: 30), "au lancement suivant, le dessin est proposé")
-expect(wait(10) { color.caption.contains("élément") && !color.caption.contains("0 élément") },
+expect(wait(10) { color.holdsSomething },
        "et il revient avec son dernier trait", "avant : \(count) ; repris : \(color.caption)")
 color.keep("5-repris")
 color.running.forceTerminate()
