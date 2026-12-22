@@ -31,7 +31,7 @@ fn capture(document: &EpDocument) -> Result<EpExportSnapshot, i32> {
         text_bytes = text_bytes.checked_add(stroke.text.len()).ok_or(INVALID)?;
         if stroke.points.len() > MAX_STROKE_POINTS
             || point_count > MAX_TOTAL_POINTS
-            || stroke.text.len() > MAX_TEXT_BYTES
+            || stroke.text.len() > MAX_TEXT_BYTES.max(MAX_DRAWING_BYTES)
             || text_bytes > MAX_TOTAL_TEXT_BYTES
         {
             return Err(INVALID);

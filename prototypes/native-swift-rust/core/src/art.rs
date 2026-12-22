@@ -80,6 +80,10 @@ static INTERFACE: &[(&str, &str)] = &[
     ("logo", include_str!("../art/interface/logo.svg")),
     ("magie", include_str!("../art/interface/magie.svg")),
     ("mascotte", include_str!("../art/interface/mascotte.svg")),
+    (
+        "mon-tampon",
+        include_str!("../art/interface/mon-tampon.svg"),
+    ),
     ("nouveau", include_str!("../art/interface/nouveau.svg")),
     ("options", include_str!("../art/interface/options.svg")),
     ("ouvrir", include_str!("../art/interface/ouvrir.svg")),

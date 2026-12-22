@@ -222,8 +222,17 @@ fn every_stamp_exports_within_its_reserved_markup_and_invalid_requests_change_no
         let doc = Owned::new();
         assert_eq!(doc.stamp(corners(0.0, 0.0, 1200.0, 800.0), id, 0xabcdef), 0);
         let mut markup = String::new();
-        write_stamp_svg(&mut markup, id, 0xabcdef, 0.0, 0.0, 1200.0, 800.0).unwrap();
-        assert!(markup.len() <= stamp_svg_bytes(id), "stamp {id}");
+        write_stamp_svg(
+            &mut markup,
+            StampDrawing { id, own: &[] },
+            0xabcdef,
+            0.0,
+            0.0,
+            1200.0,
+            800.0,
+        )
+        .unwrap();
+        assert!(markup.len() <= stamp_svg_bytes(id, &[]), "stamp {id}");
         assert!(doc.svg().contains(&markup));
         // The first ones in the versions of before, the others in version 8.
         let bytes = if id < FIRST_STAMPS as u32 {
@@ -252,7 +261,7 @@ fn every_stamp_exports_within_its_reserved_markup_and_invalid_requests_change_no
         assert_eq!(ep_add_stamp(ptr::null_mut(), good.as_ptr(), 0, 0), INVALID);
     }
     assert_eq!(doc.state(), before);
-    assert_eq!(stamp_svg_bytes(ep_stamp_count()), 0);
+    assert_eq!(stamp_svg_bytes(ep_stamp_count(), &[]), 0);
 
     // A file naming a stamp this core does not know is refused, not guessed.
     assert_eq!(doc.stamp(good, 0, 0x123456), 0);

@@ -8,6 +8,7 @@ import 'package:edupaint_flutter_study/country_signs.dart';
 import 'package:edupaint_flutter_study/desktop_menu.dart';
 import 'package:edupaint_flutter_study/galets.dart';
 import 'package:edupaint_flutter_study/kept_colours.dart';
+import 'package:edupaint_flutter_study/own_stamps.dart';
 import 'package:edupaint_flutter_study/gallery_storage.dart';
 import 'package:edupaint_flutter_study/main.dart';
 import 'package:edupaint_flutter_study/options_dialog.dart';
@@ -36,6 +37,7 @@ class StudioDriver {
     this.voice,
     this.countrySigns = _inFrance,
     this.keptColours,
+    this.ownStamps,
     this.openRequests,
   }) : files = files ?? MemoryFiles(),
        recovery = recovery ?? MemoryRecovery();
@@ -67,6 +69,9 @@ class StudioDriver {
 
   /// The colours kept from an earlier session; none without them.
   final KeptColours? keptColours;
+
+  /// The stamps that the child made before; none without them.
+  final OwnStamps? ownStamps;
 
   static Future<CountrySigns> _inFrance() async =>
       CountrySigns(codes: const ['FR'], timeZones: const ['Europe/Paris']);
@@ -122,6 +127,7 @@ class StudioDriver {
         voice: voice ?? const SilentVoice(),
         countrySigns: countrySigns,
         keptColours: keptColours,
+        ownStamps: ownStamps,
         openRequests: openRequests ?? () => const Stream.empty(),
       ),
     );

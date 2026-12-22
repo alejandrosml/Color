@@ -132,6 +132,7 @@ const LAYERED_OBJECT_BYTES: usize = 36;
 const MAX_LAYERS: usize = 16;
 const MAX_TEXT_BYTES: usize = 2048;
 const MAX_TEXT_LINES: usize = 32;
+// The texts of a drawing and, since Color 1.5, the child's own stamps.
 const MAX_TOTAL_TEXT_BYTES: usize = 1 << 20;
 const MAX_RETAINED_TEXT_BYTES: usize = 2 << 20;
 const MIN_TEXT_SIZE: f32 = 4.0;
@@ -469,9 +470,15 @@ fn valid_width(kind: u32, width: f32) -> bool {
 fn valid_param(kind: u32, param: u32) -> bool {
     match kind {
         KIND_TEXT => param < FONT_COUNT,
-        KIND_STAMP => (param as usize) < STAMP_COUNT,
+        KIND_STAMP => (param as usize) < STAMP_COUNT || param == OWN_STAMP,
         _ => param == 0,
     }
+}
+
+// A text holds its characters, a stamp of the child's own its drawing; no
+// other object holds bytes.
+fn carries_text(kind: u32, param: u32) -> bool {
+    kind == KIND_TEXT || (kind == KIND_STAMP && param == OWN_STAMP)
 }
 
 struct Stroke {
@@ -488,7 +495,8 @@ struct Stroke {
     // Stable identifier of the owning layer, not its position in the stack.
     layer: u8,
     param: u32,
-    // Validated UTF-8 of a text object; empty (never allocated) otherwise.
+    // Validated UTF-8 of a text object, or the drawing of a stamp of the
+    // child's own (stamps.rs); empty (never allocated) otherwise.
     text: Vec<u8>,
     // What version 6 adds: look, pressures, rings, fineness.
     extras: Extras,
@@ -1380,7 +1388,7 @@ fn valid_new_object(
         && rgb <= 0x00ff_ffff
         && valid_width(style.kind, width)
         && valid_param(style.kind, param)
-        && (style.kind == KIND_TEXT) != text.is_empty()
+        && carries_text(style.kind, param) != text.is_empty()
         && points.iter().all(|point| {
             point.x.is_finite()
                 && point.y.is_finite()
@@ -1721,6 +1729,8 @@ unsafe fn new_object_of(object: &EpNewObject) -> Option<NewObject<'_>> {
     let points = unsafe { slice::from_raw_parts(object.points, object.count) };
     let text: &[u8] = if object.style.kind == KIND_TEXT {
         unsafe { text::checked_text(object.text, object.text_length) }?
+    } else if carries_text(object.style.kind, object.param) {
+        unsafe { stamps::checked_drawing(object.text, object.text_length) }?
     } else if object.text.is_null() && object.text_length == 0 {
         &[]
     } else {
@@ -2305,7 +2315,7 @@ fn svg_capacity(doc: &EpDocument) -> Option<usize> {
     for stroke in &doc.strokes {
         capacity = capacity.checked_add(match stroke.style.kind {
             KIND_TEXT => text_svg_bytes(&stroke.text),
-            KIND_STAMP => stamp_svg_bytes(stroke.param),
+            KIND_STAMP => stamp_svg_bytes(stroke.param, &stroke.text),
             _ => 0,
         })?;
         // A transform, a gradient, the rings of a contour; the marks of a
@@ -2574,7 +2584,11 @@ fn write_plain_object_svg(result: &mut String, stroke: &Stroke, index: usize) ->
                 stroke.param,
             )
         } else {
-            write_stamp_svg(result, stroke.param, stroke.rgb, x, y, width, height)
+            let drawing = StampDrawing {
+                id: stroke.param,
+                own: &stroke.text,
+            };
+            write_stamp_svg(result, drawing, stroke.rgb, x, y, width, height)
         };
     }
     if stroke.style.kind != 0 {

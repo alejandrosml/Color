@@ -75,6 +75,7 @@ import 'phone_menu.dart';
 import 'platform_words.dart';
 import 'country_signs.dart';
 import 'kept_colours.dart';
+import 'own_stamps.dart';
 import 'paint_pot.dart';
 import 'language.dart';
 import 'sheet_hint.dart';
@@ -89,6 +90,7 @@ import 'galets.dart';
 import 'hands_free.dart';
 import 'drawing_ideas.dart';
 import 'drawing_to_page.dart';
+import 'drawing_to_stamp.dart';
 import 'image_choice.dart';
 import 'studio_theme.dart';
 import 'symmetry.dart';
@@ -117,12 +119,14 @@ Future<void> main([List<String> arguments = const []]) async {
   studioLook.value = universe.look;
   wornUniverse = universe;
   final kept = await KeptColours.open();
+  final stamps = await OwnStamps.open();
   runApp(
     EduPaintApp(
       options: options,
       sounds: SystemSounds(),
       voice: SystemVoice(),
       keptColours: kept,
+      ownStamps: stamps,
       openRequests: () => systemOpenRequests(arguments),
     ),
   );
@@ -150,6 +154,7 @@ class EduPaintApp extends StatelessWidget {
     this.voice = const SilentVoice(),
     this.countrySigns = readCountrySigns,
     this.keptColours,
+    this.ownStamps,
     this.clock,
     this.openRequests = systemOpenRequests,
   });
@@ -171,6 +176,10 @@ class EduPaintApp extends StatelessWidget {
   /// The colours chosen last, kept from one session to the next; without
   /// them the recent colours last as long as the studio.
   final KeptColours? keptColours;
+
+  /// The stamps that the child made (« Mes tampons », Color 1.5); without
+  /// them, those it makes last as long as the studio.
+  final OwnStamps? ownStamps;
 
   /// What « Imprimer » asks: by default the print panel of the system.
   final StudioPrinter printer;
@@ -247,6 +256,7 @@ class EduPaintApp extends StatelessWidget {
       countrySigns: countrySigns,
       openRequests: openRequests,
       keptColours: keptColours,
+      ownStamps: ownStamps,
       clock: clock,
     ),
   );
@@ -263,6 +273,7 @@ class DrawingStudio extends StatefulWidget {
     this.sounds = const SilentSounds(),
     this.countrySigns = readCountrySigns,
     this.keptColours,
+    this.ownStamps,
     this.clock,
     this.openRequests = systemOpenRequests,
   });
@@ -281,6 +292,7 @@ class DrawingStudio extends StatefulWidget {
   final SoundPlayer sounds;
   final Future<CountrySigns> Function() countrySigns;
   final KeptColours? keptColours;
+  final OwnStamps? ownStamps;
   @override
   State<DrawingStudio> createState() => _DrawingStudioState();
 }
@@ -397,6 +409,7 @@ abstract class _StudioCore extends _StudioDocuments
     if (_options.companionReacts) _companionCue.value++;
   }
 
+  late final _ownStamps = widget.ownStamps ?? OwnStamps.memory();
   late final _recentColors = RecentPaintColors(
     initial: widget.keptColours?.colours ?? const [],
   );
@@ -3799,12 +3812,102 @@ abstract class _StudioCore extends _StudioDocuments
           catalog: catalog,
           selected: _stampId,
           rgb: _color,
+          own: _ownStamps,
         ),
       );
-      if (chosen != null && mounted) setState(() => _stampId = chosen);
+      if (chosen == null || !mounted) return;
+      switch (chosen) {
+        case makeOwnStamp:
+          await _drawingToStamp();
+        case removeOwnStamp:
+          await _removeStamp();
+        default:
+          setState(() => _stampId = chosen);
+      }
     } catch (error) {
       _error(error, message: tr('Les tampons ne sont pas disponibles.'));
     }
+  }
+
+  /// « Mon dessin en tampon » (Color 1.5): what is on the sheet becomes a
+  /// stamp of « Mes tampons », at once in hand. The sheet does not change.
+  Future<void> _drawingToStamp() async {
+    _settleLatch();
+    if (!_dialogAllowed) return;
+    _finishStroke();
+    if (_ownStamps.full) {
+      _showProblem(
+        StudioProblem.notice(
+          trf(
+            'Tu as déjà {0} tampons à toi. Retires-en un pour en faire un autre.',
+            ['${OwnStamps.capacity}'],
+          ),
+        ),
+      );
+      return;
+    }
+    setState(() {
+      _busy = true;
+    });
+    try {
+      final drawing = await stampDrawingOf(_document!);
+      if (!mounted) return;
+      if (drawing == null) {
+        _showProblem(
+          StudioProblem.notice(
+            tr(
+              'Dessine d’abord quelque chose : ton dessin deviendra un tampon.',
+            ),
+          ),
+        );
+        return;
+      }
+      final stamp = _ownStamps.add(drawing);
+      setState(() {
+        _stampId = stamp.number;
+        _stampTheme = StampTheme.mine;
+      });
+      final kept = await _ownStamps.written;
+      if (!mounted) return;
+      _showProblem(
+        StudioProblem.notice(
+          kept
+              ? tr('Ton dessin est devenu un tampon : pose-le où tu veux.')
+              : tr(
+                  'Ce tampon n’a pas pu être gardé : il servira jusqu’à la fermeture de Color.',
+                ),
+        ),
+      );
+      _react();
+    } on PictureTooBusy {
+      _showProblem(
+        StudioProblem.notice(
+          tr('Il y a trop de détails dans ce dessin pour en faire un tampon.'),
+        ),
+      );
+    } catch (error) {
+      _error(error, message: tr('Le tampon n’a pas pu être préparé.'));
+    } finally {
+      _releaseBusy();
+    }
+  }
+
+  /// Takes the stamp in hand off « Mes tampons », after a question.
+  Future<void> _removeStamp() async {
+    _settleLatch();
+    final stamp = _ownStamps.numbered(_stampId);
+    final art = _currentStamp;
+    if (!_dialogAllowed || stamp == null || art == null) return;
+    final removed = await _guardedDialog(
+      () => confirmStampRemoval(context, stamp, art),
+    );
+    if (!mounted || removed != true) return;
+    setState(() {
+      _ownStamps.remove(stamp);
+      _stampId = _ownStamps.stamps.firstOrNull?.number ?? 0;
+      _stampTheme = StampTheme.mine;
+    });
+    _sound(StudioSound.tool);
   }
 
   /// New objects always land on a layer that can be seen: when the layer

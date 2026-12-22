@@ -78,7 +78,9 @@ class _DrawingStudioState extends _StudioCore {
     StudioTool.magic => tr('Sorte de magie'),
     StudioTool.fill => tr('Façon de remplir'),
     StudioTool.stamp => trf('Tampon {0} · choisir un autre tampon', [
-      _currentStamp?.label ?? '',
+      _ownStamps.numbered(_stampId)?.name.toString() ??
+          _currentStamp?.label ??
+          '',
     ]),
     StudioTool.select => tr('Remplir la forme'),
     _ when _tool.group == ToolGroup.shapes => tr('Sorte de forme'),
@@ -1781,8 +1783,7 @@ class _DrawingStudioState extends _StudioCore {
     }
     // The theme that is shown: the one last opened, else that of the stamp in
     // hand.
-    final theme =
-        _stampTheme ?? StampTheme.named(catalog?[_stampId]?.key ?? '');
+    final theme = _stampTheme ?? StampTheme.holding(catalog?[_stampId]);
     final tile = 92.0 + 50 * (scale - 1);
     final columns = math.max(2, math.min(6, ((room + 4) / (tile + 4)).floor()));
     return SizedBox(
@@ -1794,6 +1795,7 @@ class _DrawingStudioState extends _StudioCore {
             StampThemeBar(
               catalog: catalog,
               shown: theme,
+              own: _ownStamps,
               rgb: _color,
               onChanged: enabled
                   ? (theme) => setState(() => _stampTheme = theme)
@@ -1805,11 +1807,14 @@ class _DrawingStudioState extends _StudioCore {
               spacing: 4,
               runSpacing: 4,
               children: [
-                for (final stamp in theme.of(catalog))
+                for (final stamp in theme.of(catalog, _ownStamps))
                   GaletTile(
                     key: Key('stamp-${stamp.key}'),
-                    name: stamp.label,
-                    label: trf('Tampon {0}', [stamp.label]),
+                    // Those of the child have a number for a name.
+                    name: _ownStamps.numbered(stamp.id)?.label ?? stamp.label,
+                    label:
+                        _ownStamps.numbered(stamp.id)?.label ??
+                        trf('Tampon {0}', [stamp.label]),
                     selected: stamp.id == _stampId,
                     width: tile,
                     height: 92 + 20 * (scale - 1),
@@ -1830,6 +1835,13 @@ class _DrawingStudioState extends _StudioCore {
                         : null,
                   ),
               ],
+            ),
+          if (theme == StampTheme.mine)
+            OwnStampButtons(
+              onMake: enabled ? _fromPanel(_drawingToStamp) : null,
+              onRemove: enabled && _ownStamps.numbered(_stampId) != null
+                  ? _fromPanel(_removeStamp)
+                  : null,
             ),
           _galetPanelRule(),
           _galetStampTurns(enabled),

@@ -25,6 +25,9 @@
 use super::*;
 use crate::layers::Layer;
 
+/// « Mes tampons » : the same picture, made into a stamp.
+mod own_stamp;
+
 /// The lines of the page: the ink of the pages of Color.
 const LINE_RGB: u32 = 0x002f_3d4a;
 /// Half the width of a line of the child's, in units of the sheet: what is

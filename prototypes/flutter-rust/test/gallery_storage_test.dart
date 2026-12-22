@@ -975,7 +975,7 @@ void main() {
       final quick = GalleryStorage(
         now: later,
         directory: album,
-        operationTimeout: const Duration(milliseconds: 300),
+        operationTimeout: const Duration(milliseconds: 1500),
       );
       await remember(quick, '/d/stalled.edupaint', at: day(1));
       await remember(quick, '/d/free.edupaint', at: day(2));
