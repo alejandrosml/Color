@@ -10,7 +10,7 @@
 // itself — a field, a switch, a menu — is written dark on dark.
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'galets.dart';
 import 'studio_colors.dart';
@@ -127,6 +127,9 @@ ThemeData studioTheme() {
       shadowColor: look.shadow,
       elevation: look.night ? 18 : 12,
       shape: dialogShape,
+      // What is behind a dialog darkens as it always did in Color, whatever
+      // the framework makes its default.
+      barrierColor: Colors.black54,
       titleTextStyle: letters.headlineSmall?.copyWith(
         fontSize: 22,
         fontWeight: FontWeight.w700,

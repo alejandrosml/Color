@@ -17,7 +17,7 @@ import 'package:edupaint_flutter_study/sheet_images.dart';
 import 'package:edupaint_flutter_study/studio_painters.dart';
 import 'package:edupaint_flutter_study/viewport.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 

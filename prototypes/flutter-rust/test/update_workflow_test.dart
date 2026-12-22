@@ -12,7 +12,7 @@ import 'package:edupaint_flutter_study/project_storage.dart';
 import 'package:edupaint_flutter_study/rust_document.dart';
 import 'package:edupaint_flutter_study/studio_files.dart';
 import 'package:edupaint_flutter_study/main.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -62,6 +62,7 @@ class _Album extends GalleryStorage {
     required int elementCount,
     DateTime? savedAt,
     bool ifAbsent = false,
+    Uint8List? access,
   }) => _real(
     () => super.remember(
       sourcePath: sourcePath,
@@ -73,6 +74,7 @@ class _Album extends GalleryStorage {
       elementCount: elementCount,
       savedAt: savedAt,
       ifAbsent: ifAbsent,
+      access: access,
     ),
   );
 }

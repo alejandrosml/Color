@@ -295,4 +295,38 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
     expect(events, ['capture 1', 'capture 2']);
   });
+
+  testWidgets('the session ends: what was requested is written first', (
+    tester,
+  ) async {
+    final events = <String>[];
+    final first = Completer<void>();
+    var revision = 1;
+    final scheduler = RecoveryScheduler(
+      delay: const Duration(seconds: 5),
+      writeLatest: () async {
+        events.add('capture $revision');
+        if (revision == 1) await first.future;
+      },
+      onError: (error, stack) => events.add('error'),
+    );
+    addTearDown(scheduler.dispose);
+    var settled = false;
+    await scheduler.flushAndWait();
+    expect(events, isEmpty);
+    scheduler.request();
+    unawaited(scheduler.flushAndWait().whenComplete(() => settled = true));
+    await tester.pump();
+    expect(events, ['capture 1']);
+    revision = 2;
+    scheduler.request();
+    scheduler.flushNow();
+    await tester.pump();
+    expect(settled, isFalse);
+    first.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(events, ['capture 1', 'capture 2']);
+    expect(settled, isTrue);
+  });
 }

@@ -192,7 +192,7 @@ def main():
     travail = Path(sys.argv[1]).resolve()
     journal = Journal(travail, 'iphone-ipad')
     sources, version = find_sources(travail)
-    check_flutter_sdk()
+    check_flutter_sdk(sources)
     journal.say('Color %s pour iPhone et iPad, dans le simulateur de Xcode' % version)
     journal.state(version=version, sources=str(sources), status='started')
 

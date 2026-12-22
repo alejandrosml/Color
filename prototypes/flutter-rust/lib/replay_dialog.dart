@@ -34,7 +34,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui show Image, PictureRasterizationException;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'document_renderer.dart';
 import 'fit_to_screen.dart';

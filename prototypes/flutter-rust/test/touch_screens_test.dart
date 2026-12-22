@@ -11,7 +11,7 @@ import 'package:edupaint_flutter_study/language.dart';
 import 'package:edupaint_flutter_study/platform_words.dart';
 import 'package:edupaint_flutter_study/studio_files.dart';
 import 'package:edupaint_flutter_study/studio_painters.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/studio_driver.dart';
@@ -211,7 +211,10 @@ void main() {
     test('a drawing is saved in Color’s folder, under a free name', () async {
       final studio = files();
       final first = await studio.chooseSave();
-      expect(first, '${folder.path}/documents${s}Dessins${s}Mon dessin.edupaint');
+      expect(
+        first,
+        '${folder.path}/documents${s}Dessins${s}Mon dessin.edupaint',
+      );
       await File(first!).writeAsBytes([1, 2, 3]);
       // Saved again, it stays where it is.
       expect(await studio.chooseSave(currentPath: first), first);

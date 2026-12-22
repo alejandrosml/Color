@@ -5,7 +5,7 @@
 // behind it: a child who knows the tables gets in.
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'fit_to_screen.dart';

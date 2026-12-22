@@ -2,7 +2,7 @@
 // A keyboard to click, for who writes with a pointer only. It types into a
 // text field through its controller, where the caret is, and never takes
 // the focus from that field: the caret stays in view while keys are pressed.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'studio_colors.dart';
 import 'studio_text.dart';

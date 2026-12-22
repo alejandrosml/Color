@@ -5,7 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:edupaint_flutter_study/draft_stroke.dart';
 import 'package:edupaint_flutter_study/rust_document.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _side = 300;

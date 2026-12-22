@@ -5,7 +5,7 @@
 // by the core as the sheet will paint it.
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'document_renderer.dart' show insidePaint, markPaths, markerAlpha;
 import 'galets.dart';

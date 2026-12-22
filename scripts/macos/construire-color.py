@@ -46,7 +46,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from outils import local_build  # noqa: E402
 
 SOURCES_NAME = re.compile(r'^Color-(\d+)\.(\d+)\.(\d+)\+(\d+)-sources$')
-PINNED_FLUTTER = '9584c6713b324636289d067944a46fd6b49df14b'
 MINIMUM_FREE_BYTES = 4 * 1024 ** 3
 # Where the previous builds of this Mac keep the pinned SDK, the dependency
 # cache and their working folders: outils.py. A trial names another place.
@@ -314,8 +313,19 @@ def check_everything(build, journal):
                 problems.append('Le SDK Dart est introuvable dans le SDK Flutter.')
         code, text = output_of(['git', '-C', SDK, 'rev-parse', 'HEAD'])
         facts['flutter_commit'] = text if code == 0 else 'inconnu'
-        if code == 0 and text != PINNED_FLUTTER:
-            problems.append('Le SDK Flutter n’est pas à la révision épinglée du projet (' + text[:10] + ').')
+        # The sources name the Flutter that they are built with.
+        wanted = {}
+        try:
+            wanted = json.loads((build.sources / 'scripts' / 'flutter-reference.json')
+                                .read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            problems.append('Ces sources ne disent pas avec quel Flutter les construire'
+                            ' (scripts/flutter-reference.json).')
+        facts['flutter_reference'] = wanted.get('flutter_version')
+        if code == 0 and wanted and text != wanted.get('flutter_revision'):
+            problems.append('Ces sources se construisent avec Flutter ' + str(wanted.get('flutter_version'))
+                            + ', et ce Mac en a un autre (' + text[:10] + ') : ouvre d’abord'
+                            ' « Mettre Flutter à jour ».')
         elif code != 0:
             problems.append('La révision du SDK Flutter n’a pas pu être lue : ' + text.splitlines()[-1][:200]
                             if text else 'La révision du SDK Flutter n’a pas pu être lue.')

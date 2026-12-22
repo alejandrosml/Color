@@ -1,0 +1,12 @@
+{
+  "policy": "Color is built with one release of the stable channel of Flutter, the same on every platform, named here and nowhere else.",
+  "flutter_version": "3.50.4",
+  "flutter_revision": "fd84ba6db81a704a5cc59ea539c3ecc244c930b3",
+  "flutter_engine_revision": "9cd60c2018612c4602571f959abc20236181c996",
+  "dart_version": "3.14.4",
+  "observed_on": "2026-12-22",
+  "observed_from": [
+    "https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json: 3.50.4, stable, 2026-12-21, the full revision",
+    "https://github.com/flutter/flutter, tag 3.50.4: the same revision; bin/cache/engine.stamp once the SDK is set up"
+  ]
+}

@@ -72,12 +72,13 @@ jobs:
           rustup toolchain install $version --profile minimal
           rustup target add --toolchain $version ${{ matrix.rust }}-pc-windows-msvc
           & (rustup which --toolchain $version rustc) --version --verbose
-      - name: Flutter épinglé
+      - name: Flutter de la référence
         shell: pwsh
         run: |
-          git clone --quiet --depth 1 --branch 3.47.4 https://github.com/flutter/flutter.git "$env:RUNNER_TEMP\flutter"
-          $commit = git -C "$env:RUNNER_TEMP\flutter" rev-parse HEAD
-          if ($commit -ne '9584c6713b324636289d067944a46fd6b49df14b') { throw "Flutter inattendu : $commit" }
+          $version = python scripts/flutter-reference.py --version
+          git clone --quiet --depth 1 --branch $version https://github.com/flutter/flutter.git "$env:RUNNER_TEMP\flutter"
+          python scripts/flutter-reference.py --verify "$env:RUNNER_TEMP\flutter"
+          if ($LASTEXITCODE -ne 0) { throw "Flutter inattendu" }
           & "$env:RUNNER_TEMP\flutter\bin\flutter.bat" --version
           & "$env:RUNNER_TEMP\flutter\bin\flutter.bat" precache --windows --no-android --no-ios --no-web --no-macos --no-linux --no-fuchsia
       - name: La recette

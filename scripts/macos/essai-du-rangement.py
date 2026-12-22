@@ -120,6 +120,29 @@ def main():
             expect(False, 'le disque absent est dit')
         except SystemExit as stopped:
             expect('« Disque Absent »' in str(stopped) and 'pas branché' in str(stopped), 'le disque absent est dit')
+        # The image is closed, then made smaller; still in use, it is left as it is.
+        fake, calls = root / 'hdiutil', root / 'appels.txt'
+        image = root / 'Outils.sparsebundle'
+        image.mkdir()
+        settings.write_text(json.dumps({'dossier': '/Volumes/Color-absent/build', 'image': str(image)}),
+                            encoding='utf-8')
+        kept = outils.HDIUTIL, outils.time.sleep, outils._let_go
+        outils.HDIUTIL, outils.time.sleep = str(fake), lambda _seconds: None
+        fake.write_text('#!/bin/sh\necho "$@" >> "%s"\n' % calls, encoding='utf-8')
+        fake.chmod(0o755)
+        said = outils.give_room_back(settings)
+        expect('resserrée à ce' in said and calls.read_text().startswith('compact ' + str(image)),
+               'l’image fermée est resserrée')
+        calls.unlink()
+        expect(outils._let_go(root / 'L') and calls.read_text().startswith('detach ' + str(root / 'L')),
+               'une image ouverte est d’abord fermée')
+        outils._let_go = lambda _volume: False
+        calls.unlink()
+        said = outils.give_room_back(settings)
+        expect('encore utilisée' in said and not calls.exists(), 'une image encore utilisée est laissée')
+        outils.HDIUTIL, outils.time.sleep, outils._let_go = kept
+        settings.write_text(json.dumps({'dossier': str(root / 'L')}), encoding='utf-8')
+        expect(outils.give_room_back(settings) is None, 'sans image, rien à resserrer')
         os.environ.clear()
         os.environ.update(named)
     print('\n%s' % ('Tout est rangé comme prévu.' if not failures else '%d échec(s).' % len(failures)))

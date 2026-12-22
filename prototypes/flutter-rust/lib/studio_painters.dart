@@ -3,7 +3,7 @@
 // of the inspector. They read prepared elements and never touch the document.
 import 'dart:ui' as ui show Image;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'child_art.dart' show ShapeMarkColours;
 import 'document_renderer.dart';

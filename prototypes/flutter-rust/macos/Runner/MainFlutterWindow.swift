@@ -1,5 +1,6 @@
 import Cocoa
 import FlutterMacOS
+import ImageIO
 import StoreKit
 
 /// Foundation performs the safe-save operation for a file selected by the user.
@@ -58,6 +59,86 @@ enum EduPaintAtomicFileWriter {
       }
       throw error
     }
+  }
+}
+
+/// The drawings that the person chose in a panel, kept within reach from one
+/// start of Color to the next (Color 1.5). The sandbox of macOS forgets them
+/// when Color ends, unless Color keeps a bookmark of the file: « Mes dessins »
+/// holds it with the card. The other side is lib/file_access.dart.
+private final class EduPaintFileAccess {
+  /// What was opened by a bookmark, until Color ends: a drawing taken from
+  /// « Mes dessins » is saved again in its file.
+  private var opened: [URL] = []
+
+  static func bookmark(path: String) -> Data? {
+    guard path.hasPrefix("/"), !path.utf8.contains(0) else { return nil }
+    return try? URL(fileURLWithPath: path).bookmarkData(options: [.withSecurityScope],
+                                                        includingResourceValuesForKeys: nil,
+                                                        relativeTo: nil)
+  }
+
+  /// Where the file of `bookmark` is now, even moved or renamed, ready to be
+  /// read and written; nil when it is gone, thrown away, or on a disk that is
+  /// not there: nothing is mounted and nothing is asked for it.
+  func regain(bookmark: Data) -> String? {
+    var stale = false
+    guard let url = try? URL(resolvingBookmarkData: bookmark,
+                             options: [.withSecurityScope, .withoutUI, .withoutMounting],
+                             relativeTo: nil, bookmarkDataIsStale: &stale),
+          url.isFileURL,
+          !url.pathComponents.contains(where: { $0 == ".Trash" || $0 == ".Trashes" }) else {
+      return nil
+    }
+    if !opened.contains(url), url.startAccessingSecurityScopedResource() {
+      opened.append(url)
+    }
+    return FileManager.default.isReadableFile(atPath: url.path) ? url.path : nil
+  }
+
+  deinit {
+    for url in opened { url.stopAccessingSecurityScopedResource() }
+  }
+}
+
+/// A picture that Color does not read by itself — HEIC, WebP, TIFF — or that
+/// is larger than it takes, made again as one that it reads: upright, its
+/// longer side of 4096 pixels at most. The other side is lib/image_choice.dart.
+enum ColorPictures {
+  private static let most = 4096
+
+  /// Nil when Color reads the file as it is, or when the system does not
+  /// know it either.
+  static func readable(path: String) -> Data? {
+    let once = [kCGImageSourceShouldCache: false] as CFDictionary
+    guard path.hasPrefix("/"), !path.utf8.contains(0),
+          let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, once),
+          let type = CGImageSourceGetType(source) as String?,
+          let facts = CGImageSourceCopyPropertiesAtIndex(source, 0, once) as? [CFString: Any],
+          let width = facts[kCGImagePropertyPixelWidth] as? Int,
+          let height = facts[kCGImagePropertyPixelHeight] as? Int,
+          width > 0, height > 0 else { return nil }
+    // The bounds of lib/raster_source.dart.
+    if ["public.png", "public.jpeg"].contains(type), width <= 8192, height <= 8192,
+       width * height <= 16 * 1024 * 1024 {
+      return nil
+    }
+    let made: [CFString: Any] = [
+      kCGImageSourceCreateThumbnailFromImageAlways: true,
+      kCGImageSourceCreateThumbnailWithTransform: true,
+      kCGImageSourceThumbnailMaxPixelSize: min(max(width, height), most),
+    ]
+    guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, made as CFDictionary) else {
+      return nil
+    }
+    // A picture one can see through stays so.
+    let opaque = [CGImageAlphaInfo.none, .noneSkipFirst, .noneSkipLast].contains(image.alphaInfo)
+    let bytes = NSMutableData()
+    guard let target = CGImageDestinationCreateWithData(
+      bytes, (opaque ? "public.jpeg" : "public.png") as CFString, 1, nil) else { return nil }
+    CGImageDestinationAddImage(
+      target, image, [kCGImageDestinationLossyCompressionQuality: 0.92] as CFDictionary)
+    return CGImageDestinationFinalize(target) ? bytes as Data : nil
   }
 }
 
@@ -183,7 +264,11 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
   private var soundChannel: FlutterMethodChannel?
   private var foldersChannel: FlutterMethodChannel?
   private var countryChannel: FlutterMethodChannel?
+  private var openChannel: FlutterMethodChannel?
+  // The drawings asked for before the studio listens; nil once it does.
+  private var drawingsToOpen: [[String: Any]]? = []
   private let sounds = EduPaintSounds()
+  private let fileAccess = EduPaintFileAccess()
   private var printJob: EduPaintPrintJob?
   private var diagnostics: EduPaintDiagnostics?
   private var lifecycleHandlerReady = false
@@ -213,6 +298,32 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
       let reply = response as? [String: Any]
       let shouldExit = reply?["response"] as? String == "exit"
       DispatchQueue.main.async { completion(shouldExit) }
+    }
+  }
+
+  /// Hands the drawings asked for in the Finder to the studio
+  /// (lib/open_requests.dart). macOS lets Color read and write them, as if
+  /// they had been chosen in its panel.
+  func openDrawings(_ urls: [URL]) {
+    for url in urls where url.isFileURL && url.pathExtension.lowercased() == "edupaint" {
+      let request: [String: Any] = ["path": url.path, "copy": false]
+      if drawingsToOpen == nil {
+        openChannel?.invokeMethod("open", arguments: request)
+      } else {
+        drawingsToOpen?.append(request)
+      }
+    }
+  }
+
+  /// The session of the person ends: Dart keeps the drawing for the next
+  /// start, then `done`. Without Dart there is nothing to wait for.
+  func keepForNextStart(_ done: @escaping () -> Void) {
+    guard lifecycleHandlerReady, let channel = lifecycleChannel else {
+      DispatchQueue.main.async(execute: done)
+      return
+    }
+    channel.invokeMethod("sessionEnds", arguments: nil) { _ in
+      DispatchQueue.main.async(execute: done)
     }
   }
 
@@ -299,8 +410,28 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     let channel = FlutterMethodChannel(name: "org.edupaint/files",
                                       binaryMessenger: flutterViewController.engine.binaryMessenger)
     let writeQueue = fileWriteQueue
-    channel.setMethodCallHandler { call, result in
-      guard call.method == "writeAtomic" else {
+    channel.setMethodCallHandler { [weak self] call, result in
+      switch call.method {
+      case "writeAtomic": break
+      case "keepAccess":
+        let path = (call.arguments as? [String: Any])?["path"] as? String
+        result(path.flatMap(EduPaintFileAccess.bookmark(path:)).map(FlutterStandardTypedData.init(bytes:)))
+        return
+      case "readablePicture":
+        guard let path = (call.arguments as? [String: Any])?["path"] as? String else {
+          result(nil)
+          return
+        }
+        DispatchQueue.global(qos: .userInitiated).async {
+          let bytes = ColorPictures.readable(path: path)
+          DispatchQueue.main.async { result(bytes.map(FlutterStandardTypedData.init(bytes:))) }
+        }
+        return
+      case "regainAccess":
+        let kept = (call.arguments as? [String: Any])?["access"] as? FlutterStandardTypedData
+        result(kept.flatMap { self?.fileAccess.regain(bookmark: $0.data) })
+        return
+      default:
         result(FlutterMethodNotImplemented)
         return
       }
@@ -337,6 +468,17 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
       }
     }
     foldersChannel = folders
+    let drawings = FlutterMethodChannel(name: "org.edupaint/open",
+                                        binaryMessenger: flutterViewController.engine.binaryMessenger)
+    drawings.setMethodCallHandler { [weak self] call, result in
+      guard call.method == "ready" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      result(self?.drawingsToOpen ?? [])
+      self?.drawingsToOpen = nil
+    }
+    openChannel = drawings
     // What the Mac says of its country, for the paint pot
     // (lib/country_signs.dart), at once: the region of the settings and the
     // time zone. The country of the App Store, which may be slow, is asked

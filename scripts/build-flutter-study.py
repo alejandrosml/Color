@@ -26,7 +26,9 @@ CORE_SOURCE = ROOT / 'prototypes/native-swift-rust/core/src/lib.rs'
 # sources of the dependencies in vendor/. Nothing is downloaded.
 CORE_FOLDER = CORE_SOURCE.parent.parent
 RUST_TARGET = 'aarch64-apple-darwin'
-PINNED_FLUTTER_COMMIT = '9584c6713b324636289d067944a46fd6b49df14b'
+# The release of Flutter that these sources are built with.
+PINNED_FLUTTER_COMMIT = json.loads(
+    (ROOT / 'scripts/flutter-reference.json').read_text(encoding='utf-8'))['flutter_revision']
 STAGING_MARKER = '.color-flutter-staging.json'
 PUB_CACHE_MARKER = '.color-pub-cache-staging.json'
 PUB_CACHE_MAX_BYTES = 165 * 1024 * 1024

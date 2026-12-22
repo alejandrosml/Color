@@ -61,6 +61,7 @@ class MemoryGallery extends GalleryStorage {
     required int elementCount,
     DateTime? savedAt,
     bool ifAbsent = false,
+    Uint8List? access,
   }) async {
     // Like the real album: nothing of its own folder gets a card.
     if (owns(sourcePath)) throw ArgumentError('Carte de galerie invalide.');
@@ -79,6 +80,7 @@ class MemoryGallery extends GalleryStorage {
       elementCount: elementCount,
       copyBytes: keepsCopy ? project.length : 0,
       thumbnailBytes: thumbnailPng.length,
+      access: access,
     );
     _thumbnails[id] = Uint8List.fromList(thumbnailPng);
     if (keepsCopy) {
@@ -123,7 +125,31 @@ class MemoryGallery extends GalleryStorage {
         copyBytes: 0,
         thumbnailBytes: entry.thumbnailBytes,
         removed: removed,
+        access: entry.access,
       );
+
+  @override
+  Future<void> follow(GalleryEntry entry, String path, String name) async {
+    final id = GalleryStorage.idFor(path);
+    final was = _entries.remove(entry.id);
+    final thumbnail = _thumbnails.remove(entry.id);
+    final copy = _copies.remove(entry.id);
+    if (was == null || _entries.containsKey(id)) return;
+    _entries[id] = GalleryEntry(
+      id: id,
+      name: name,
+      sourcePath: path,
+      savedAt: was.savedAt,
+      width: was.width,
+      height: was.height,
+      elementCount: was.elementCount,
+      copyBytes: was.copyBytes,
+      thumbnailBytes: was.thumbnailBytes,
+      access: was.access,
+    );
+    _thumbnails[id] = thumbnail!;
+    if (copy != null) _copies[id] = copy;
+  }
 
   @override
   Future<void> forget(GalleryEntry entry) async {

@@ -5,6 +5,7 @@ import 'dart:collection';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:edupaint_flutter_study/image_choice.dart';
 import 'package:edupaint_flutter_study/studio_files.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -204,13 +205,18 @@ void main() {
         'org.edupaint.project',
       ]);
       expect(panels.requests[1].confirmText, 'Dessiner sur cette image');
-      expect(panels.requests[1].groups.single.label, 'Image PNG ou JPEG');
+      expect(
+        panels.requests[1].groups.single.label,
+        systemReadsPictures ? 'Image' : 'Image PNG ou JPEG',
+      );
+      // An iPhone, an iPad and a Mac read more pictures than Color itself.
       expect(panels.requests[1].groups.single.extensions, [
         'png',
         'jpg',
         'jpeg',
+        if (systemReadsPictures) ...['heic', 'heif', 'webp', 'tif', 'tiff'],
       ]);
-      expect(panels.requests[1].groups.single.uniformTypeIdentifiers, [
+      expect(panels.requests[1].groups.single.uniformTypeIdentifiers!.take(2), [
         'public.png',
         'public.jpeg',
       ]);

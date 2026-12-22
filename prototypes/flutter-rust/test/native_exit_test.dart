@@ -87,4 +87,31 @@ void main() {
     },
     skip: !Platform.isMacOS,
   );
+
+  test('the end of the session is answered, whatever happens', () async {
+    Future<Object?> sessionEnds() {
+      final result = Completer<Object?>();
+      binding.channelBuffers.push(
+        channel.name,
+        codec.encodeMethodCall(const MethodCall('sessionEnds')),
+        (ByteData? data) => result.complete(codec.decodeEnvelope(data!)),
+      );
+      return result.future;
+    }
+
+    var kept = 0;
+    installNativeExitHandler(
+      () async => AppExitResponse.cancel,
+      onSessionEnd: () async => kept++,
+    );
+    expect(await sessionEnds(), isNull);
+    expect(kept, 1);
+    installNativeExitHandler(
+      () async => AppExitResponse.cancel,
+      onSessionEnd: () async => throw StateError('simulated full disk'),
+    );
+    expect(await sessionEnds(), isNull);
+    installNativeExitHandler(() async => AppExitResponse.cancel);
+    expect(await sessionEnds(), isNull);
+  }, skip: !Platform.isMacOS);
 }

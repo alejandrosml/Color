@@ -35,7 +35,7 @@ import sys
 import urllib.request
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from outils import local_build  # noqa: E402
+from outils import give_room_back, local_build  # noqa: E402
 
 VERSION = r'(\d+)\.(\d+)\.(\d+)[+-](\d+)'
 SOURCES = re.compile(r'^Color-' + VERSION + r'-sources$')
@@ -149,7 +149,11 @@ def main():
         if published:
             remove(folder)
     print('%s : %.2f Go.' % ('Place rendue' if published else 'Place à rendre', total / 1e9))
-    if not published:
+    if published:
+        said = give_room_back()
+        if said:
+            print(said)
+    else:
         print('Rien n’a été touché. Une fois la version en ligne, tout cela part.')
 
 

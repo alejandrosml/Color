@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'child_art.dart';
 import 'fit_to_screen.dart';

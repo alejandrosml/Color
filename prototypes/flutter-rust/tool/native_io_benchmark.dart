@@ -10,7 +10,7 @@ import 'dart:ui' as ui;
 import 'package:edupaint_flutter_study/native_diagnostics.dart';
 import 'package:edupaint_flutter_study/native_exit.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 const _files = MethodChannel('org.edupaint/files');

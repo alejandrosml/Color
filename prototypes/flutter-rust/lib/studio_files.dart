@@ -6,6 +6,8 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 
 import 'app_folders.dart';
+import 'file_access.dart';
+import 'image_choice.dart';
 import 'native_project_writer.dart';
 import 'own_drawings.dart';
 import 'platform_words.dart';
@@ -133,6 +135,20 @@ class StudioFiles {
     return folder;
   }
 
+  /// Puts the copy at [path], which the system made for Color, with the
+  /// drawings of that folder, under its own name made free with a number.
+  Future<String> takeIn(String path) async {
+    final folder = await ownDrawings();
+    final kept = _freeName(folder.path, drawingName(path), '.edupaint');
+    await File(path).copy(kept);
+    try {
+      await File(path).delete();
+    } on FileSystemException {
+      // The temporary folder of the system empties itself.
+    }
+    return kept;
+  }
+
   /// That folder on a tablet or a telephone; null on a computer, where the
   /// person chooses the place of each file.
   Future<Directory?> ownDrawingsHere() async =>
@@ -217,13 +233,36 @@ class StudioFiles {
   String shownPath(String path) =>
       _mobile ? (_handedNames[path] ?? fileName(path)) : path;
 
+  /// Whether « Sur une image » also finds the photos of the device.
+  bool get offersPhotos => deviceHasPhotos;
+
+  /// One of those photos: a copy made for Color, which [readImage] throws
+  /// away once read.
+  Future<String?> choosePhoto() => choosePhotoOfDevice();
+
   Future<String?> chooseImage() => _chooseSource(
     acceptedTypeGroups: [
-      XTypeGroup(
-        label: tr('Image PNG ou JPEG'),
-        extensions: ['png', 'jpg', 'jpeg'],
-        uniformTypeIdentifiers: ['public.png', 'public.jpeg'],
-      ),
+      systemReadsPictures
+          ? XTypeGroup(
+              label: tr('Image'),
+              extensions: const [
+                'png', 'jpg', 'jpeg', //
+                'heic', 'heif', 'webp', 'tif', 'tiff',
+              ],
+              uniformTypeIdentifiers: const [
+                'public.png',
+                'public.jpeg',
+                'public.heic',
+                'public.heif',
+                'org.webmproject.webp',
+                'public.tiff',
+              ],
+            )
+          : XTypeGroup(
+              label: tr('Image PNG ou JPEG'),
+              extensions: const ['png', 'jpg', 'jpeg'],
+              uniformTypeIdentifiers: const ['public.png', 'public.jpeg'],
+            ),
     ],
     confirmButtonText: tr('Dessiner sur cette image'),
     isImage: true,
@@ -269,11 +308,26 @@ class StudioFiles {
     confirmButtonText: confirmButtonText,
   ))?.path;
 
-  Future<Uint8List> readImage(String path) => ProjectStorage.readBoundedBytes(
-    path,
-    maximumBytes: maxRasterBytes,
-    tooLargeMessage: tr('Cette image dépasse la taille autorisée.'),
-  );
+  Future<Uint8List> readImage(String path) async {
+    try {
+      return await pictureMadeReadable(path) ??
+          await ProjectStorage.readBoundedBytes(
+            path,
+            maximumBytes: maxRasterBytes,
+            tooLargeMessage: tr('Cette image dépasse la taille autorisée.'),
+          );
+    } finally {
+      if (path.contains(
+        '${Platform.pathSeparator}color-inbox${Platform.pathSeparator}',
+      )) {
+        try {
+          await File(path).delete();
+        } on FileSystemException {
+          // The temporary folder of the system empties itself.
+        }
+      }
+    }
+  }
 
   Future<String?> chooseExport({String? currentPath}) => _mobile
       ? _outboxPath(_suggestedImageName(currentPath, '.svg'))
@@ -295,6 +349,11 @@ class StudioFiles {
       );
 
   Future<Uint8List> read(String path) => ProjectStorage.readProject(path);
+
+  /// What gives back the access to a drawing at another start of Color, and
+  /// where that drawing is then (file_access.dart).
+  Future<Uint8List?> keepAccess(String path) => keepFileAccess(path);
+  Future<String?> regainAccess(Uint8List access) => regainFileAccess(access);
 
   /// Real files are read and parsed by the worker, without a UI-side byte copy.
   /// Injected providers override this explicitly rather than bypassing their I/O.

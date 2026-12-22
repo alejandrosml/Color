@@ -4,7 +4,7 @@
 // Under each universe that has a decor, the button « Regarder » shows that
 // decor on the whole screen (decor_gaze.dart), unless an adult took the
 // button away.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'baked_pictures.dart';
 import 'child_art.dart';
