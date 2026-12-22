@@ -276,6 +276,10 @@ def stage_app(journal, sources, work):
 
 
 def homebrew_rust_version():
+    # A machine without Homebrew's Rust, as those of GitHub, names its own.
+    named = os.environ.get('COLOR_RUST_VERSION', '')
+    if re.fullmatch(r'\d+\.\d+\.\d+', named):
+        return named
     code, text = output(['/opt/homebrew/bin/rustc', '--version'])
     match = re.search(r'rustc (\d+\.\d+\.\d+)', text) if code == 0 else None
     if not match:

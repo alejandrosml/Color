@@ -560,6 +560,9 @@ def main(argv=None):
         shutil.rmtree(app)
     # Framework links must remain links; never flatten for ExFAT compatibility.
     shutil.copytree(built, app, symlinks=True)
+    # The product of Xcode has no Rust core: macOS knows it as a Color too, and
+    # would open a drawing with it (seen on 22 December 2026).
+    shutil.rmtree(built)
     diagnostics_marker = app / 'Contents/Resources/edupaint-diagnostics.enabled'
     if args.diagnostics:
         diagnostics_marker.write_text('Passive visibility diagnostics explicitly enabled by build script.\n')

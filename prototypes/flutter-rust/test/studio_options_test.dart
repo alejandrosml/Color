@@ -202,6 +202,10 @@ void main() {
         'decorWatch': true,
         // Every colour, for the grown-ups (Color 1.2): not asked for.
         'grownUpColours': false,
+        // Neither a pointer that clicks by resting nor switches (1.5).
+        'dwell': 'non',
+        'switches': 'aucun',
+        'switchPace': 'moyen',
       });
       // Nothing is left beside the file. By their names: Windows lists a
       // folder with its own separator.
@@ -323,5 +327,20 @@ void main() {
     expect(await store.change(store.value.copyWith(holdFree: true)), isFalse);
     expect(store.value.holdFree, isTrue);
     expect(store.unsaved, isTrue);
+  });
+
+  test('the ways to lead Color are kept, and a strange word is none', () {
+    const options = StudioOptions(
+      dwell: DwellTime.long,
+      switches: SwitchMode.two,
+      switchPace: SwitchPace.fast,
+    );
+    expect(StudioOptions.fromJson(options.toJson()), options);
+    expect(options.clicksHold, isTrue, reason: 'resting cannot hold');
+    expect(options.keysOnScreen, isTrue, reason: 'no keyboard to type with');
+    expect(
+      StudioOptions.fromJson({'dwell': 'toujours', 'switches': 3}),
+      StudioOptions.defaults,
+    );
   });
 }

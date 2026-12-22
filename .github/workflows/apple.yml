@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: MIT
+# Color sur les Mac de GitHub (macOS 27, puce Apple) : construite et testée par
+# les mêmes programmes que sur le Mac du projet, puis essayée dans sa vraie
+# fenêtre, avec ce que lit VoiceOver ; et dans le simulateur de l'iPhone et de
+# l'iPad. Rien n'est signé pour une boutique, ni publié.
+#
+# Lancé à la main (onglet « Actions », « Run workflow ») ou par un envoi sur la
+# branche « apple ».
+name: Apple
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [apple]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_SUPPRESS_ANALYTICS: 'true'
+
+jobs:
+  mac:
+    name: Mac
+    runs-on: xcode-27
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: La machine
+        run: scripts/macos/machine-de-github.sh
+      - name: La fermeture, sans fenêtre
+        run: python3 "$SOURCES/scripts/test-native-exit.py" "$RUNNER_TEMP/rapport-fermeture"
+      - name: Construire et tester
+        run: python3 "$SOURCES/scripts/macos/construire-color.py" "$TRAVAIL" < /dev/null
+      - name: Dans la vraie fenêtre
+        run: |
+          swiftc -O "$SOURCES/scripts/macos/essai-dans-la-fenetre.swift" -o "$RUNNER_TEMP/essai-dans-la-fenetre"
+          rm -rf "$COLOR_LOCAL_BUILD"/macos-color-*-release/Color.app
+          "$RUNNER_TEMP/essai-dans-la-fenetre" "$TRAVAIL"/Color\ *\ pour\ Mac/Color.app \
+            "$SOURCES/prototypes/native-swift-rust/core/test-fixtures/project-v6/riche.edupaint" \
+            "$RUNNER_TEMP/rapport-fenetre"
+      - name: Garder le rapport
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-mac
+          path: |
+            ${{ runner.temp }}/travail/construction-mac/journal/**
+            ${{ runner.temp }}/rapport-fermeture/*.log
+            ${{ runner.temp }}/rapport-fermeture/*.json
+            ${{ runner.temp }}/rapport-fenetre/**
+          if-no-files-found: warn
+
+  iphone-ipad:
+    name: iPhone et iPad
+    runs-on: xcode-27
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: La machine
+        run: scripts/macos/machine-de-github.sh
+      - name: Construire et essayer dans le simulateur
+        run: |
+          python3 "$SOURCES/scripts/macos/essayer-ios.py" "$TRAVAIL" < /dev/null
+          grep -q '"status": "passed"' "$TRAVAIL"/construction-mac/journal/*-iphone-ipad/etat.json
+      - name: Garder le rapport
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-iphone-ipad
+          path: ${{ runner.temp }}/travail/construction-mac/journal/**
+          if-no-files-found: warn

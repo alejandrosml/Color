@@ -2337,7 +2337,7 @@ class _DrawingStudioState extends _StudioCore {
         selectedKind: _selectedObject?.kind,
         keepsOwnColours:
             _selectedObject != null && _keepsOwnColours(_selectedObject!),
-        clickMoves: _options.holdFree,
+        clickMoves: _options.clicksHold,
         carried: _latch == _Latch.move,
         // Without the layers of the complete interface, « Ordre » does not
         // send an element to another one, nor to the locked layers of a

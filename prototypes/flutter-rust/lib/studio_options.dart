@@ -43,6 +43,70 @@ enum InterfaceLevel {
   };
 }
 
+/// « Cliquer en s'arrêtant » (Color 1.5): how long a pointer rests before it
+/// clicks by itself.
+enum DwellTime {
+  off('non', 'Non', null),
+  short('court', 'Un peu', Duration(milliseconds: 700)),
+  medium('moyen', 'Une seconde', Duration(milliseconds: 1100)),
+  long('long', 'Longtemps', Duration(milliseconds: 1900));
+
+  const DwellTime(this.code, this.frenchLabel, this.rest);
+
+  /// The name written in the options file; never translated or changed.
+  final String code;
+  final String frenchLabel;
+
+  /// Null when a pointer that rests does nothing.
+  final Duration? rest;
+  String get label => tr(frenchLabel);
+
+  static DwellTime fromCode(Object? code) =>
+      values.firstWhere((time) => time.code == code, orElse: () => off);
+}
+
+/// Color led with one or two switches (Color 1.5): big buttons made for a
+/// hand, a foot or a head, whose box says « Espace » and « Entrée » to the
+/// computer.
+enum SwitchMode {
+  off('aucun', 'Aucun'),
+
+  /// The buttons light up one after the other by themselves; the switch
+  /// chooses.
+  one('un', 'Un contacteur'),
+
+  /// « Espace » goes to the next one, « Entrée » chooses.
+  two('deux', 'Deux contacteurs');
+
+  const SwitchMode(this.code, this.frenchLabel);
+  final String code;
+  final String frenchLabel;
+  String get label => tr(frenchLabel);
+
+  static SwitchMode fromCode(Object? code) =>
+      values.firstWhere((mode) => mode.code == code, orElse: () => off);
+}
+
+/// How fast the light goes from a button to the next with one switch, and
+/// the pointer on the sheet with one or two.
+enum SwitchPace {
+  slow('lent', 'Lent', Duration(milliseconds: 2400), 60),
+  medium('moyen', 'Moyen', Duration(milliseconds: 1500), 110),
+  fast('rapide', 'Rapide', Duration(milliseconds: 900), 180);
+
+  const SwitchPace(this.code, this.frenchLabel, this.step, this.speed);
+  final String code;
+  final String frenchLabel;
+  final Duration step;
+
+  /// In logical pixels a second.
+  final double speed;
+  String get label => tr(frenchLabel);
+
+  static SwitchPace fromCode(Object? code) =>
+      values.firstWhere((pace) => pace.code == code, orElse: () => medium);
+}
+
 /// One state of the options. Immutable: a change makes another one.
 @immutable
 class StudioOptions {
@@ -65,6 +129,9 @@ class StudioOptions {
     this.decorNames = true,
     this.decorWatch = true,
     this.grownUpColours = false,
+    this.dwell = DwellTime.off,
+    this.switches = SwitchMode.off,
+    this.switchPace = SwitchPace.medium,
   });
 
   /// What a file that says nothing, or nothing readable, stands for: Color
@@ -140,6 +207,24 @@ class StudioOptions {
   /// else to find its way in (the owner, 12 November 2026).
   final bool grownUpColours;
 
+  /// A pointer that rests on a button or on the sheet clicks by itself
+  /// (Color 1.5): for eyes that lead it, a mouse of the head, a hand that
+  /// cannot press.
+  final DwellTime dwell;
+
+  /// Color led with one or two switches, and how fast (Color 1.5).
+  final SwitchMode switches;
+  final SwitchPace switchPace;
+
+  /// A click begins a gesture and another one ends it: asked for by itself,
+  /// or by a pointer that clicks by resting, which cannot hold.
+  bool get clicksHold => holdFree || dwell != DwellTime.off;
+
+  /// Keys to click for a text: asked for by themselves, or by a way of
+  /// leading Color that has no keyboard.
+  bool get keysOnScreen =>
+      screenKeyboard || dwell != DwellTime.off || switches != SwitchMode.off;
+
   /// A multiplication keeps the door of « Options », so that the youngest
   /// do not open them by chance. Off until an adult switches it on: by
   /// default everything is within reach.
@@ -164,6 +249,9 @@ class StudioOptions {
     bool? decorNames,
     bool? decorWatch,
     bool? grownUpColours,
+    DwellTime? dwell,
+    SwitchMode? switches,
+    SwitchPace? switchPace,
   }) => StudioOptions(
     level: level ?? this.level,
     printing: printing ?? this.printing,
@@ -183,6 +271,9 @@ class StudioOptions {
     decorNames: decorNames ?? this.decorNames,
     decorWatch: decorWatch ?? this.decorWatch,
     grownUpColours: grownUpColours ?? this.grownUpColours,
+    dwell: dwell ?? this.dwell,
+    switches: switches ?? this.switches,
+    switchPace: switchPace ?? this.switchPace,
   );
 
   /// The tools of the bar, in its order.
@@ -258,6 +349,9 @@ class StudioOptions {
     'decorNames': decorNames,
     'decorWatch': decorWatch,
     'grownUpColours': grownUpColours,
+    'dwell': dwell.code,
+    'switches': switches.code,
+    'switchPace': switchPace.code,
   };
 
   /// What a decoded options file says. Whatever is missing, of another type
@@ -303,6 +397,9 @@ class StudioOptions {
       decorNames: flag('decorNames', defaults.decorNames),
       decorWatch: flag('decorWatch', defaults.decorWatch),
       grownUpColours: flag('grownUpColours', defaults.grownUpColours),
+      dwell: DwellTime.fromCode(json['dwell']),
+      switches: SwitchMode.fromCode(json['switches']),
+      switchPace: SwitchPace.fromCode(json['switchPace']),
     );
   }
 
@@ -331,7 +428,10 @@ class StudioOptions {
       other.decorMotion == decorMotion &&
       other.decorNames == decorNames &&
       other.decorWatch == decorWatch &&
-      other.grownUpColours == grownUpColours;
+      other.grownUpColours == grownUpColours &&
+      other.dwell == dwell &&
+      other.switches == switches &&
+      other.switchPace == switchPace;
 
   @override
   int get hashCode => Object.hash(
@@ -352,7 +452,7 @@ class StudioOptions {
     decorMotion,
     decorNames,
     decorWatch,
-    grownUpColours,
+    Object.hash(grownUpColours, dwell, switches, switchPace),
   );
 
   @override

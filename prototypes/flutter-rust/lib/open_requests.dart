@@ -5,6 +5,10 @@
 // the Mac and the SceneDelegate of the iPhone and the iPad: what arrives
 // before the studio is ready waits there until it asks.
 //
+// On Windows and Linux the system starts Color with the name of the file. The
+// studio that already runs gets it from the second start, which ends (the
+// runners, in windows/runner and linux/runner).
+//
 // On an iPhone or an iPad a drawing of elsewhere comes as a copy, in Color's
 // temporary folder: the studio puts it with the others before opening it.
 import 'dart:async';
@@ -36,9 +40,21 @@ class OpenRequest {
 /// Where the requests of the system come from; a test gives its own.
 typedef OpenRequests = Stream<OpenRequest> Function();
 
+/// The drawing among the words that started Color: the first that is not an
+/// option of the engine.
+OpenRequest? requestOfArguments(List<String> arguments) {
+  for (final word in arguments) {
+    if (word.isEmpty || word.startsWith('-')) continue;
+    return OpenRequest(File(word).absolute.path);
+  }
+  return null;
+}
+
 /// The requests of the system, those that waited first. One studio listens.
-Stream<OpenRequest> systemOpenRequests() {
-  if (!Platform.isMacOS && !Platform.isIOS) return const Stream.empty();
+/// [arguments]: the words that started Color, on Windows and Linux.
+Stream<OpenRequest> systemOpenRequests([List<String> arguments = const []]) {
+  if (Platform.isAndroid) return const Stream.empty();
+  final launch = Platform.isWindows || Platform.isLinux;
   late final StreamController<OpenRequest> requests;
   void add(Object? message) {
     final request = OpenRequest.of(message);
@@ -51,6 +67,11 @@ Stream<OpenRequest> systemOpenRequests() {
         if (call.method != 'open') throw MissingPluginException();
         add(call.arguments);
       });
+      if (launch) {
+        final first = requestOfArguments(arguments);
+        if (first != null) requests.add(first);
+        return;
+      }
       try {
         final waiting = await _openChannel.invokeListMethod<Object?>('ready');
         waiting?.forEach(add);

@@ -65,6 +65,14 @@ def simulators(journal):
 def ios_runtime(listing):
     runtimes = [runtime for runtime in listing.get('runtimes', [])
                 if runtime.get('platform') == 'iOS' and runtime.get('isAvailable')]
+    # A release made for one model, as the iOS 27.1 of the iPhone Duo on the
+    # Macs of GitHub, knows no iPad.
+    families = {kind.get('identifier'): kind.get('productFamily')
+                for kind in listing.get('devicetypes', [])}
+    both = [runtime for runtime in runtimes
+            if {'iPad', 'iPhone'} <= {families.get(kind.get('identifier'))
+                                      for kind in runtime.get('supportedDeviceTypes', [])}]
+    runtimes = both or runtimes
     runtimes.sort(key=lambda runtime: [int(part) for part in
                                        runtime.get('version', '0').split('.') if part.isdigit()])
     return runtimes[-1] if runtimes else None

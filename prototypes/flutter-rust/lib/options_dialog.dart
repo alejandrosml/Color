@@ -292,6 +292,46 @@ class _OptionsDialogState extends State<OptionsDialog> {
     ];
   }
 
+  /// One choice among a few, each a chip large enough for any hand.
+  Widget _choice<T extends Enum>({
+    required String title,
+    required String subtitle,
+    required List<T> values,
+    required T chosen,
+    required String name,
+    required String Function(T value) label,
+    required ValueChanged<T> onChosen,
+  }) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: const TextStyle(fontSize: 16)),
+        const SizedBox(height: 2),
+        Text(subtitle, style: const TextStyle(fontSize: 13, height: 1.3)),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final value in values)
+              ChoiceChip(
+                key: Key('$name-${value.name}'),
+                label: Text(label(value)),
+                labelStyle: const TextStyle(fontSize: 15),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 10,
+                ),
+                selected: value == chosen,
+                onSelected: (_) => onChosen(value),
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => Focus(
     // Keys are swallowed while the dialog settles, wherever the focus is;
@@ -425,6 +465,47 @@ class _OptionsDialogState extends State<OptionsDialog> {
               onChanged: (value) =>
                   store.change(options.copyWith(steadyHand: value)),
             ),
+            _choice(
+              title: tr('Cliquer en s’arrêtant'),
+              subtitle: tr(
+                'Le pointeur clique tout seul quand il reste sur un bouton ou sur la feuille : pour une commande oculaire, une souris de tête, une main qui ne peut pas appuyer. À côté, il se repose. Il faut une souris, ou ce qui en tient lieu.',
+              ),
+              values: DwellTime.values,
+              chosen: options.dwell,
+              name: 'dwell',
+              label: (time) => time.label,
+              onChosen: (time) => store.change(options.copyWith(dwell: time)),
+            ),
+            _choice(
+              title: tr('Contacteurs'),
+              subtitle: switch (options.switches) {
+                SwitchMode.two => tr(
+                  'Espace passe au bouton suivant, Entrée le choisit. Sur la feuille, une rose des vents mène le pinceau.',
+                ),
+                _ => tr(
+                  'Les boutons s’éclairent l’un après l’autre ; Espace ou Entrée choisit celui qui est éclairé. Sur la feuille, une rose des vents mène le pinceau.',
+                ),
+              },
+              values: SwitchMode.values,
+              chosen: options.switches,
+              name: 'switches',
+              label: (mode) => mode.label,
+              onChosen: (mode) =>
+                  store.change(options.copyWith(switches: mode)),
+            ),
+            if (options.switches != SwitchMode.off)
+              _choice(
+                title: tr('Allure des contacteurs'),
+                subtitle: tr(
+                  'Le temps passé sur chaque bouton, et la vitesse du pinceau.',
+                ),
+                values: SwitchPace.values,
+                chosen: options.switchPace,
+                name: 'switchPace',
+                label: (pace) => pace.label,
+                onChosen: (pace) =>
+                    store.change(options.copyWith(switchPace: pace)),
+              ),
             ListTile(
               key: const Key('optionTouchShift'),
               contentPadding: const EdgeInsets.symmetric(horizontal: 4),
