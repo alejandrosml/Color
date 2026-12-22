@@ -4,6 +4,7 @@
 // and the calm of the system, the light that follows an injected clock,
 // and the cards that name the things of the decor.
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:edupaint_flutter_study/decor.dart';
@@ -532,14 +533,14 @@ void main() {
       final wallAt = Offset(tester.getSize(surface).width / 2, 6);
       final lamp = painting(tester).decor.lamp!;
       final bulb = inFrame(tester, lamp.bulb, DecorAnchor.right);
-      // The bulb comes out of the shade: towards the head of the lamp, the
-      // last of its circle is behind the shade, which is red there — by
-      // day, and when the bulb is lit.
+      // The bulb comes out of the shade: towards the head of the lamp, past
+      // the pale rim that hides the last of its circle, the shade is red —
+      // by day, and when the bulb is lit, for its light is never over it.
       final towardsTheHead = lamp.pivot - lamp.bulb;
       final hidden = inFrame(
         tester,
         lamp.bulb +
-            towardsTheHead / towardsTheHead.distance * (lamp.bulbRadius - 1.5),
+            towardsTheHead / towardsTheHead.distance * (lamp.bulbRadius + 5),
         DecorAnchor.right,
       );
       bool red(Color colour) =>
@@ -584,7 +585,14 @@ void main() {
       expect(night.computeLuminance(), lessThan(.3));
       expect(night.b, greaterThan(night.r));
       final frame = tester.getSize(decorFinder);
-      final inBeam = pixel(image, Offset(frame.width - 40, frame.height - 12));
+      final inBeam = pixel(
+        image,
+        inFrame(
+          tester,
+          lamp.bulb + Offset.fromDirection(lamp.angle * math.pi / 180, 45),
+          DecorAnchor.right,
+        ),
+      );
       final outOfBeam = pixel(
         image,
         Offset(frame.width / 2 + 150, frame.height - 4),

@@ -16,6 +16,7 @@ import 'package:edupaint_flutter_study/open_requests.dart';
 import 'package:edupaint_flutter_study/studio_options.dart';
 import 'package:edupaint_flutter_study/studio_printer.dart';
 import 'package:edupaint_flutter_study/studio_sounds.dart';
+import 'package:edupaint_flutter_study/voice.dart';
 import 'package:edupaint_flutter_study/view_transform.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,6 +33,7 @@ class StudioDriver {
     this.printer,
     this.options,
     this.sounds,
+    this.voice,
     this.countrySigns = _inFrance,
     this.keptColours,
     this.openRequests,
@@ -55,6 +57,9 @@ class StudioDriver {
 
   /// What hears the sounds. Without one the studio is silent.
   final SoundPlayer? sounds;
+
+  /// What « Color parle » says. Without one nothing is said.
+  final SpeakingVoice? voice;
 
   /// Where the device says it is: in France unless a test says otherwise,
   /// so that the paint pot closes small gaps.
@@ -114,6 +119,7 @@ class StudioDriver {
         printer: printer ?? printWithSystemPanel,
         options: options,
         sounds: sounds ?? const SilentSounds(),
+        voice: voice ?? const SilentVoice(),
         countrySigns: countrySigns,
         keptColours: keptColours,
         openRequests: openRequests ?? () => const Stream.empty(),

@@ -321,7 +321,12 @@ void main() {
     await until(tester, () => cards() == 1, what: 'its card');
     await openAlbum(studio);
     expect(find.byKey(const Key('galleryRemoved')), findsNothing);
-    await tester.tap(find.text('Retirer'));
+    final forget = find.byWidgetPredicate(
+      (widget) =>
+          widget.key is ValueKey<String> &&
+          (widget.key! as ValueKey<String>).value.startsWith('gallery-forget-'),
+    );
+    await tester.tap(forget);
     await tester.pumpAndSettle();
     expect(
       find.text(
@@ -344,7 +349,7 @@ void main() {
     await rest(tester);
     await tester.pumpAndSettle();
     // Nothing more is out: the album itself is shown again.
-    expect(find.text('Retirer'), findsOneWidget);
+    expect(forget, findsOneWidget);
     expect(find.byKey(const Key('galleryRemoved')), findsNothing);
     expect(cardsShown(), findsOneWidget);
     expect(tester.takeException(), isNull);

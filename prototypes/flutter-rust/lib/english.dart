@@ -115,7 +115,6 @@ const englishWords = <String, String>{
   'Sa carte disparaît d’ici, avec la copie que la galerie en gardait. Ton fichier enregistré reste à sa place.': 'Its card goes away from here, with the copy the gallery kept of it. Your saved file stays where it is.',
   'Retirer la carte': 'Remove the card',
   'Reprendre {0}, enregistré {1}': 'Open {0} again, saved {1}',
-  'Retirer': 'Remove',
   'Retirer {0} de la galerie': 'Remove {0} from the gallery',
   'Il quitte la galerie sans être effacé : tu le retrouveras dans « Dessins retirés ».': 'It leaves the gallery without being erased: you will find it in “Removed drawings”.',
   'Retirer le dessin': 'Remove the drawing',
@@ -288,6 +287,54 @@ const englishWords = <String, String>{
   'L’interface': 'The interface',
   'Ce que Color propose': 'What Color offers',
   'Le bouton Imprimer, son menu et son raccourci.': 'The Print button, its menu and its shortcut.',
+  'Color parle': 'Color speaks',
+  'Emporter le film': 'Take the film away',
+  'Je prépare ton film : {0} %': 'Getting your film ready: {0}%',
+  'Film enregistré : {0}': 'Film saved: {0}',
+  'Ton film est prêt : c’est une vidéo.': 'Your film is ready: it is a video.',
+  'Ton film est prêt : c’est une image qui bouge.':
+      'Your film is ready: it is a moving picture.',
+  'Le film n’a pas pu être préparé.': 'The film could not be made.',
+  'Vidéo': 'Video',
+  'Image animée GIF': 'Animated GIF',
+  'Enlever le cœur de {0}': 'Take the heart off {0}',
+  'Mettre un cœur à {0}': 'Put a heart on {0}',
+  'Donner un nom à {0}': 'Give {0} a name',
+  'Mes préférés': 'My favourites',
+  'Tous': 'All',
+  'Tout exporter': 'Export all',
+  'Quel est son nom ?': 'What is its name?',
+  'Valider': 'OK',
+  'C’est le nom qu’il a dans « Mes dessins ». Son fichier garde le sien.':
+      'This is its name in “My drawings”. Its file keeps its own.',
+  '{0}.zip': '{0}.zip',
+  'Archive ZIP': 'ZIP archive',
+  'Je rassemble tes dessins : {0} sur {1}…':
+      'Gathering your drawings: {0} of {1}…',
+  'Dessins exportés : {0} · {1}': 'Drawings exported: {0} · {1}',
+  'Tous tes dessins sont dans un seul fichier : une image et un projet Color pour chacun.':
+      'All your drawings are in a single file: an image and a Color project for each.',
+  'Dessins exportés : {0}. Dessins que Color ne peut plus lire d’ici : {1}.':
+      'Drawings exported: {0}. Drawings that Color can no longer read from here: {1}.',
+  'Tes dessins n’ont pas pu être exportés.':
+      'Your drawings could not be exported.',
+  'Images': 'Images',
+  'Projets Color': 'Color projects',
+  'Gribouille, dès 2 ans': 'Scribble, from the age of 2',
+  'Toute la surface dessine, avec tous les doigts, la souris ou le clavier, et aucun bouton à toucher par erreur. Pour en sortir, un adulte garde le doigt sur le cadenas.':
+      'The whole surface draws, with every finger, the mouse or the keyboard, and there is no button to press by mistake. To leave, an adult keeps a finger on the padlock.',
+  'Commencer': 'Start',
+  'Pour sortir, un adulte garde le doigt sur le cadenas.':
+      'To leave, an adult keeps a finger on the padlock.',
+  'Feuille à gribouiller': 'Sheet to scribble on',
+  'Sortir du mode gribouille : garder le doigt appuyé':
+      'Leave the scribble mode: keep the finger pressed',
+  'Bonjour ! Maintenant, je dis le nom des boutons.':
+      'Hello! From now on, I say the names of the buttons.',
+  'Pour qui ne lit pas encore : la voix de l’appareil dit le nom des boutons et des couleurs, le conseil de l’outil, les questions et les fiches du décor. Rien ne sort de l’appareil.':
+      'For those who do not read yet: the voice of the device says the names of the buttons and colours, the advice for the tool, the questions and the cards of the scenery. Nothing leaves the device.',
+  'Cet appareil n’a pas de voix pour cette langue. On en ajoute une dans ses réglages, puis on rallume cette option.':
+      'This device has no voice for this language. Add one in its settings, then switch this option on again.',
   'Sons': 'Sounds',
   'De petits sons répondent à ce que fait l’enfant.': 'Little sounds answer what the child does.',
   'Accessibilité': 'Accessibility',

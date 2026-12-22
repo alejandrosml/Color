@@ -14,10 +14,11 @@ import 'platform_words.dart';
 import 'touch_calibration.dart';
 import 'language.dart';
 import 'universe.dart';
+import 'voice.dart';
 
 /// How the options were left: closed, or towards one of the two dialogs
 /// that the simplest interface no longer shows in its header.
-enum OptionsExit { closed, help, about }
+enum OptionsExit { closed, help, about, scribble }
 
 Future<OptionsExit> showOptionsDialog(
   BuildContext context, {
@@ -46,6 +47,10 @@ class OptionsDialog extends StatefulWidget {
 class _OptionsDialogState extends State<OptionsDialog> {
   StudioOptionsStore get store => widget.store;
   bool _ready = false;
+
+  /// « Color parle » was switched on, and the device has no voice for the
+  /// language of the interface.
+  bool _voiceless = false;
   Timer? _settling;
 
   @override
@@ -60,6 +65,24 @@ class _OptionsDialogState extends State<OptionsDialog> {
   void dispose() {
     _settling?.cancel();
     super.dispose();
+  }
+
+  // Switched on, Color says so: the adult hears the voice, or reads why there
+  // is none.
+  Future<void> _speaks(bool on, StudioOptions options) async {
+    store.change(options.copyWith(speaks: on));
+    final voice = context.findAncestorWidgetOfExactType<VoiceGuide>()?.voice;
+    if (!on || voice == null) return setState(() => _voiceless = false);
+    final language = appLanguage.value;
+    final ready = await voice.ready(language);
+    if (!mounted || !store.value.speaks) return;
+    setState(() => _voiceless = !ready);
+    if (ready) {
+      voice.say(
+        tr('Bonjour ! Maintenant, je dis le nom des boutons.'),
+        language,
+      );
+    }
   }
 
   static const _heading = TextStyle(fontSize: 16, fontWeight: FontWeight.w700);
@@ -396,6 +419,44 @@ class _OptionsDialogState extends State<OptionsDialog> {
             Text(tr('L’interface'), style: _heading),
             const SizedBox(height: 8),
             for (final level in InterfaceLevel.values) _level(level, options),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tr('Gribouille, dès 2 ans'),
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          tr(
+                            'Toute la surface dessine, avec tous les doigts, la souris ou le clavier, et aucun bouton à toucher par erreur. Pour en sortir, un adulte garde le doigt sur le cadenas.',
+                          ),
+                          style: const TextStyle(fontSize: 13, height: 1.3),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  OutlinedButton(
+                    key: const Key('startScribble'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(88, 48),
+                    ),
+                    onPressed: () =>
+                        Navigator.pop(context, OptionsExit.scribble),
+                    child: Text(tr('Commencer')),
+                  ),
+                ],
+              ),
+            ),
             const SizedBox(height: 8),
             Text(tr('Ce que Color propose'), style: _heading),
             _switch(
@@ -413,6 +474,19 @@ class _OptionsDialogState extends State<OptionsDialog> {
               value: options.sounds,
               onChanged: (value) =>
                   store.change(options.copyWith(sounds: value)),
+            ),
+            _switch(
+              key: const Key('optionSpeaks'),
+              title: tr('Color parle'),
+              subtitle: _voiceless
+                  ? tr(
+                      'Cet appareil n’a pas de voix pour cette langue. On en ajoute une dans ses réglages, puis on rallume cette option.',
+                    )
+                  : tr(
+                      'Pour qui ne lit pas encore : la voix de l’appareil dit le nom des boutons et des couleurs, le conseil de l’outil, les questions et les fiches du décor. Rien ne sort de l’appareil.',
+                    ),
+              value: options.speaks,
+              onChanged: (value) => _speaks(value, options),
             ),
             _switch(
               key: const Key('optionCompanion'),

@@ -64,6 +64,10 @@ import 'options_dialog.dart';
 import 'adult_gate.dart';
 import 'gesture_sounds.dart';
 import 'studio_sounds.dart';
+import 'film_export.dart';
+import 'scribble.dart';
+import 'voice.dart';
+import 'zip_file.dart';
 import 'replay_dialog.dart';
 import 'device_self_test.dart';
 import 'fit_to_screen.dart';
@@ -117,6 +121,7 @@ Future<void> main([List<String> arguments = const []]) async {
     EduPaintApp(
       options: options,
       sounds: SystemSounds(),
+      voice: SystemVoice(),
       keptColours: kept,
       openRequests: () => systemOpenRequests(arguments),
     ),
@@ -142,6 +147,7 @@ class EduPaintApp extends StatelessWidget {
     this.printer = printWithSystemPanel,
     this.options,
     this.sounds = const SilentSounds(),
+    this.voice = const SilentVoice(),
     this.countrySigns = readCountrySigns,
     this.keptColours,
     this.clock,
@@ -175,6 +181,10 @@ class EduPaintApp extends StatelessWidget {
 
   /// What plays the sounds; silence unless the application says otherwise.
   final SoundPlayer sounds;
+
+  /// What speaks when « Color parle » is on (Color 1.5); nothing unless the
+  /// application says otherwise.
+  final SpeakingVoice voice;
 
   /// The album of saved drawings. When neither this nor [recoveryStorage] is
   /// given, the studio keeps one in Color's own folder; a studio whose
@@ -217,8 +227,13 @@ class EduPaintApp extends StatelessWidget {
       final options = this.options;
       return options == null
           ? fitted
-          : HandsFree(options: options, child: fitted);
+          : VoiceGuide(
+              options: options,
+              voice: voice,
+              child: HandsFree(options: options, onName: speak, child: fitted),
+            );
     },
+    navigatorObservers: [voiceObserver],
     // The dialogs and their controls wear the matter of the pebbles, in
     // the look of the moment (studio_theme.dart).
     theme: studioTheme(),
@@ -1111,13 +1126,16 @@ abstract class _StudioCore extends _StudioDocuments
           constraints: BoxConstraints(
             maxWidth: math.min(620.0, math.max(160.0, window.width - 2 * side)),
           ),
-          child: GaletNotice(
-            message: problem.message,
-            onClose: _closeNotice,
-            onDetails: problem.details == null
-                ? null
-                // A blocked press must not dismiss the notice.
-                : () => _showProblemDetails(problem),
+          child: Spoken(
+            text: problem.message,
+            child: GaletNotice(
+              message: problem.message,
+              onClose: _closeNotice,
+              onDetails: problem.details == null
+                  ? null
+                  // A blocked press must not dismiss the notice.
+                  : () => _showProblemDetails(problem),
+            ),
           ),
         ),
       ),
@@ -4360,9 +4378,77 @@ abstract class _StudioCore extends _StudioDocuments
         await _showHelp();
       case OptionsExit.about:
         await _showAbout();
+      case OptionsExit.scribble:
+        await _scribble();
       case OptionsExit.closed || null:
         break;
     }
+  }
+
+  /// « Gribouille » (Color 1.5): a sheet as large as the window, where a
+  /// child of two draws with every finger. The usual question comes first
+  /// when the drawing is not saved; each trait joins the document as it
+  /// ends, and what remains afterwards is a drawing like any other.
+  Future<void> _scribble() async {
+    _settleLatch();
+    if (!_dialogAllowed) return;
+    _finishStroke();
+    final (width, height) = scribbleSheet(MediaQuery.sizeOf(context));
+    setState(() => _busy = true);
+    RustDocument? replacement;
+    var ready = false;
+    try {
+      if (!await _confirmProceed() || !mounted) return;
+      replacement = RustDocument(width: width, height: height);
+      await _clearRecovery();
+      if (!mounted) return;
+      _replaceDocument(replacement, null);
+      replacement = null;
+      ready = true;
+    } catch (error) {
+      _error(
+        error,
+        message: tr('La nouvelle feuille n’a pas pu être préparée.'),
+      );
+    } finally {
+      replacement?.dispose();
+      _releaseBusy();
+    }
+    if (!ready || !mounted) return;
+    bool drawn(void Function(RustDocument document) add) {
+      final document = _document;
+      if (!mounted || document == null) return false;
+      try {
+        add(document);
+        setState(_refreshAfterMutation);
+        return true;
+      } catch (_) {
+        // The sheet is full, or the device is: the trait goes, the drawing
+        // stays.
+        return false;
+      }
+    }
+
+    await _guardedDialog<void>(
+      () => Navigator.of(context).push(
+        scribbleRoute(
+          sheet: Size(width.toDouble(), height.toDouble()),
+          sounds: _options.sounds ? widget.sounds : null,
+          random: debugMarkSeeds?.call(),
+          onTrait: (points, rgb, width) => drawn(
+            (document) => document.addStroke(points, rgb: rgb, width: width),
+          ),
+          onStamp: (stamp, box, rgb) => drawn(
+            (document) => document.addStamp(
+              DocumentPoint(box.left, box.top),
+              DocumentPoint(box.right, box.bottom),
+              stamp: stamp,
+              rgb: rgb,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   static String get _doorClosed => tr(
@@ -4395,14 +4481,84 @@ abstract class _StudioCore extends _StudioDocuments
       fixedLayers: document.lockedLayers,
       lineLayers: document.lockedLayers.difference({document.pageZoneLayer}),
     );
+    var takenAway = false;
     await _guardedDialog<void>(
       () => showReplayDialog(
         context,
         scene: scene,
         onStarted: () => _sound(StudioSound.film),
         onFinished: () => _sound(StudioSound.bravo),
+        onTakeAway: _options.exports ? () => takenAway = true : null,
       ),
     );
+    if (takenAway && mounted) await _takeFilm(scene);
+  }
+
+  /// « Emporter le film » (Color 1.5): the film that was just seen, in a
+  /// file. The drawing is not changed, and cannot be while it is made.
+  Future<void> _takeFilm(ReplayScene scene) async {
+    if (_busy || _confirmationOpen || _document == null) return;
+    setState(() => _busy = true);
+    final kind = widget.files.filmKind;
+    FilmPictures? pictures;
+    FilmMaker? maker;
+    String? draft;
+    try {
+      final path = await widget.files.chooseFilm(
+        kind,
+        currentPath: _currentPath,
+      );
+      if (path == null || !mounted) return;
+      draft = await widget.files.filmDraft(path);
+      pictures = FilmPictures(scene, longest: kind.longest);
+      maker = switch (kind) {
+        FilmKind.gif => GifMaker(draft, pictures.width, pictures.height),
+        FilmKind.video => await VideoMaker.begin(
+          draft,
+          pictures.width,
+          pictures.height,
+        ),
+      };
+      var shown = -1;
+      bool progress(double done) {
+        if (!mounted) return false;
+        final hundredths = (done * 100).floor();
+        if (hundredths != shown) {
+          shown = hundredths;
+          setState(
+            () => _busyLabel = trf('Je prépare ton film : {0} %', [hundredths]),
+          );
+        }
+        return true;
+      }
+
+      progress(0);
+      await WidgetsBinding.instance.endOfFrame;
+      if (!await makeFilm(pictures, maker, kind: kind, onProgress: progress)) {
+        return;
+      }
+      await widget.files.filmMade(draft, path, kind);
+      if (!mounted) return;
+      final place = widget.files.shownPath(path);
+      setState(() => _status = () => trf('Film enregistré : {0}', [place]));
+      _sound(StudioSound.printed);
+      _showProblem(
+        StudioProblem.notice(
+          kind == FilmKind.video
+              ? tr('Ton film est prêt : c’est une vidéo.')
+              : tr('Ton film est prêt : c’est une image qui bouge.'),
+        ),
+      );
+    } on CopyNotHandedOver {
+      // The person closed the system's panel: nothing to say.
+    } catch (error) {
+      _error(error, message: tr('Le film n’a pas pu être préparé.'));
+    } finally {
+      await maker?.dispose();
+      pictures?.dispose();
+      if (draft != null) await widget.files.dropFilmDraft(draft);
+      _releaseBusy();
+    }
   }
 
   void _toggleBigSheet() {
@@ -4758,6 +4914,7 @@ abstract class _StudioCore extends _StudioDocuments
   void _selectTool(StudioTool tool) {
     if (_busy || _confirmationOpen) return;
     if (tool.group == ToolGroup.shapes) _lastShapeTool = tool;
+    if (tool != _tool) speak(tool.tip.$2);
     _settleLatch();
     _cancelDraft();
     setState(() {

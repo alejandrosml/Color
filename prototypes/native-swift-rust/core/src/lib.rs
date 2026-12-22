@@ -8,7 +8,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use std::alloc::{alloc, Layout};
-use std::ffi::{c_char, CString};
+use std::ffi::{c_char, CStr, CString};
 use std::fmt::Write;
 use std::ptr;
 use std::slice;
@@ -43,6 +43,12 @@ mod resize;
 pub use resize::*;
 mod sound;
 pub use sound::*;
+// « Color parle » (Color 1.5): the voice of the device.
+mod voice;
+pub use voice::*;
+// The film of a drawing as an animated picture (Color 1.5).
+mod film;
+pub use film::*;
 mod print;
 pub use print::*;
 mod stamps;

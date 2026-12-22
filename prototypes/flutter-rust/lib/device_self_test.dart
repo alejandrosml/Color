@@ -12,12 +12,17 @@ import 'dart:typed_data';
 
 import 'app_folders.dart';
 import 'document_exports.dart';
+import 'document_renderer.dart';
+import 'film_export.dart';
 import 'gallery_storage.dart';
 import 'gallery_thumbnail.dart';
+import 'language.dart';
 import 'png_export.dart';
+import 'replay_dialog.dart';
 import 'rust_document.dart';
 import 'studio_files.dart';
 import 'studio_sounds.dart';
+import 'voice.dart';
 
 /// Whether this build is one of trial.
 const deviceSelfTest = bool.fromEnvironment('COLOR_SELF_TEST');
@@ -119,6 +124,59 @@ Future<Map<String, Object?>> runDeviceSelfTest() async {
     final answer = RustDocument.playSound(StudioSound.bravo.id);
     SystemSounds().play(StudioSound.click);
     return 'core answered $answer';
+  });
+  // « Color parle » and « Emporter le film » (Color 1.5): what only the
+  // system can do. A simulator may have no voice: that is an answer too.
+  await check('voice', () async {
+    final voice = SystemVoice();
+    final ready = [
+      for (final language in AppLanguage.values)
+        if (await voice.ready(language)) language.code,
+    ];
+    voice
+      ..say('Color', AppLanguage.french)
+      ..stop();
+    return 'voices for $ready';
+  });
+  await check('film', () async {
+    final kind = FilmKind.ofDevice;
+    final file = File(
+      '${(await temporaryFolder()).path}/essai${kind.extension}',
+    );
+    final elements = [
+      for (final stroke in document!.visibleStrokes) RenderedElement(stroke),
+    ];
+    final pictures = FilmPictures(
+      ReplayScene(
+        width: document!.width,
+        height: document!.height,
+        paperRgb: document!.paperRgb,
+        background: null,
+        elements: elements,
+        paintRank: [for (var i = 0; i < elements.length; i++) i],
+      ),
+      longest: 600,
+    );
+    final FilmMaker maker = kind == FilmKind.video
+        ? await VideoMaker.begin(file.path, pictures.width, pictures.height)
+        : GifMaker(file.path, pictures.width, pictures.height);
+    try {
+      if (!await makeFilm(
+        pictures,
+        maker,
+        kind: kind,
+        onProgress: (_) => true,
+      )) {
+        throw StateError('film arrêté');
+      }
+      final size = await file.length();
+      if (size < 500) throw StateError('film de $size octets');
+      return '${kind.name}, $size bytes';
+    } finally {
+      await maker.dispose();
+      pictures.dispose();
+      if (await file.exists()) await file.delete();
+    }
   });
   document?.dispose();
   final passed = results.values.whereType<Map>().every((r) => r['ok'] == true);

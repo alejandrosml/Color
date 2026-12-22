@@ -1131,6 +1131,7 @@ abstract class _StudioDocuments extends State<DrawingStudio> {
     // Drawings of Color's own folder that have no card yet come while the
     // album is looked at.
     unawaited(_adoptDrawings());
+    var exportsAll = false;
     final entry = await _guardedDialog(
       () => showGalleryDialog(
         context,
@@ -1139,9 +1140,142 @@ abstract class _StudioDocuments extends State<DrawingStudio> {
         ready: _cardsSettled(const Duration(seconds: 3)),
         changes: _albumChanges,
         opensFiles: _options.opensFiles,
+        screenKeyboard: _options.screenKeyboard,
+        onExportAll: _options.exports ? () => exportsAll = true : null,
       ),
     );
-    if (entry != null && mounted) await _openGalleryEntry(gallery, entry);
+    if (!mounted) return;
+    if (exportsAll) return _exportAlbum(gallery);
+    if (entry != null) await _openGalleryEntry(gallery, entry);
+  }
+
+  /// « Tout exporter » (Color 1.5): every drawing of the album in one ZIP
+  /// file, each as an image, that anything opens, and as its project, that
+  /// Color opens again. Nothing of the album nor of the files changes.
+  Future<void> _exportAlbum(GalleryStorage gallery) async {
+    if (_busy || _confirmationOpen || _document == null) return;
+    setState(() => _busy = true);
+    ZipFile? archive;
+    String? path;
+    var whole = false;
+    try {
+      final entries = await gallery.list();
+      if (entries.isEmpty || !mounted) return;
+      path = await widget.files.chooseArchive();
+      if (path == null || !mounted) return;
+      archive = await ZipFile.create(path);
+      var left = 0;
+      for (final (index, entry) in entries.indexed) {
+        setState(
+          () => _busyLabel = trf('Je rassemble tes dessins : {0} sur {1}…', [
+            index + 1,
+            entries.length,
+          ]),
+        );
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted) return;
+        if (!await _addToArchive(archive, gallery, entry)) left++;
+        if (!mounted) return;
+      }
+      if (archive.count == 0) {
+        throw const FileSystemException('Aucun dessin lisible.');
+      }
+      await archive.close();
+      whole = true;
+      await widget.files.archiveWritten(path);
+      if (!mounted) return;
+      final shown = widget.files.shownPath(path);
+      final done = entries.length - left;
+      setState(
+        () =>
+            _status = () => trf('Dessins exportés : {0} · {1}', [done, shown]),
+      );
+      _sound(StudioSound.printed);
+      _showProblem(
+        StudioProblem.notice(
+          left == 0
+              ? tr(
+                  'Tous tes dessins sont dans un seul fichier : une image et un projet Color pour chacun.',
+                )
+              : trf(
+                  'Dessins exportés : {0}. Dessins que Color ne peut plus lire d’ici : {1}.',
+                  [done, left],
+                ),
+        ),
+      );
+    } on CopyNotHandedOver {
+      // The person closed the system's panel: nothing to say.
+    } catch (error) {
+      _error(error, message: tr('Tes dessins n’ont pas pu être exportés.'));
+    } finally {
+      if (!whole && archive != null) {
+        await archive.abandon();
+        try {
+          await File(path!).delete();
+        } on FileSystemException {
+          // Half an archive that cannot be thrown away: it was said.
+        }
+      }
+      _releaseBusy();
+    }
+  }
+
+  // One drawing: its file as it is, or the copy of the album; its image as
+  // « Exporter » makes it. False when neither can be read.
+  Future<bool> _addToArchive(
+    ZipFile archive,
+    GalleryStorage gallery,
+    GalleryEntry entry,
+  ) async {
+    PreparedProject? prepared;
+    ui.Image? background;
+    Uint8List? project;
+    Uint8List? image;
+    try {
+      try {
+        project = await widget.files.read(await _fileOf(entry));
+        prepared = await RustDocument.loadProjectBytes(project);
+      } catch (_) {
+        project = await gallery.readCopy(entry);
+        if (project == null) return false;
+        prepared = await RustDocument.loadProjectBytes(project);
+      }
+      background = await _decodePreparedBackground(prepared);
+      final document = prepared.document;
+      if (canExportDocumentPng(
+        width: document.width,
+        height: document.height,
+        scale: 1,
+      )) {
+        image = await exportDocumentPng(
+          document.visibleStrokes,
+          width: document.width,
+          height: document.height,
+          scale: 1,
+          background: background,
+          paperRgb: document.paperRgb,
+        );
+      }
+    } catch (_) {
+      // This one only: the others go on.
+      return false;
+    } finally {
+      background?.dispose();
+      prepared?.dispose();
+    }
+    final title = entryTitle(entry);
+    final moment = entry.savedAt.toLocal();
+    if (image != null) {
+      await archive.add(tr('Images'), title, '.png', image, moment: moment);
+    }
+    await archive.add(
+      tr('Projets Color'),
+      title,
+      '.edupaint',
+      project,
+      moment: moment,
+    );
+    return true;
   }
 
   static String get _ownFolderStatus => tr(

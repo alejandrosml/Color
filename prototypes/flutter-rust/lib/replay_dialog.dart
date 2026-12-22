@@ -32,7 +32,8 @@
 // white: those that the paint pot coloured take their colour one after the
 // other, then the film redraws what the child drew.
 import 'dart:math' as math;
-import 'dart:ui' as ui show Image, PictureRasterizationException;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -176,12 +177,15 @@ class ReplayScene {
 /// The film starts by itself. [onStarted] is called every time it starts,
 /// when the dialog opens and at each « Revoir »; [onFinished] every time it
 /// reaches its end, not when it is closed or started again before. A sheet
-/// without any element to redraw has no film: neither is called.
+/// without any element to redraw has no film: neither is called. With
+/// [onTakeAway] a button offers to take the film away: it is called, and the
+/// dialog closes.
 Future<void> showReplayDialog(
   BuildContext context, {
   required ReplayScene scene,
   VoidCallback? onStarted,
   VoidCallback? onFinished,
+  VoidCallback? onTakeAway,
 }) => showDialog<void>(
   context: context,
   builder: (_) => FitDialog(
@@ -189,6 +193,7 @@ Future<void> showReplayDialog(
       scene: scene,
       onStarted: onStarted,
       onFinished: onFinished,
+      onTakeAway: onTakeAway,
     ),
   ),
 );
@@ -310,6 +315,7 @@ class ReplayDialog extends StatefulWidget {
     required this.scene,
     this.onStarted,
     this.onFinished,
+    this.onTakeAway,
   });
   final ReplayScene scene;
 
@@ -318,6 +324,9 @@ class ReplayDialog extends StatefulWidget {
 
   /// Called every time the film reaches its end.
   final VoidCallback? onFinished;
+
+  /// « Emporter le film »; null where nothing is exported.
+  final VoidCallback? onTakeAway;
 
   static String get title => tr('Ton dessin se refait tout seul');
   static String get sheetLabel => tr('Le film de ton dessin');
@@ -521,6 +530,20 @@ class _ReplayDialogState extends State<ReplayDialog>
     overflowSpacing: 8,
     overflowAlignment: OverflowBarAlignment.end,
     children: [
+      if (widget.onTakeAway != null && !_empty)
+        OutlinedButton.icon(
+          key: const Key('takeFilm'),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(88, 48),
+            visualDensity: VisualDensity.standard,
+          ),
+          onPressed: () {
+            widget.onTakeAway!();
+            Navigator.pop(context);
+          },
+          icon: const Icon(Icons.movie_creation_outlined),
+          label: Text(tr('Emporter le film')),
+        ),
       OutlinedButton.icon(
         key: const Key('replayAgain'),
         // The size of a child's target whatever the theme makes of buttons.
@@ -620,6 +643,84 @@ class _ReplayDialogState extends State<ReplayDialog>
       ),
     );
   }
+}
+
+/// The pictures of a film one by one, the sheet alone and nothing around it,
+/// for who takes the film away (« Emporter le film », Color 1.5): the very
+/// pictures that the dialog shows. The moments may come in any order; those
+/// that follow each other cost the least.
+class FilmPictures {
+  /// [longest]: the longest side of the pictures, in pixels. Both sides are
+  /// even, as a video wants them.
+  FilmPictures(ReplayScene scene, {required int longest})
+    : this._(scene, math.min(1, longest / math.max(scene.width, scene.height)));
+
+  FilmPictures._(ReplayScene scene, double scale)
+    : width = _even(scene.width * scale),
+      height = _even(scene.height * scale),
+      _film = _Film(
+        scene,
+        scene.background,
+        ReplayPlan(
+          scene.elements,
+          sheetDiagonal: math.sqrt(
+            scene.width * scene.width + scene.height * scene.height,
+          ),
+          fixed: scene.fixedCount,
+          recoloured: scene.recolouredCount,
+        ),
+        ReplayOrder(scene.paintRank),
+        ProxyAnimation(const AlwaysStoppedAnimation(0)),
+      ) {
+    if (scene.nothingToRedraw) {
+      throw ArgumentError('Ce dessin n’a pas de film.');
+    }
+  }
+
+  static int _even(double side) => math.max(2, (side / 2).round() * 2);
+
+  final int width;
+  final int height;
+  final _Film _film;
+
+  /// How long the film lasts, without the moment its last picture stays.
+  Duration get total => _film.plan.total;
+
+  /// The picture shown at [moment]: red, green, blue and alpha, the rows
+  /// from the top.
+  Future<Uint8List> at(Duration moment) async {
+    (_film.clock as ProxyAnimation).parent = AlwaysStoppedAnimation(
+      (moment.inMicroseconds / total.inMicroseconds).clamp(0.0, 1.0),
+    );
+    // The box of the dialog around a sheet of this size, and the sheet cut
+    // out of it.
+    const around = 16.0;
+    final box = Size(width + 2 * around, height + 2 * around);
+    final view = _sheetIn(box, _film.scene);
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)
+      ..scale(width / view.width, height / view.height)
+      ..translate(-view.left, -view.top);
+    _RestingPainter(_film, _film.clock, pixelRatio: 1).paint(canvas, box);
+    _MovingPainter(_film, overshoot: true).paint(canvas, box);
+    final picture = recorder.endRecording();
+    ui.Image? image;
+    try {
+      image = await picture.toImage(width, height);
+      final bytes = await image.toByteData(
+        format: ui.ImageByteFormat.rawStraightRgba,
+      );
+      return bytes!.buffer.asUint8List(
+        bytes.offsetInBytes,
+        bytes.lengthInBytes,
+      );
+    } finally {
+      image?.dispose();
+      picture.dispose();
+    }
+  }
+
+  void dispose() => _film.dispose();
 }
 
 /// Images of the kept picture made by every film: what the tests count.

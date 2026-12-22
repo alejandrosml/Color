@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import AVFoundation
+import Accelerate
 import Flutter
 import ImageIO
 import PhotosUI
@@ -147,7 +148,201 @@ enum ColorPictures {
   }
 }
 
-/// What only iOS does for Color: play its small sounds, print the sheet, and
+/// « Color parle » (Color 1.5): the voice of the device says a few words for a
+/// child who does not read yet: the name of a tool, an advice, the card of an
+/// animal. The voice is the one the person chose in the settings of the
+/// device, and nothing leaves it. The other side is lib/voice.dart. The last
+/// sentence is what matters: it cuts the one before.
+final class ColorVoice {
+  private lazy var synthesizer = AVSpeechSynthesizer()
+
+  /// Longer than any text of Color.
+  private static let mostCharacters = 4096
+
+  func answer(_ call: FlutterMethodCall, _ result: FlutterResult) {
+    let values = call.arguments as? [String: Any]
+    let language = values?["language"] as? String ?? ""
+    switch call.method {
+    case "ready":
+      result(AVSpeechSynthesisVoice(language: language) != nil)
+    case "say":
+      guard let text = values?["text"] as? String, !text.isEmpty,
+            text.count <= ColorVoice.mostCharacters,
+            let voice = AVSpeechSynthesisVoice(language: language) else {
+        result(false)
+        return
+      }
+      stop()
+      let sentence = AVSpeechUtterance(string: text)
+      sentence.voice = voice
+      // A little slower than the voice's own pace.
+      sentence.rate = AVSpeechUtteranceDefaultSpeechRate * 0.92
+      synthesizer.speak(sentence)
+      result(true)
+    case "stop":
+      stop()
+      result(nil)
+    default: result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func stop() {
+    if synthesizer.isSpeaking { synthesizer.stopSpeaking(at: .immediate) }
+  }
+}
+
+/// « Emporter le film » (Color 1.5): the pictures of the film of a drawing,
+/// which Dart paints and hands over one by one, become a video that every
+/// telephone plays (H.264 in an MP4). The other side is lib/film_export.dart.
+/// Off the main thread, one picture at a time: a picture is answered once it
+/// is taken, and the next one comes then.
+final class ColorFilm {
+  private let work = DispatchQueue(label: "org.edupaint.film", qos: .userInitiated)
+  private var writer: AVAssetWriter?
+  private var input: AVAssetWriterInput?
+  private var pictures: AVAssetWriterInputPixelBufferAdaptor?
+  private var width = 0
+  private var height = 0
+  private var clock = CMTime.zero
+
+  func answer(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
+    let values = call.arguments as? [String: Any]
+    func reply(_ done: @escaping () -> Bool) {
+      work.async {
+        let answer = done()
+        DispatchQueue.main.async { result(answer) }
+      }
+    }
+    switch call.method {
+    case "begin":
+      guard let path = values?["path"] as? String, path.hasPrefix("/"),
+            let width = values?["width"] as? Int, let height = values?["height"] as? Int,
+            (2...4096).contains(width), (2...4096).contains(height),
+            width % 2 == 0, height % 2 == 0 else {
+        result(false)
+        return
+      }
+      reply { self.begin(URL(fileURLWithPath: path), width: width, height: height) }
+    case "add":
+      guard let rgba = (values?["rgba"] as? FlutterStandardTypedData)?.data,
+            let milliseconds = values?["milliseconds"] as? Int, milliseconds > 0 else {
+        result(false)
+        return
+      }
+      reply { self.add(rgba, milliseconds: milliseconds) }
+    case "finish":
+      work.async { self.finish { done in DispatchQueue.main.async { result(done) } } }
+    case "abandon":
+      reply {
+        self.writer?.cancelWriting()
+        self.forget()
+        return true
+      }
+    default: result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func begin(_ url: URL, width: Int, height: Int) -> Bool {
+    writer?.cancelWriting()
+    forget()
+    // What a film cut short left there; the system refuses to write over it.
+    try? FileManager.default.removeItem(at: url)
+    guard let writer = try? AVAssetWriter(outputURL: url, fileType: .mp4) else { return false }
+    let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
+      AVVideoCodecKey: AVVideoCodecType.h264,
+      AVVideoWidthKey: width,
+      AVVideoHeightKey: height,
+      AVVideoCompressionPropertiesKey: [
+        AVVideoAverageBitRateKey: 5_000_000,
+        AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
+      ],
+      AVVideoColorPropertiesKey: [
+        AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
+        AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
+        AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
+      ],
+    ])
+    input.expectsMediaDataInRealTime = false
+    let pictures = AVAssetWriterInputPixelBufferAdaptor(
+      assetWriterInput: input,
+      sourcePixelBufferAttributes: [
+        kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+        kCVPixelBufferWidthKey as String: width,
+        kCVPixelBufferHeightKey as String: height,
+      ])
+    guard writer.canAdd(input) else { return false }
+    writer.add(input)
+    writer.shouldOptimizeForNetworkUse = true
+    guard writer.startWriting() else { return false }
+    writer.startSession(atSourceTime: .zero)
+    self.writer = writer
+    self.input = input
+    self.pictures = pictures
+    self.width = width
+    self.height = height
+    clock = .zero
+    return true
+  }
+
+  private func add(_ rgba: Data, milliseconds: Int) -> Bool {
+    guard let writer = writer, let input = input, let pictures = pictures,
+          rgba.count == width * height * 4 else { return false }
+    // The encoder takes the pictures at its own pace.
+    let limit = Date().addingTimeInterval(20)
+    while !input.isReadyForMoreMediaData {
+      guard writer.status == .writing, Date() < limit else { return false }
+      Thread.sleep(forTimeInterval: 0.004)
+    }
+    var made: CVPixelBuffer?
+    guard let pool = pictures.pixelBufferPool,
+          CVPixelBufferPoolCreatePixelBuffer(nil, pool, &made) == kCVReturnSuccess,
+          let buffer = made else { return false }
+    CVPixelBufferLockBaseAddress(buffer, [])
+    let copied = rgba.withUnsafeBytes { bytes -> Bool in
+      guard let from = bytes.baseAddress,
+            let to = CVPixelBufferGetBaseAddress(buffer) else { return false }
+      var source = vImage_Buffer(
+        data: UnsafeMutableRawPointer(mutating: from), height: vImagePixelCount(height),
+        width: vImagePixelCount(width), rowBytes: width * 4)
+      var target = vImage_Buffer(
+        data: to, height: vImagePixelCount(height), width: vImagePixelCount(width),
+        rowBytes: CVPixelBufferGetBytesPerRow(buffer))
+      // Red, green, blue, alpha to blue, green, red, alpha.
+      return vImagePermuteChannels_ARGB8888(
+        &source, &target, [2, 1, 0, 3], vImage_Flags(kvImageNoFlags)) == kvImageNoError
+    }
+    CVPixelBufferUnlockBaseAddress(buffer, [])
+    guard copied, pictures.append(buffer, withPresentationTime: clock) else { return false }
+    clock = clock + CMTime(value: CMTimeValue(milliseconds), timescale: 1000)
+    return true
+  }
+
+  private func finish(_ done: @escaping (Bool) -> Void) {
+    guard let writer = writer, let input = input, writer.status == .writing else {
+      forget()
+      done(false)
+      return
+    }
+    input.markAsFinished()
+    // The last picture stays until here.
+    writer.endSession(atSourceTime: clock)
+    writer.finishWriting {
+      let whole = writer.status == .completed
+      self.work.async {
+        self.forget()
+        done(whole)
+      }
+    }
+  }
+
+  private func forget() {
+    writer = nil
+    input = nil
+    pictures = nil
+  }
+}
+
+/// What only iOS does for Color: speak, play its small sounds, print the sheet, and
 /// put a copy of a file where the person chooses. The other side is in lib/:
 /// studio_sounds.dart, studio_printer.dart and studio_files.dart. A sound is
 /// never worth an error: whatever fails there is silence.
@@ -156,6 +351,8 @@ final class ColorNative: NSObject, UIDocumentPickerDelegate, PHPickerViewControl
 {
   private let registrar: FlutterPluginRegistrar
   private var channels: [FlutterMethodChannel] = []
+  private let voice = ColorVoice()
+  private let film = ColorFilm()
   private var players: [Int: AVAudioPlayer] = [:]
   private var sessionReady = false
   private var pendingCopy: FlutterResult?
@@ -178,6 +375,24 @@ final class ColorNative: NSObject, UIDocumentPickerDelegate, PHPickerViewControl
         return
       }
       result(self?.play(call.arguments) ?? false)
+    }
+    let spoken = FlutterMethodChannel(name: "org.edupaint/voice", binaryMessenger: messenger)
+    spoken.setMethodCallHandler { [weak self] call, result in
+      guard let self = self else {
+        result(false)
+        return
+      }
+      // A device put to silence stays silent.
+      self.prepareSession()
+      self.voice.answer(call, result)
+    }
+    let films = FlutterMethodChannel(name: "org.edupaint/film", binaryMessenger: messenger)
+    films.setMethodCallHandler { [weak self] call, result in
+      guard let self = self else {
+        result(false)
+        return
+      }
+      self.film.answer(call, result)
     }
     let printer = FlutterMethodChannel(name: "org.edupaint/print", binaryMessenger: messenger)
     printer.setMethodCallHandler { [weak self] call, result in
@@ -229,7 +444,7 @@ final class ColorNative: NSObject, UIDocumentPickerDelegate, PHPickerViewControl
       default: result(FlutterMethodNotImplemented)
       }
     }
-    channels = [sound, printer, files, folders, country]
+    channels = [sound, spoken, films, printer, files, folders, country]
   }
 
   /// What the device says of its country, for the paint pot
@@ -277,6 +492,14 @@ final class ColorNative: NSObject, UIDocumentPickerDelegate, PHPickerViewControl
 
   // MARK: Sounds
 
+  /// Ambient: the sounds and the voice of Color mix with whatever plays, and
+  /// the silent switch of the device silences them.
+  private func prepareSession() {
+    if sessionReady { return }
+    try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [])
+    sessionReady = true
+  }
+
   /// Starts the sound `id` from its beginning. `wav` comes with the first
   /// request for a sound and is kept for the next ones. True when the sound
   /// started; false also says that its bytes are wanted again.
@@ -284,12 +507,7 @@ final class ColorNative: NSObject, UIDocumentPickerDelegate, PHPickerViewControl
     guard let values = arguments as? [String: Any],
           let id = values["id"] as? Int,
           id >= 0, id < ColorNative.mostSounds else { return false }
-    if !sessionReady {
-      // Ambient: the sounds of Color mix with whatever plays, and the
-      // silent switch of the device silences them.
-      try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [])
-      sessionReady = true
-    }
+    prepareSession()
     if let bytes = values["wav"] as? FlutterStandardTypedData {
       // The engine keeps the bytes of the message only until the answer: the
       // sound gets a copy of its own.

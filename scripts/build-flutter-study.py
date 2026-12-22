@@ -550,7 +550,9 @@ def main(argv=None):
     command('analyze', [flutter, 'analyze', '--no-pub'], cwd=work)
     command('dart-rust-bridge', [dart, 'run', 'lib/rust_document.dart', '--self-test', dylib], cwd=work)
     test_options = ['--concurrency', str(args.test_concurrency)] if args.test_concurrency else []
-    command('flutter-tests', [flutter, 'test', '--no-pub', *test_options], cwd=work)
+    # The same words everywhere: on a machine of GitHub the tool would write
+    # another report, that construire-color.py does not count.
+    command('flutter-tests', [flutter, 'test', '--no-pub', '--reporter', 'expanded', *test_options], cwd=work)
     command('macos-release-build', [flutter, 'build', 'macos', '--release', '--no-pub'], cwd=work)
     built = work / 'build/macos/Build/Products/Release/Color.app'
     app = output / built.name

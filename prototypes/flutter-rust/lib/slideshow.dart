@@ -7,7 +7,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-import 'gallery_dialog.dart' show cardTitle, isThumbnailPng;
+import 'gallery_dialog.dart' show entryTitle, isThumbnailPng;
 import 'gallery_storage.dart';
 import 'studio_colors.dart';
 import 'language.dart';
@@ -137,7 +137,7 @@ class _SlideshowState extends State<Slideshow> {
                         }
                         return Semantics(
                           image: true,
-                          label: cardTitle(entry.name),
+                          label: entryTitle(entry),
                           child: Image(
                             image: image,
                             fit: BoxFit.contain,
@@ -155,7 +155,7 @@ class _SlideshowState extends State<Slideshow> {
                   ),
                 ),
                 Text(
-                  cardTitle(entry.name),
+                  entryTitle(entry),
                   key: const Key('slideshowTitle'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

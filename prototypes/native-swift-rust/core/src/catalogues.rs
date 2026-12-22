@@ -19,14 +19,15 @@
 //!   other, as universes.rs describes them; `ep_universe` hands over one,
 //!   `ep_universe_heads` the first two lines of all of them (Color 1.4);
 //!
-//! A core with the `deflate` feature — those of the stores — carries the
-//! large ones packed, and the small one as it is:
+//! A core with the `deflate` feature — those of the stores — carries them
+//! packed:
 //!
 //! - `univers.txt.packed` for `univers.txt`, a megabyte brought to a
 //!   quarter, `pages.bin.packed` for `pages.bin`, brought to two fifths,
 //!   `tampons.txt.packed` for `tampons.txt`, to a third,
 //!   and `interface.txt.packed` for `interface.txt` (Color 1.3: the hands
-//!   of the logo and of the companion made it twice as large): the length
+//!   of the logo and of the companion made it twice as large), and
+//!   `pages.txt.packed` for `pages.txt` (Color 1.5: nineteen pages): the length
 //!   of the file as four bytes, little-endian, then the file in raw DEFLATE
 //!   (RFC 1951).
 //!
@@ -51,7 +52,10 @@ pub const MAX_SVG_BYTES: usize = 1024 * 1024;
 const INTERFACE: &str = include_str!("catalogues/interface.txt");
 #[cfg(feature = "deflate")]
 const PACKED_INTERFACE: &[u8] = include_bytes!("catalogues/interface.txt.packed");
+#[cfg(not(feature = "deflate"))]
 const PAGE_CATALOGUE: &str = include_str!("catalogues/pages.txt");
+#[cfg(feature = "deflate")]
+const PACKED_PAGE_CATALOGUE: &[u8] = include_bytes!("catalogues/pages.txt.packed");
 #[cfg(not(feature = "deflate"))]
 const PAGE_PROJECTS: &[u8] = include_bytes!("catalogues/pages.bin");
 #[cfg(feature = "deflate")]
@@ -167,6 +171,23 @@ pub(crate) fn stamp_text() -> Option<&'static str> {
             return Some(text);
         }
         let text = String::from_utf8(unpacked(PACKED_STAMPS)?).ok()?;
+        Some(READ.get_or_init(|| text))
+    }
+}
+
+/// The text of `pages.txt`, unpacked at the first demand as `interface` is.
+fn page_text() -> Option<&'static str> {
+    #[cfg(not(feature = "deflate"))]
+    {
+        Some(PAGE_CATALOGUE)
+    }
+    #[cfg(feature = "deflate")]
+    {
+        static READ: OnceLock<String> = OnceLock::new();
+        if let Some(text) = READ.get() {
+            return Some(text);
+        }
+        let text = String::from_utf8(unpacked(PACKED_PAGE_CATALOGUE)?).ok()?;
         Some(READ.get_or_init(|| text))
     }
 }
@@ -354,7 +375,7 @@ pub extern "C" fn ep_page_count() -> u32 {
 /// printable ASCII, and `%`, written `%XX`. Release with ep_string_free only.
 #[no_mangle]
 pub extern "C" fn ep_page_catalog() -> *mut c_char {
-    owned_text(PAGE_CATALOGUE)
+    page_text().map_or(std::ptr::null_mut(), owned_text)
 }
 
 /// Creates a NEW document for colouring page `page`, of the size of the

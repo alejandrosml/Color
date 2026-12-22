@@ -206,6 +206,7 @@ void main() {
         'dwell': 'non',
         'switches': 'aucun',
         'switchPace': 'moyen',
+        'speaks': false,
       });
       // Nothing is left beside the file. By their names: Windows lists a
       // folder with its own separator.

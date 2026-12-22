@@ -37,6 +37,16 @@ class _Files extends MemoryFiles {
   String? imagePath;
   final images = <String, Uint8List>{};
 
+  /// Where « Tout exporter » writes; on a real disk, that it reads back.
+  String? archivePath;
+  int archivesWritten = 0;
+
+  @override
+  Future<String?> chooseArchive() async => archivePath;
+
+  @override
+  Future<void> archiveWritten(String path) async => archivesWritten++;
+
   /// Where macOS finds the files again: what it gave for them, by path.
   final regained = <String, String>{};
 
@@ -1226,6 +1236,76 @@ void main() {
             .toSet(),
         {'gallery/${GalleryStorage.idFor(_saved)}.card'},
       );
+      expect(tester.takeException(), isNull);
+      await studio.finish();
+    },
+    skip: !available,
+  );
+
+  testWidgets(
+    '« Tout exporter » : every drawing that can be read, in one file',
+    (tester) async {
+      final root = Directory.systemTemp.createTempSync('color-export-');
+      addTearDown(() => root.deleteSync(recursive: true));
+      final gallery = MemoryGallery();
+      final files = _Files()..archivePath = '${root.path}/tout.zip';
+      final studio = StudioDriver(tester, files: files, gallery: gallery);
+      await studio.start();
+      await yellowRectangle(studio);
+      await saveWithCard(studio, gallery, 1);
+      files.savePath = '/drawings/Lune.edupaint';
+      await studio.newSheet('landscape');
+      await blueTrait(studio);
+      await saveWithCard(studio, gallery, 2);
+      // The first one is only in the album, under the name it was given; a
+      // third one is nowhere any more.
+      files.outOfReach.add(_saved);
+      await gallery.rename(gallery.entries.last, 'Le soleil');
+      await gallery.remember(
+        sourcePath: '/drawings/Perdu.edupaint',
+        name: 'Perdu.edupaint',
+        project: Uint8List(0),
+        thumbnailPng: Uint8List.fromList([9]),
+        width: 1200,
+        height: 800,
+        elementCount: 1,
+      );
+      final before = Map.of(files.projects);
+      await studio.tap('openGallery');
+      await tester.tap(find.byKey(const Key('galleryExportAll')));
+      for (
+        var turn = 0;
+        turn < 400 && find.byKey(const Key('galetNotice')).evaluate().isEmpty;
+        turn++
+      ) {
+        await tester.pump(const Duration(milliseconds: 20));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 5)),
+        );
+      }
+      expect(
+        find.textContaining('Dessins exportés : 2.'),
+        findsOneWidget,
+        reason: 'and one that cannot be read',
+      );
+      expect(files.archivesWritten, 1);
+      final bytes = File(files.archivePath!).readAsBytesSync();
+      final text = String.fromCharCodes(bytes);
+      for (final name in const [
+        'Images/Le soleil.png',
+        'Images/Lune.png',
+        'Projets Color/Le soleil.edupaint',
+        'Projets Color/Lune.edupaint',
+      ]) {
+        // Once before the file, once in the list of the archive.
+        expect(name.allMatches(text), hasLength(2), reason: name);
+      }
+      expect(text, isNot(contains('Perdu')));
+      // Nothing changed: neither the files, nor the album, nor the sheet.
+      expect(files.projects.keys, before.keys);
+      expect(gallery.entries, hasLength(3));
+      studio.expectCount(1);
+      expect(studio.isDirty, isFalse);
       expect(tester.takeException(), isNull);
       await studio.finish();
     },
