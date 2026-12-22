@@ -11,7 +11,7 @@
 
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Whether the adult left the decor some movement: the studio says so
 /// whenever its options change.

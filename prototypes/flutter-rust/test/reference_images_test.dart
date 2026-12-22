@@ -44,7 +44,7 @@ import 'package:edupaint_flutter_study/main.dart';
 import 'package:edupaint_flutter_study/text_layout.dart';
 import 'package:edupaint_flutter_study/view_transform.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 

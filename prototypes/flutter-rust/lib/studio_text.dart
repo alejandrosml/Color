@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The style of a button label of the given size, in the family of the rest
 /// of the interface. A label style without a family is drawn in the engine's

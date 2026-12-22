@@ -46,10 +46,11 @@ jobs:
           cargo test --offline --frozen
           cargo rustc --release --lib --offline --frozen --crate-type cdylib
           echo "EDUPAINT_CORE_LIBRARY=$CARGO_TARGET_DIR/release/libedupaint_core.so" >> "$GITHUB_ENV"
-      - name: Flutter épinglé
+      - name: Flutter de la référence
         run: |
-          git clone --quiet --depth 1 --branch 3.47.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
-          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = 9584c6713b324636289d067944a46fd6b49df14b
+          version="$(python3 scripts/flutter-reference.py --version)"
+          git clone --quiet --depth 1 --branch "$version" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          python3 scripts/flutter-reference.py --verify "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
       - name: L'interface
         working-directory: prototypes/flutter-rust

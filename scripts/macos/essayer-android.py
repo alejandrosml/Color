@@ -40,7 +40,8 @@ from mobiles_communs import (ANDROID_PLATFORM, ANDROID_SDK, ANDROID_TARGETS,  # 
                              build_android_core, check_flutter_sdk, download, ensure_rust,
                              find_sources, flutter, flutter_environment, flutter_jdk,
                              installed_java_home, main_wrapper, output, run, stage_app,
-                             summary_of_self_test)
+                             summary_of_self_test,
+                             wait_for_person)
 
 ADB = ANDROID_SDK / 'platform-tools' / 'adb'
 EMULATOR = ANDROID_SDK / 'emulator' / 'emulator'
@@ -133,6 +134,23 @@ def without_microphone(journal, environment, name):
         return
     settings.write_text('\n'.join(kept + ['hw.audioInput=no']) + '\n', encoding='utf-8')
     journal.keep('  %s : hw.audioInput=no' % name)
+
+
+def settled_here(journal, environment, name):
+    """The emulator `name` is looked for where the tools are now. Android writes
+    its full path when it is created, which is no longer true once the tools
+    have moved to another disk."""
+    home = Path(environment['ANDROID_AVD_HOME'])
+    settings = home / (name + '.ini')
+    here = home / (name + '.avd')
+    if not settings.is_file() or not here.is_dir():
+        return
+    lines = settings.read_text(encoding='utf-8').splitlines()
+    wanted = ['path=' + str(here) if line.startswith('path=') else line for line in lines]
+    if wanted == lines:
+        return
+    settings.write_text('\n'.join(wanted) + '\n', encoding='utf-8')
+    journal.keep('  %s : path=%s' % (name, here))
 
 
 def close_emulators(journal, environment, serials):
@@ -233,7 +251,7 @@ def main():
     travail = Path(sys.argv[1]).resolve()
     journal = Journal(travail, 'android')
     sources, version = find_sources(travail)
-    check_flutter_sdk()
+    check_flutter_sdk(sources)
     journal.say('Color %s pour Android, dans l’émulateur' % version)
     journal.state(version=version, sources=str(sources), status='started')
 
@@ -271,6 +289,7 @@ def main():
     all_passed = True
     serials = []
     for name, model, label, port in DEVICES:
+        settled_here(journal, environment, name)
         emulator_device(journal, environment, name, model)
         without_microphone(journal, environment, name)
         serial = start(journal, environment, name, port)
@@ -287,11 +306,8 @@ def main():
     subprocess.call(['/usr/bin/open', str(journal.captures)])
     # The emulators stay open for the person's own trial, then close: left
     # open, they keep the sound of the Mac busy.
-    try:
-        input('\nQuand tu as fini d’essayer, appuie sur Entrée ici : les émulateurs se'
-              ' fermeront. ')
-    except EOFError:
-        pass
+    wait_for_person('\nQuand tu as fini d’essayer, appuie sur Entrée ici : les émulateurs se'
+                    ' fermeront. ')
     close_emulators(journal, environment, serials)
     journal.say('Les émulateurs sont fermés.')
 

@@ -13,7 +13,7 @@ import 'package:edupaint_flutter_study/sheet_hint.dart';
 import 'package:edupaint_flutter_study/studio_tool.dart';
 import 'package:edupaint_flutter_study/tool_pointer.dart';
 import 'package:edupaint_flutter_study/viewport.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _frame = Size(500, 300);

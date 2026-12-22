@@ -28,7 +28,9 @@
 // of that folder, however many; a card names its drawing by its name there,
 // because the folder itself moves at each update; and a card that is removed
 // only goes to the removed drawings, from where it comes back. On a computer
-// the files are the user's, and the album keeps its newest cards.
+// the files are the user's, and the album keeps its newest cards. On a Mac a
+// card also holds what gives back the access to its file at the next start
+// (file_access.dart).
 //
 // One instance per folder; its operations run one after another. This is not
 // a lock between two running copies of Color: at worst a card is missing.
@@ -54,6 +56,7 @@ class GalleryEntry {
     required this.copyBytes,
     required this.thumbnailBytes,
     this.removed = false,
+    this.access,
   });
 
   /// Sixteen hexadecimal digits derived from what the card keeps of
@@ -79,6 +82,10 @@ class GalleryEntry {
   /// Taken out of the album by the user; the drawing is still in Color's
   /// folder, and the card can be put back.
   final bool removed;
+
+  /// What the system gave to reach the file again at another start; null
+  /// where the path is enough.
+  final Uint8List? access;
 
   bool get hasCopy => copyBytes > 0;
 }
@@ -139,6 +146,9 @@ class GalleryStorage {
 
   static const maxThumbnailBytes = 512 * 1024;
   static const _maxDescriptionBytes = 16 * 1024;
+
+  /// A larger access is not one that macOS makes of an ordinary file.
+  static const maxAccessBytes = 6 * 1024;
   static const _headerBytes = 24;
   static const _magic = [0x43, 0x4f, 0x4c, 0x4f, 0x52, 0x43, 0x52, 0x44];
   static const _cardFormat = 1;
@@ -380,6 +390,7 @@ class GalleryStorage {
     thumbnail: thumbnail,
     copy: copy,
     removed: removed ?? entry.removed,
+    access: entry.access,
   );
 
   // A date more than a day ahead of the clock is not a moment that was: its
@@ -522,6 +533,7 @@ class GalleryStorage {
           count > 10000) {
         return null;
       }
+      final access = _accessOf(data['access']);
       Uint8List? thumbnail;
       if (withThumbnail) {
         thumbnail = await _readExactly(handle, thumbnailBytes);
@@ -547,6 +559,7 @@ class GalleryStorage {
           copyBytes: copyBytes,
           thumbnailBytes: thumbnailBytes,
           removed: own != null && data['removed'] == true,
+          access: access,
         ),
         kept: kept,
         thumbnail: thumbnail,
@@ -554,6 +567,17 @@ class GalleryStorage {
       );
     } finally {
       await handle.close();
+    }
+  }
+
+  // An access that does not read as one is no access: the card stays.
+  static Uint8List? _accessOf(Object? kept) {
+    if (kept is! String || kept.isEmpty) return null;
+    try {
+      final access = base64Decode(kept);
+      return access.length <= maxAccessBytes ? access : null;
+    } on FormatException {
+      return null;
     }
   }
 
@@ -573,6 +597,7 @@ class GalleryStorage {
     required Uint8List thumbnail,
     required Uint8List? copy,
     bool removed = false,
+    Uint8List? access,
   }) {
     final description = utf8.encode(
       jsonEncode({
@@ -583,6 +608,8 @@ class GalleryStorage {
         'height': height,
         'count': elementCount,
         if (removed) 'removed': true,
+        if (access != null && access.length <= maxAccessBytes)
+          'access': base64Encode(access),
       }),
     );
     if (description.length > _maxDescriptionBytes) {
@@ -622,6 +649,7 @@ class GalleryStorage {
     required int elementCount,
     DateTime? savedAt,
     bool ifAbsent = false,
+    Uint8List? access,
   }) {
     if (sourcePath.isEmpty ||
         sourcePath.length > 4096 ||
@@ -650,6 +678,7 @@ class GalleryStorage {
         elementCount: elementCount,
         thumbnail: thumbnailPng,
         copy: keepsCopy ? project : null,
+        access: access,
       ),
     );
     // An older request for the same card that still waits has nothing left
@@ -749,6 +778,43 @@ class GalleryStorage {
     }
     return card.copy;
   });
+
+  /// The drawing of [entry] was found again at [path], moved or renamed by
+  /// its owner: its card follows it, under its new name. A card that this
+  /// path already has knows better, and stays.
+  Future<void> follow(GalleryEntry entry, String path, String name) {
+    if (path.isEmpty || path.length > 4096 || owns(path) || name.isEmpty) {
+      throw ArgumentError('Carte de galerie invalide.');
+    }
+    return _enqueue(() async {
+      final id = idFor(path);
+      if (id == entry.id) return;
+      if (await _readCard(id) == null) {
+        final card = await _readCard(
+          _checked(entry.id),
+          withThumbnail: true,
+          withCopy: true,
+        );
+        if (card == null) return;
+        final was = card.entry;
+        await ProjectStorage.writeAtomicBytes(
+          cardPath(id),
+          _encode(
+            name: _tidyName(name),
+            kept: path,
+            savedAt: was.savedAt,
+            width: was.width,
+            height: was.height,
+            elementCount: was.elementCount,
+            thumbnail: card.thumbnail!,
+            copy: card.copy,
+            access: was.access,
+          ),
+        );
+      }
+      await _delete(cardPath(entry.id));
+    });
+  }
 
   /// Removes one card from the album: its picture, its description and its
   /// copy. The file saved at [GalleryEntry.sourcePath] is never touched.

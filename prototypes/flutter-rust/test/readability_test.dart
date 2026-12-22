@@ -7,7 +7,7 @@ import 'dart:math' as math;
 
 import 'package:edupaint_flutter_study/french.dart';
 import 'package:edupaint_flutter_study/studio_colors.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/studio_driver.dart';

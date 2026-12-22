@@ -2,14 +2,18 @@
 // The trial that the launchers of the Mac run inside the iPhone and iPad
 // simulators and the Android emulators: is the core there, does a drawing go
 // through its file and back, does a picture come out of it, do Color's
-// folders take files, does a sound start. Compiled only into the builds of
+// folders take files, is a drawing still found after an update of Color, does
+// a sound start. Compiled only into the builds of
 // trial (--dart-define=COLOR_SELF_TEST=true); a build for the stores holds
 // nothing of it.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'app_folders.dart';
 import 'document_exports.dart';
+import 'gallery_storage.dart';
+import 'gallery_thumbnail.dart';
 import 'png_export.dart';
 import 'rust_document.dart';
 import 'studio_files.dart';
@@ -108,6 +112,7 @@ Future<Map<String, Object?>> runDeviceSelfTest() async {
       'drawings': drawings.path,
     };
   });
+  await check('update', () => _checkUpdate(document!));
   await check('sound', () async {
     // The core plays it where it has a player of its own (Android); 1 says
     // that the application plays it (iOS), which SystemSounds then asks.
@@ -130,6 +135,52 @@ Future<Map<String, Object?>> runDeviceSelfTest() async {
     // The lines of the console remain.
   }
   return results;
+}
+
+/// A drawing saved before an update of Color is found after it (Color
+/// 1.4.1). The first start saves one, with a card as Color 1.4.0 wrote them:
+/// by its full path. The launcher then installs Color again over itself, as
+/// an update does; the next start must find the drawing by that card, and
+/// save it in its place. Says whether the system moved the folder.
+Future<Object?> _checkUpdate(RustDocument document) async {
+  final support = await applicationSupportFolder();
+  const files = StudioFiles(mobile: true);
+  final note = File('${support.path}/color-essai-mise-a-jour.txt');
+  final album = Directory('${support.path}/color-essai-galerie');
+  final bytes = await prepareProjectBytes(document);
+  if (!await note.exists()) {
+    final path = (await files.chooseSave())!;
+    await files.write(path, bytes);
+    await GalleryStorage(directory: album).remember(
+      sourcePath: path,
+      name: StudioFiles.fileName(path),
+      project: Uint8List(0),
+      thumbnailPng: await renderThumbnail(
+        document.visibleStrokes,
+        width: document.width,
+        height: document.height,
+      ),
+      width: document.width,
+      height: document.height,
+      elementCount: document.count,
+    );
+    await note.writeAsString(path);
+    return {'saved': path};
+  }
+  final before = await note.readAsString();
+  final cards = await GalleryStorage(
+    directory: album,
+    ownDrawings: await files.ownDrawingsHere(),
+  ).list();
+  if (cards.length != 1) throw StateError('${cards.length} cartes');
+  final path = cards.single.sourcePath;
+  final read = await files.read(path);
+  if (read.length != bytes.length) throw StateError('un autre dessin');
+  if (await files.chooseSave(currentPath: path) != path ||
+      await files.chooseSave(currentPath: before) != path) {
+    throw StateError('Enregistrer irait ailleurs');
+  }
+  return {'moved': path != before, 'before': before, 'found': path};
 }
 
 /// The folders of [support], [documents] and [temporary] that are not where

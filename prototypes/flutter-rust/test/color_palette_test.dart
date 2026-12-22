@@ -4,7 +4,7 @@ import 'dart:ui' show SemanticsAction, Tristate;
 
 import 'package:edupaint_flutter_study/color_palette.dart';
 import 'package:edupaint_flutter_study/galets.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 

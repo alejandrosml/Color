@@ -109,6 +109,7 @@ void main() {
     int? announcedThumbnail,
     List<int> copy = const [],
     int? announcedCopy,
+    Map<String, Object?> extra = const {},
   }) {
     final words =
         description ??
@@ -120,6 +121,7 @@ void main() {
             'width': width,
             'height': height,
             'count': count,
+            ...extra,
           }),
         );
     final picture = thumbnail ?? bytes(40);
@@ -226,6 +228,81 @@ void main() {
       expect((await another.list()).single.name, 'Chat été.edupaint');
     },
   );
+
+  test('a card keeps what gives back the access to its file', () async {
+    final access = bytes(900, 5);
+    Future<void> save(String path, Uint8List? access) => storage.remember(
+      sourcePath: path,
+      name: path.split('/').last,
+      project: bytes(100),
+      thumbnailPng: bytes(40, 7),
+      width: 1200,
+      height: 800,
+      elementCount: 3,
+      savedAt: day(2),
+      access: access,
+    );
+    await save('/dessins/Mer.edupaint', access);
+    expect((await storage.list()).single.access, access);
+    // Too large to be the bookmark of a file: the card does without it.
+    await save(
+      '/dessins/Mer.edupaint',
+      bytes(GalleryStorage.maxAccessBytes + 1),
+    );
+    expect((await storage.list()).single.access, isNull);
+    // Something else under its name is no access, and the card stays.
+    write(
+      '${id('/d/a.edupaint')}.card',
+      card('/d/a.edupaint', extra: {'access': 'pas du base 64 !'}),
+    );
+    final strange = (await storage.list()).firstWhere(
+      (entry) => entry.sourcePath == '/d/a.edupaint',
+    );
+    expect(strange.access, isNull);
+  });
+
+  test('a card follows its drawing, moved or renamed by its owner', () async {
+    final access = bytes(700, 8);
+    await storage.remember(
+      sourcePath: '/bureau/Chat.edupaint',
+      name: 'Chat.edupaint',
+      project: bytes(200, 2),
+      thumbnailPng: bytes(40, 7),
+      width: 900,
+      height: 700,
+      elementCount: 5,
+      savedAt: day(3),
+      access: access,
+    );
+    final before = (await storage.list()).single;
+    await storage.follow(
+      before,
+      '/images/Mon chat.edupaint',
+      'Mon chat.edupaint',
+    );
+    final after = (await storage.list()).single;
+    expect(await tree(), [cardOf('/images/Mon chat.edupaint')]);
+    expect(after.name, 'Mon chat.edupaint');
+    expect(after.sourcePath, '/images/Mon chat.edupaint');
+    expect(after.savedAt, before.savedAt);
+    expect((after.width, after.height, after.elementCount), (900, 700, 5));
+    expect(after.access, access);
+    expect(await storage.readCopy(after), bytes(200, 2));
+
+    // A card that the new place already has knows better.
+    await remember(storage, '/bureau/Chien.edupaint', at: day(4));
+    await remember(storage, '/images/Chien.edupaint', at: day(5), count: 9);
+    final older = (await storage.list()).firstWhere(
+      (entry) => entry.sourcePath == '/bureau/Chien.edupaint',
+    );
+    await storage.follow(older, '/images/Chien.edupaint', 'Chien.edupaint');
+    final dogs = [
+      for (final entry in await storage.list())
+        if (entry.name == 'Chien.edupaint') entry,
+    ];
+    expect(dogs.single.sourcePath, '/images/Chien.edupaint');
+    expect(dogs.single.elementCount, 9);
+  });
 
   test(
     'the caller may reuse its buffers at once: bytes are captured',

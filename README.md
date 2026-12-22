@@ -43,7 +43,7 @@ Les deux sont construites et essayées automatiquement sur de vrais Windows, les
 
 ## Construire
 
-- Flutter 3.47 et le Rust de Homebrew (1.99).
+- Flutter 3.50.4 (`scripts/flutter-reference.json`) et la dernière version stable de Rust (1.100.1).
 - Mac : `scripts/macos/construire-color.py`.
 - iPhone et iPad : `scripts/macos/essayer-ios.py` installe ce qu’il faut, construit Color et l’essaie dans le simulateur.
 - Windows : `scripts/windows-desktop/recette.py`, sur un Windows qui a Visual Studio, Rust et Flutter. Le flux « Windows » (`.github/workflows/windows.yml`) la joue sur les machines de GitHub, x64 et ARM64 : les tests, le lancement, un parcours de l’atelier dans sa fenêtre, une page imprimée en PDF, puis les paquets.

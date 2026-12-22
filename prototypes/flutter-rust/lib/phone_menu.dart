@@ -5,7 +5,7 @@
 // the whole sheet —, in large buttons over the sheet, closed as soon as one
 // is chosen. It is made of the matter of the pebbles (Color 1.2, step G3):
 // their surface, their letters, their buttons.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'galets.dart';
 import 'studio_colors.dart';

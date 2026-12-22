@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MIT
 import AVFoundation
 import Flutter
+import ImageIO
+import PhotosUI
 import StoreKit
 import UIKit
+import UniformTypeIdentifiers
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -19,6 +22,7 @@ import UIKit
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ColorNative") {
       native = ColorNative(registrar: registrar)
+      ColorOpenRequests.shared.connect(registrar.messenger())
     }
   }
 }
@@ -30,16 +34,132 @@ class ColorViewController: FlutterViewController {
   override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .all }
 }
 
+/// The drawings that iOS asks Color to open. A drawing of Color's own folder
+/// opens where it is; one of elsewhere is copied in the temporary folder, and
+/// the studio puts the copy with its drawings. The other side is
+/// lib/open_requests.dart.
+final class ColorOpenRequests {
+  static let shared = ColorOpenRequests()
+
+  private let copying = DispatchQueue(label: "org.edupaint.open", qos: .userInitiated)
+  private var channel: FlutterMethodChannel?
+  /// What was asked for before the studio listens; nil once it does.
+  private var waiting: [[String: Any]]? = []
+
+  func connect(_ messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(name: "org.edupaint/open", binaryMessenger: messenger)
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard call.method == "ready" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      result(self?.waiting ?? [])
+      self?.waiting = nil
+    }
+    self.channel = channel
+  }
+
+  func take(_ urls: [URL]) {
+    for url in urls where url.isFileURL && url.pathExtension.lowercased() == "edupaint" {
+      copying.async {
+        guard let request = ColorOpenRequests.request(for: url) else { return }
+        DispatchQueue.main.async { self.send(request) }
+      }
+    }
+  }
+
+  private func send(_ request: [String: Any]) {
+    if waiting == nil {
+      channel?.invokeMethod("open", arguments: request)
+    } else {
+      waiting?.append(request)
+    }
+  }
+
+  private static func request(for url: URL) -> [String: Any]? {
+    let files = FileManager.default
+    if let documents = ColorNative.userFolder(.documentDirectory) {
+      let own = URL(fileURLWithPath: documents).appendingPathComponent("Dessins")
+      if url.resolvingSymlinksInPath().deletingLastPathComponent().path
+          == own.resolvingSymlinksInPath().path {
+        return ["path": own.appendingPathComponent(url.lastPathComponent).path, "copy": false]
+      }
+    }
+    let scoped = url.startAccessingSecurityScopedResource()
+    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+    let inbox = files.temporaryDirectory.appendingPathComponent("color-inbox")
+      .appendingPathComponent(UUID().uuidString)
+    let copy = inbox.appendingPathComponent(url.lastPathComponent)
+    var refused: NSError?
+    var copied = false
+    // A drawing kept in iCloud is brought first.
+    NSFileCoordinator().coordinate(readingItemAt: url, options: .withoutChanges, error: &refused) {
+      do {
+        try files.createDirectory(at: inbox, withIntermediateDirectories: true)
+        try files.copyItem(at: $0, to: copy)
+        copied = true
+      } catch {
+        // Nothing to open: the person sees Color as it was.
+      }
+    }
+    return copied ? ["path": copy.path, "copy": true] : nil
+  }
+}
+
+/// A picture that Color does not read by itself — HEIC, WebP, TIFF — or that
+/// is larger than it takes, made again as one that it reads: upright, its
+/// longer side of 4096 pixels at most. The other side is lib/image_choice.dart.
+enum ColorPictures {
+  private static let most = 4096
+
+  /// Nil when Color reads the file as it is, or when the system does not
+  /// know it either.
+  static func readable(path: String) -> Data? {
+    let once = [kCGImageSourceShouldCache: false] as CFDictionary
+    guard path.hasPrefix("/"), !path.utf8.contains(0),
+          let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, once),
+          let type = CGImageSourceGetType(source) as String?,
+          let facts = CGImageSourceCopyPropertiesAtIndex(source, 0, once) as? [CFString: Any],
+          let width = facts[kCGImagePropertyPixelWidth] as? Int,
+          let height = facts[kCGImagePropertyPixelHeight] as? Int,
+          width > 0, height > 0 else { return nil }
+    // The bounds of lib/raster_source.dart.
+    if ["public.png", "public.jpeg"].contains(type), width <= 8192, height <= 8192,
+       width * height <= 16 * 1024 * 1024 {
+      return nil
+    }
+    let made: [CFString: Any] = [
+      kCGImageSourceCreateThumbnailFromImageAlways: true,
+      kCGImageSourceCreateThumbnailWithTransform: true,
+      kCGImageSourceThumbnailMaxPixelSize: min(max(width, height), most),
+    ]
+    guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, made as CFDictionary) else {
+      return nil
+    }
+    // A picture one can see through stays so.
+    let opaque = [CGImageAlphaInfo.none, .noneSkipFirst, .noneSkipLast].contains(image.alphaInfo)
+    let bytes = NSMutableData()
+    guard let target = CGImageDestinationCreateWithData(
+      bytes, (opaque ? "public.jpeg" : "public.png") as CFString, 1, nil) else { return nil }
+    CGImageDestinationAddImage(
+      target, image, [kCGImageDestinationLossyCompressionQuality: 0.92] as CFDictionary)
+    return CGImageDestinationFinalize(target) ? bytes as Data : nil
+  }
+}
+
 /// What only iOS does for Color: play its small sounds, print the sheet, and
 /// put a copy of a file where the person chooses. The other side is in lib/:
 /// studio_sounds.dart, studio_printer.dart and studio_files.dart. A sound is
 /// never worth an error: whatever fails there is silence.
-final class ColorNative: NSObject, UIDocumentPickerDelegate, AVAudioPlayerDelegate {
+final class ColorNative: NSObject, UIDocumentPickerDelegate, PHPickerViewControllerDelegate,
+  AVAudioPlayerDelegate
+{
   private let registrar: FlutterPluginRegistrar
   private var channels: [FlutterMethodChannel] = []
   private var players: [Int: AVAudioPlayer] = [:]
   private var sessionReady = false
   private var pendingCopy: FlutterResult?
+  private var pendingPhoto: FlutterResult?
   private var printing = false
 
   /// More sounds, or longer ones, than Color has are not Color's: 71 since
@@ -73,15 +193,24 @@ final class ColorNative: NSObject, UIDocumentPickerDelegate, AVAudioPlayerDelega
     }
     let files = FlutterMethodChannel(name: "org.edupaint/files", binaryMessenger: messenger)
     files.setMethodCallHandler { [weak self] call, result in
-      guard call.method == "saveAs" else {
-        result(FlutterMethodNotImplemented)
-        return
-      }
       guard let self = self else {
         result(nil)
         return
       }
-      self.saveAs(call.arguments, result: result)
+      switch call.method {
+      case "saveAs": self.saveAs(call.arguments, result: result)
+      case "choosePhoto": self.choosePhoto(result: result)
+      case "readablePicture":
+        guard let path = (call.arguments as? [String: Any])?["path"] as? String else {
+          result(nil)
+          return
+        }
+        DispatchQueue.global(qos: .userInitiated).async {
+          let bytes = ColorPictures.readable(path: path)
+          DispatchQueue.main.async { result(bytes.map(FlutterStandardTypedData.init(bytes:))) }
+        }
+      default: result(FlutterMethodNotImplemented)
+      }
     }
     let folders = FlutterMethodChannel(name: "org.edupaint/folders", binaryMessenger: messenger)
     folders.setMethodCallHandler { call, result in
@@ -252,6 +381,61 @@ final class ColorNative: NSObject, UIDocumentPickerDelegate, AVAudioPlayerDelega
       _ = controller.present(from: middle, in: view, animated: true, completionHandler: finished)
     } else {
       _ = controller.present(animated: true, completionHandler: finished)
+    }
+  }
+
+  // MARK: A photo of the device
+
+  /// « Sur une image », « Dans les photos » : the panel of iOS, which shows
+  /// the photos without giving Color access to them. The answer is a copy of
+  /// the one that was touched, in the temporary folder.
+  private func choosePhoto(result: @escaping FlutterResult) {
+    guard pendingPhoto == nil, let presenter = presenter() else {
+      result(FlutterError(code: "PHOTOS_BUSY", message: "Un panneau est déjà ouvert.", details: nil))
+      return
+    }
+    var wanted = PHPickerConfiguration()
+    wanted.filter = .images
+    wanted.selectionLimit = 1
+    wanted.preferredAssetRepresentationMode = .current
+    let picker = PHPickerViewController(configuration: wanted)
+    picker.delegate = self
+    pendingPhoto = result
+    presenter.present(picker, animated: true)
+  }
+
+  func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+    let answer = pendingPhoto
+    pendingPhoto = nil
+    picker.dismiss(animated: true)
+    guard let photo = results.first?.itemProvider else {
+      answer?(nil)
+      return
+    }
+    photo.loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) { url, error in
+      // The file goes when this block ends: Color keeps a copy of its own.
+      var copy: URL?
+      if let url = url {
+        let inbox = FileManager.default.temporaryDirectory.appendingPathComponent("color-inbox")
+          .appendingPathComponent(UUID().uuidString)
+        let target = inbox.appendingPathComponent(url.lastPathComponent)
+        do {
+          try FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)
+          try FileManager.default.copyItem(at: url, to: target)
+          copy = target
+        } catch {
+          copy = nil
+        }
+      }
+      DispatchQueue.main.async {
+        if let copy = copy {
+          answer?(copy.path)
+        } else {
+          answer?(FlutterError(code: "PHOTO_FAILED",
+                               message: error?.localizedDescription ?? "Cette photo n’a pas pu être lue.",
+                               details: nil))
+        }
+      }
     }
   }
 

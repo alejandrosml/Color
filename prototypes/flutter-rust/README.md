@@ -71,7 +71,7 @@ Le jalon 0.6 importe PNG/JPEG comme fond fixe et le stocke dans le projet v3 aut
 
 ## Construire sur ce Mac
 
-Le SDK **Flutter 3.47.4 / Dart 3.13.3 ARM64** a été préparé sous `build/flutter-toolchain/flutter`, à partir du tag officiel et du commit vérifié `9584c6713b324636289d067944a46fd6b49df14b`. Les outils et caches Pub sont locaux au projet. Aucun SDK n'a été ajouté au chemin global du terminal. Les téléchargements initiaux nécessitent le réseau ; l'application de preuve n'utilise aucun service en ligne.
+Le SDK **Flutter 3.50.4 / Dart 3.14.4 ARM64** (depuis la 1.5 ; la version, son commit et son moteur sont dans `scripts/flutter-reference.json`, que tous les scripts lisent) est sous `flutter-toolchain/flutter`, dans le dossier des outils ; « Mettre Flutter à jour.command » l’y amène et le vérifie. Les outils et caches Pub sont locaux au projet. Aucun SDK n'a été ajouté au chemin global du terminal. Les téléchargements initiaux nécessitent le réseau ; l'application de preuve n'utilise aucun service en ligne.
 
 Les sources, archives et rapports sont sur **Extreme SSD en ExFAT**. Le SDK réduit, le cache propre de dépendances, le staging de compilation et le bundle Mac exécutable restent sur un système de fichiers macOS. Utiliser les chemins explicites de [STOCKAGE-EXTERNE.md](../../docs/STOCKAGE-EXTERNE.md#construire-color-pour-macos) ; les chemins par défaut ne conviennent pas à une racine ExFAT. Aucun formatage n’est nécessaire.
 

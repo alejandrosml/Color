@@ -602,7 +602,7 @@ def main():
     which = sys.argv[2] if len(sys.argv) > 2 else ''
     journal = Journal(travail, 'app-store')
     sources, version = find_sources(travail)
-    check_flutter_sdk()
+    check_flutter_sdk(sources)
     journal.say('Color %s vers App Store Connect' % version)
     code, xcode = output(['/usr/bin/xcodebuild', '-version'])
     if code != 0:

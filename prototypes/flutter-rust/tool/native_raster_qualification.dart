@@ -15,7 +15,7 @@ import 'package:edupaint_flutter_study/native_diagnostics.dart';
 import 'package:edupaint_flutter_study/native_exit.dart';
 import 'package:edupaint_flutter_study/raster_source.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 const _fixtureLocation = String.fromEnvironment(

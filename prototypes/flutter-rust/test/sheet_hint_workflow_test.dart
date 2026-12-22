@@ -16,7 +16,7 @@ import 'package:edupaint_flutter_study/studio_options.dart';
 import 'package:edupaint_flutter_study/studio_painters.dart';
 import 'package:edupaint_flutter_study/studio_tool.dart';
 import 'package:edupaint_flutter_study/tool_pointer.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 

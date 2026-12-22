@@ -34,7 +34,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mobiles_communs import (BUNDLE_ID, IOS_TARGETS, MOBILES, Failure, Journal,  # noqa: E402
                              build_ios_core, check_flutter_sdk, ensure_rust, find_sources, flutter,
                              flutter_environment, main_wrapper, output, output_apart, read_json,
-                             run, stage_app, summary_of_self_test)
+                             run, stage_app, summary_of_self_test,
+                             wait_for_person)
 
 SIMCTL = ['/usr/bin/xcrun', 'simctl']
 
@@ -123,6 +124,39 @@ def device_log(journal, udid, label, what):
     (journal.folder / ('log-%s-%s.txt' % (label, what))).write_text(text, encoding='utf-8')
 
 
+def after_an_update(journal, udid, label, trial_app, results):
+    """Installs the trial build over itself, as an update does: the system
+    gives Color a new folder, and the drawing saved before must be found
+    there, by a card of Color 1.4.0 (Color 1.4.1)."""
+    run(journal, 'simulateur', SIMCTL + ['install', udid, trial_app])
+    code, container, _ = output_apart(SIMCTL + ['get_app_container', udid, BUNDLE_ID, 'data'])
+    if code != 0:
+        raise Failure('Le dossier de Color est introuvable après sa mise à jour.')
+    said = Path(container.strip()) / 'Library' / 'Application Support' / 'color-essai.json'
+    if said.exists():
+        said.unlink()
+    run(journal, 'simulateur', SIMCTL + ['launch', udid, BUNDLE_ID], check=False)
+    again = None
+    for _ in range(60):
+        time.sleep(2)
+        again = read_json(said)
+        if again:
+            break
+    (journal.folder / ('essai-mise-a-jour-%s.json' % label)).write_text(
+        json.dumps(again, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+    device_log(journal, udid, label, 'mise-a-jour')
+    output(SIMCTL + ['terminate', udid, BUNDLE_ID])
+    found = (again or {}).get('update') or {}
+    detail = found.get('detail') if isinstance(found.get('detail'), dict) else {}
+    right = bool(found.get('ok')) and 'found' in detail
+    journal.say('  Après une mise à jour : %s' % (
+        ('le dessin est retrouvé, et s’enregistre à sa place%s'
+         % (' (le système a changé le dossier de Color)' if detail.get('moved')
+            else ' (le système a gardé le même dossier)'))
+        if right else 'ÉCHEC : %s' % (found.get('error') or 'aucun résultat')))
+    return dict(results, passed=bool(results.get('passed')) and bool((again or {}).get('passed')) and right)
+
+
 def trial_on(journal, udid, label, trial_app, normal_app):
     """The trial build, its results; then the normal build, open, and a picture."""
     output(SIMCTL + ['uninstall', udid, BUNDLE_ID])
@@ -142,6 +176,8 @@ def trial_on(journal, udid, label, trial_app, normal_app):
         json.dumps(results, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
     device_log(journal, udid, label, 'essai')
     output(SIMCTL + ['terminate', udid, BUNDLE_ID])
+    if results:
+        results = after_an_update(journal, udid, label, trial_app, results)
     # The normal build, as it will be published.
     output(SIMCTL + ['uninstall', udid, BUNDLE_ID])
     run(journal, 'simulateur', SIMCTL + ['install', udid, normal_app])
@@ -156,7 +192,7 @@ def main():
     travail = Path(sys.argv[1]).resolve()
     journal = Journal(travail, 'iphone-ipad')
     sources, version = find_sources(travail)
-    check_flutter_sdk()
+    check_flutter_sdk(sources)
     journal.say('Color %s pour iPhone et iPad, dans le simulateur de Xcode' % version)
     journal.state(version=version, sources=str(sources), status='started')
 
@@ -228,11 +264,8 @@ def main():
     subprocess.call(['/usr/bin/open', str(journal.captures)])
     # The simulators stay open for the person's own trial, then shut down:
     # left on, they keep the sound of the Mac busy (Color 1.1).
-    try:
-        input('\nQuand tu as fini d’essayer, appuie sur Entrée ici : les simulateurs'
-              ' s’arrêteront. ')
-    except EOFError:
-        pass
+    wait_for_person('\nQuand tu as fini d’essayer, appuie sur Entrée ici : les simulateurs'
+                    ' s’arrêteront. ')
     for udid in (ipad, iphone):
         code, said = output(SIMCTL + ['shutdown', udid])
         journal.keep('simulateur %s arrêté : code %d %s' % (udid, code, said.strip()))

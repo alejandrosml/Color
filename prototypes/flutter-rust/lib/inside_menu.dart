@@ -7,7 +7,7 @@
 // and « Partager » ; on Android, « Partager » and what other applications
 // add. Color is in the Kids category: nothing in it leads out of it. Its
 // menu only holds what stays in Color (étape 7 of Color 1.2).
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// What a menu of Color may offer: nothing here opens another application.
 const insideMenuButtons = {

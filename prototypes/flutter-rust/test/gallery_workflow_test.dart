@@ -8,7 +8,7 @@ import 'dart:ui' as ui;
 
 import 'package:edupaint_flutter_study/gallery_storage.dart';
 import 'package:edupaint_flutter_study/rust_document.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -36,6 +36,20 @@ class _Files extends MemoryFiles {
   /// The image that « Sur une image » chooses.
   String? imagePath;
   final images = <String, Uint8List>{};
+
+  /// Where macOS finds the files again: what it gave for them, by path.
+  final regained = <String, String>{};
+
+  @override
+  Future<Uint8List?> keepAccess(String path) async =>
+      Uint8List.fromList(path.codeUnits);
+
+  @override
+  Future<String?> regainAccess(Uint8List access) async {
+    final found = regained[String.fromCharCodes(access)];
+    if (found != null) outOfReach.remove(found);
+    return found;
+  }
 
   @override
   Future<String?> chooseSave({String? currentPath}) {
@@ -382,6 +396,64 @@ void main() {
       await saveWithCard(studio, gallery, 3);
       expect(files.saveDialogCount, 2);
       expect(tester.takeException(), isNull);
+      await studio.finish();
+    },
+    skip: !available,
+  );
+
+  testWidgets(
+    'after a restart the Mac gives the file back: it is saved in its place',
+    (tester) async {
+      final gallery = MemoryGallery();
+      final files = _Files();
+      final studio = StudioDriver(tester, files: files, gallery: gallery);
+      await studio.start();
+      await yellowRectangle(studio);
+      await saveWithCard(studio, gallery, 1);
+      await studio.newSheet('square');
+      files.outOfReach.add(_saved);
+      files.regained[_saved] = _saved;
+
+      await reopen(studio, _saved);
+      studio.expectCount(1);
+      expect(await studio.status(), isNot(contains(_fromGallery)));
+      expect(await drawingStatus(tester), contains('Mon dessin.edupaint'));
+      await blueTrait(studio);
+      await saveWithCard(studio, gallery, 2);
+      // No panel: the drawing went back to its own file.
+      expect(files.saveDialogCount, 1);
+      expect(countIn(files.projects[_saved]!), 2);
+      expect(gallery.entries.single.sourcePath, _saved);
+      await studio.finish();
+    },
+    skip: !available,
+  );
+
+  testWidgets(
+    'a drawing renamed in the Finder is found again, and its card follows it',
+    (tester) async {
+      const renamed = '/images/Le soleil.edupaint';
+      final gallery = MemoryGallery();
+      final files = _Files();
+      final studio = StudioDriver(tester, files: files, gallery: gallery);
+      await studio.start();
+      await yellowRectangle(studio);
+      await saveWithCard(studio, gallery, 1);
+      await studio.newSheet('square');
+      files.projects[renamed] = files.projects.remove(_saved)!;
+      files.regained[_saved] = renamed;
+
+      await reopen(studio, _saved);
+      studio.expectCount(1);
+      expect(await drawingStatus(tester), contains('Le soleil.edupaint'));
+      expect(gallery.entries.single.sourcePath, renamed);
+      expect(gallery.entries.single.name, 'Le soleil.edupaint');
+      await blueTrait(studio);
+      await saveWithCard(studio, gallery, 2);
+      expect(files.saveDialogCount, 1);
+      expect(files.projects.keys, [renamed]);
+      expect(countIn(files.projects[renamed]!), 2);
+      expect(gallery.entries.single.sourcePath, renamed);
       await studio.finish();
     },
     skip: !available,

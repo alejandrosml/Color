@@ -1,11 +1,14 @@
 # Construire Color sur le Mac du projet
 
-Quatre fichiers : trois pour obtenir `Color.app` sans taper une commande, un pour contrôler ce qui a été remis.
+Ce qu'il faut pour obtenir `Color.app` sans taper une commande, contrôler ce qui a été remis, et ranger après une version publiée. Tout se lance d'un double-clic.
 
 | Fichier | Rôle |
 |---|---|
 | `Construire Color pour Mac.command` | Le fichier à ouvrir depuis le Finder. Il cherche Python, empêche la mise en veille et lance le programme ci-dessous dans une fenêtre du Terminal. |
 | `construire-color.py` | Vérifie l'outillage, lance la recette du projet sans la modifier ([`build-flutter-study.py`](../build-flutter-study.py)), remet l'application à côté des sources, puis lance les tests du cœur Rust. |
+| `Ranger Color.command` et `ranger.py` | Après une publication : ce que les versions précédentes ont laissé part, ce qui est utile reste (voir plus bas). |
+| `Mettre Rust à jour.command` | Prend le dernier Rust de Homebrew, que Color suit. |
+| `Mettre Flutter à jour.command` et `mettre-flutter-a-jour.py` | Donne à ce Mac le Flutter que demandent les sources les plus récentes ([`scripts/flutter-reference.json`](../flutter-reference.json)), avec ses outils et les dépendances. Les autres lanceurs le demandent quand ce n'est pas le bon. |
 | `essai-du-lanceur.py` | Essaie `construire-color.py` hors du Mac, avec de faux outils. Il éprouve le lanceur, pas une construction. |
 | `controler-la-remise.py` | Contrôle après coup, sans rien y changer, l'application remise par un passage : est-elle la sortie de la recette, ses empreintes sont-elles celles du journal, contient-elle tel changement — un texte dans le cœur, dans le code Dart ou dans le programme, un droit ajouté à la signature. Il ne lance aucun programme du Mac, n'ouvre pas l'application, et n'écrit que son compte rendu, quand on le lui demande. |
 
@@ -14,7 +17,7 @@ Quatre fichiers : trois pour obtenir `Color.app` sans taper une commande, un pou
 Le lanceur et son programme ne se lancent pas depuis ce dossier du dépôt. Ils s'installent, avec le programme de contrôle, dans un dossier de travail, à côté des sources à construire :
 
 ```text
-Color-travail/
+Color/
   Construire Color pour Mac.command
   construction-mac/
     construire-color.py
@@ -28,7 +31,7 @@ Le programme construit le dossier `Color-<version>-sources` dont le numéro de v
 
 **Où sont les outils** (`outils.py`, depuis la 1.4.1) : dans le dossier que nomme la variable `COLOR_LOCAL_BUILD`, sinon dans celui de `construction-mac/outils.json`, sinon dans `~/Color-construction`. Sur le Mac du projet, `outils.json` nomme une image disque du SSD externe (`{ "image": "….sparsebundle", "dossier": "/Volumes/Color-outils/build" }`) : les outils ont besoin de liens et de droits que l'exFAT de ce disque ne garde pas. Chaque lanceur ouvre l'image, travaille, puis la referme.
 
-**Après chaque version publiée, on range** (`ranger.py`, règle du propriétaire du 21 décembre 2026) : `python3 construction-mac/ranger.py .` dit ce qui partirait ; avec `--publiee`, il retire les sources, l'application et les journaux des versions précédentes, les produits de construction et les Rust dépassés. Les clés, les paquets Git, les outils et les archives Xcode de la dernière version envoyée ne sont jamais touchés. `essai-du-rangement.py` l'éprouve sur de faux dossiers.
+**Après chaque version publiée, on range** (`ranger.py`, règle du propriétaire du 21 décembre 2026) : ouvrir `Ranger Color.command`. Il demande d'abord à l'App Store quelle version il propose ; si ce n'est pas la dernière, ou s'il ne répond pas, il dit ce qui partirait et ne touche à rien. Sinon il retire les sources, l'application et les journaux des versions précédentes, les produits de construction et les Rust dépassés. Il resserre ensuite l'image des outils, qui grossit à chaque construction et ne rend pas sa place toute seule. Les clés, les paquets Git, les outils et les archives Xcode de la dernière version envoyée ne sont jamais touchés. `essai-du-rangement.py` l'éprouve sur de faux dossiers.
 
 ## Ce qu'il lui faut
 

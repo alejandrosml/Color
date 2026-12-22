@@ -12,11 +12,12 @@ import 'package:edupaint_flutter_study/gallery_storage.dart';
 import 'package:edupaint_flutter_study/main.dart';
 import 'package:edupaint_flutter_study/options_dialog.dart';
 import 'package:edupaint_flutter_study/rust_document.dart';
+import 'package:edupaint_flutter_study/open_requests.dart';
 import 'package:edupaint_flutter_study/studio_options.dart';
 import 'package:edupaint_flutter_study/studio_printer.dart';
 import 'package:edupaint_flutter_study/studio_sounds.dart';
 import 'package:edupaint_flutter_study/view_transform.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'memory_files.dart';
@@ -33,6 +34,7 @@ class StudioDriver {
     this.sounds,
     this.countrySigns = _inFrance,
     this.keptColours,
+    this.openRequests,
   }) : files = files ?? MemoryFiles(),
        recovery = recovery ?? MemoryRecovery();
   final WidgetTester tester;
@@ -64,13 +66,18 @@ class StudioDriver {
   static Future<CountrySigns> _inFrance() async =>
       CountrySigns(codes: const ['FR'], timeZones: const ['Europe/Paris']);
 
+  /// The drawings that the system asks Color to open; none without them.
+  final OpenRequests? openRequests;
+
   /// Whether the studio stands on a telephone's screen.
   bool phone = false;
 
   /// [phone]: the screen is a telephone's, of [size], which the studio fills
   /// but for the [padding] of the system, the notch or the island of an
-  /// iPhone and the bar at its foot.
+  /// iPhone and the bar at its foot. Without [settles], the studio is left
+  /// at its first frame: it opens a drawing at once.
   Future<void> start({
+    bool settles = true,
     Size size = const Size(1100, 760),
     double textScale = 1,
     bool phone = false,
@@ -109,9 +116,10 @@ class StudioDriver {
         sounds: sounds ?? const SilentSounds(),
         countrySigns: countrySigns,
         keptColours: keptColours,
+        openRequests: openRequests ?? () => const Stream.empty(),
       ),
     );
-    await tester.pumpAndSettle();
+    if (settles) await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   }
 
