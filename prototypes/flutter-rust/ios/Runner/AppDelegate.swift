@@ -770,15 +770,15 @@ final class ColorNative: NSObject, UIDocumentPickerDelegate, PHPickerViewControl
 
   /// The second way, which depends on no one: the panel is looked at twice a
   /// second. [then] is called [quiet] seconds after it has gone, which leaves
-  /// the time to say what was chosen in it, or ten seconds after it should
-  /// have come and did not.
+  /// the time to say what was chosen in it, or half a minute after it should
+  /// have come and did not: a slow device takes seconds to open it.
   private func whenGone(_ shown: @escaping () -> Bool, quiet: Int, seen: Bool = false,
                         absent: Int = 0, then: @escaping () -> Void) {
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
       guard let self = self else { return }
       if shown() {
         self.whenGone(shown, quiet: quiet, seen: true, then: then)
-      } else if absent < 2 * (seen ? quiet : 10) {
+      } else if absent < 2 * (seen ? quiet : 30) {
         self.whenGone(shown, quiet: quiet, seen: seen, absent: absent + 1, then: then)
       } else {
         then()
