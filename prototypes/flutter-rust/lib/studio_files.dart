@@ -185,7 +185,27 @@ class StudioFiles {
         await outboxDirectory?.call() ?? (await temporaryFolder()).path;
     final outbox = Directory('$base${Platform.pathSeparator}color-outbox');
     await outbox.create(recursive: true);
+    await _sweep(outbox);
     return '${outbox.path}${Platform.pathSeparator}$name';
+  }
+
+  /// A film or an archive that an end of Color cut short stays in the outbox,
+  /// and may be large: gone the next day, whatever the system does of its
+  /// temporary folder.
+  static const outboxKeeps = Duration(days: 1);
+
+  static Future<void> _sweep(Directory outbox) async {
+    try {
+      final now = DateTime.now();
+      await for (final item in outbox.list(followLinks: false)) {
+        if (item is File &&
+            now.difference(await item.lastModified()) > outboxKeeps) {
+          await item.delete();
+        }
+      }
+    } on FileSystemException {
+      // Looked at again the next time.
+    }
   }
 
   static bool _waitsInOutbox(String path) => path.contains(
@@ -467,12 +487,6 @@ class StudioFiles {
           );
   }
 
-  /// The archive at [path] is whole: on a tablet or a telephone, the
-  /// system's panel takes it from there.
-  Future<void> archiveWritten(String path) => _waitsInOutbox(path)
-      ? _handOverFile(path, 'application/zip')
-      : Future.value();
-
   /// What « Emporter le film » makes here.
   FilmKind get filmKind => FilmKind.ofDevice;
 
@@ -503,17 +517,20 @@ class StudioFiles {
           );
   }
 
-  /// Where it is made first: a film is only put at [path] once it is whole.
-  Future<String> filmDraft(String path) async =>
+  /// Where a film or an archive for [path] is made first: it goes to its
+  /// place once it is whole. What the person chose to replace there is
+  /// replaced by it, or stays.
+  Future<String> draftFor(String path) async =>
       _waitsInOutbox(path) ? path : _outboxPath(fileName(path));
 
-  /// The whole film goes from [draft] to [path], or to the system's panel.
-  Future<void> filmMade(String draft, String path, FilmKind kind) async {
-    if (_waitsInOutbox(path)) return _handOverFile(path, kind.mime);
+  /// What is whole goes from [draft] to [path], or, on a tablet or a
+  /// telephone, to the system's panel, which takes it from there.
+  Future<void> deliver(String draft, String path, String mimeType) async {
+    if (_waitsInOutbox(path)) return _handOverFile(path, mimeType);
     await File(draft).copy(path);
   }
 
-  Future<void> dropFilmDraft(String draft) async {
+  Future<void> dropDraft(String draft) async {
     if (!_waitsInOutbox(draft)) return;
     try {
       await File(draft).delete();

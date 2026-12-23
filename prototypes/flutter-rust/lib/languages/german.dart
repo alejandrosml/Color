@@ -117,7 +117,9 @@ const _privacyPolicy =
     'wiederzufinden; die gewählten Optionen, die zuletzt gewählten Farben '
     'und die Stempel, die das Kind aus seinen Bildern gemacht hat. Nichts '
     'davon wird an irgendjemanden gesendet: weder an den Autor von Color '
-    'noch an Apple, Google oder einen anderen Dienst.\n\n'
+    'noch an Apple, Google oder einen anderen Dienst. '
+    'Nur die Datensicherung des Geräts selbst (iCloud, Google) kann eine '
+    'Kopie davon behalten, wenn ein Erwachsener sie eingeschaltet hat.\n\n'
     'Keine Werbung, keine Reichweitenmessung, kein Tracking und keine '
     'Bibliothek eines Dritten, die so etwas tut. Color bittet um keine '
     'Berechtigung, etwas anderes zu lesen als die Dateien, die du selbst '
@@ -140,7 +142,7 @@ const _privacyPolicy =
     'auch über niemanden sonst.\n\n'
     'Diese Erklärung kann sich mit einer neuen Version von Color ändern; '
     'sie ist immer hier zu lesen, unter „Über Color“. Letzte '
-    'Aktualisierung: 22. Dezember 2026.';
+    'Aktualisierung: 23. Dezember 2026.';
 
 // dart format off
 const _words = <String, String>{

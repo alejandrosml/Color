@@ -94,6 +94,30 @@ void main() {
     await studio.finish();
   }, skip: !available);
 
+  testWidgets('a finger that still draws when the adult leaves loses nothing', (
+    tester,
+  ) async {
+    final studio = await begin(tester);
+    final child = await tester.startGesture(
+      const Offset(300, 300),
+      pointer: 900,
+      kind: PointerDeviceKind.touch,
+    );
+    for (var step = 1; step <= 10; step++) {
+      await child.moveBy(Offset(30, step.isEven ? 12 : -12));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await leave(tester);
+    expect(tester.takeException(), isNull);
+    // Its trait is on the sheet of the studio, once.
+    studio.expectCount(1);
+    expect(studio.isDirty, isTrue);
+    await child.up();
+    await tester.pump();
+    studio.expectCount(1);
+    await studio.finish();
+  }, skip: !available);
+
   testWidgets('a mouse that moves draws, and one that rests has finished', (
     tester,
   ) async {

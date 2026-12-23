@@ -26,7 +26,6 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -1071,8 +1070,3 @@ class _NameCard extends StatelessWidget {
     );
   }
 }
-
-/// What kind of pointer [kind] is for a decor: a finger asks by a long
-/// touch as well as by two.
-bool decorAsksByHolding(PointerDeviceKind kind) =>
-    kind == PointerDeviceKind.touch || kind == PointerDeviceKind.stylus;

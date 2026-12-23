@@ -120,7 +120,9 @@ const _privacyPolicy =
     'depois de uma interrupção; as opções escolhidas, as últimas cores '
     'escolhidas e os carimbos que a criança fez com os seus desenhos. Nada '
     'disto é enviado a ninguém: nem ao autor do Color, nem à Apple, nem à '
-    'Google, nem a qualquer outro serviço.\n\n'
+    'Google, nem a qualquer outro serviço. '
+    'Só a cópia de segurança do próprio dispositivo (iCloud, Google), se '
+    'um adulto a tiver ativado, pode guardar uma cópia.\n\n'
     'Sem publicidade, sem medição de audiência, sem seguimento e sem nenhuma '
     'biblioteca de terceiros que o faça. O Color não pede autorização para ler '
     'nada além dos ficheiros que tu próprio abres nele. Para saber se o balde '
@@ -140,7 +142,7 @@ const _privacyPolicy =
     'As crianças. O Color é feito para elas: não recolhe nada sobre elas, nem '
     'sobre ninguém.\n\n'
     'Esta política pode mudar com uma nova versão do Color; pode sempre ser '
-    'lida aqui, em «Acerca». Última atualização: 22 de dezembro de 2026.';
+    'lida aqui, em «Acerca». Última atualização: 23 de dezembro de 2026.';
 
 // dart format off
 const _words = <String, String>{

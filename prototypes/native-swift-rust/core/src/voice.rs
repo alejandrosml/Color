@@ -218,7 +218,7 @@ mod system {
     }
 
     fn serve(orders: &Receiver<Order>) {
-        let voice = Voice::open();
+        let mut voice = Voice::open();
         while let Ok(first) = orders.recv() {
             // Only the last sentence of those that wait is said: a child who
             // presses five buttons in a second hears the fifth.
@@ -226,6 +226,11 @@ mod system {
             for order in std::iter::once(first).chain(orders.try_iter()) {
                 match order {
                     Order::Ready(language, answer) => {
+                        // A voice installed since, or a service that was
+                        // not there yet.
+                        if voice.is_none() {
+                            voice = Voice::open();
+                        }
                         let can = voice.as_ref().is_some_and(|voice| voice.speaks(language));
                         // The caller may have stopped waiting.
                         let _ = answer.send(can);
@@ -272,6 +277,7 @@ mod system {
 #[cfg(target_os = "linux")]
 mod dispatcher {
     use super::Language;
+    use std::cell::RefCell;
     use std::ffi::{c_char, c_int, c_void, CStr, CString};
     use std::{mem, ptr};
 
@@ -289,6 +295,20 @@ mod dispatcher {
     type SetText = unsafe extern "C" fn(*mut Connection, *const c_char) -> c_int;
     type SetNumber = unsafe extern "C" fn(*mut Connection, c_int) -> c_int;
     type Plain = unsafe extern "C" fn(*mut Connection) -> c_int;
+    type List = unsafe extern "C" fn(*mut Connection) -> *mut *mut Described;
+    type Free = unsafe extern "C" fn(*mut *mut Described);
+
+    /// `SPDVoice`: three texts, that of the language in the middle.
+    #[repr(C)]
+    struct Described {
+        _name: *const c_char,
+        language: *const c_char,
+        _variant: *const c_char,
+    }
+    /// More voices than any service has: a list without its end is not read
+    /// for ever. espeak-ng gives 13 000 of them, one for each of its tones.
+    const MOST_VOICES: usize = 200_000;
+
     const SPD_MODE_SINGLE: c_int = 0;
     /// Cut by the next one: a sentence that answers a gesture.
     const SPD_TEXT: c_int = 3;
@@ -300,6 +320,10 @@ mod dispatcher {
         say: Say,
         language: SetText,
         cancel: Plain,
+        list: List,
+        free: Option<Free>,
+        /// The languages of the voices, as the service names them.
+        languages: RefCell<Vec<CString>>,
     }
 
     impl Voice {
@@ -325,6 +349,13 @@ mod dispatcher {
                             c"spd_set_language",
                         )?),
                         cancel: mem::transmute::<*mut c_void, Plain>(find(c"spd_cancel")?),
+                        list: mem::transmute::<*mut c_void, List>(find(
+                            c"spd_list_synthesis_voices",
+                        )?),
+                        // Not there in the older ones.
+                        free: find(c"free_spd_voices")
+                            .map(|free| mem::transmute::<*mut c_void, Free>(free)),
+                        languages: RefCell::default(),
                     },
                 )
             };
@@ -346,23 +377,111 @@ mod dispatcher {
             })
         }
 
-        /// The service speaks these languages with the voices it comes
-        /// with; it says no when it knows none for one of them.
+        /// Whether one of its voices is of this language. They are looked at
+        /// again each time: `spd_set_language` says yes to any text at all.
         pub(super) fn speaks(&self, language: &Language) -> bool {
-            unsafe { (self.language)(self.connection, language.code.as_ptr()) == 0 }
+            self.look();
+            best(language.code, &self.languages.borrow()).is_some()
+        }
+
+        fn look(&self) {
+            let mut languages: Vec<CString> = Vec::new();
+            // The service gives a list that ends with NULL, or NULL alone;
+            // it is read before it is given back.
+            unsafe {
+                let voices = (self.list)(self.connection);
+                if !voices.is_null() {
+                    for index in 0..MOST_VOICES {
+                        let voice = *voices.add(index);
+                        if voice.is_null() {
+                            break;
+                        }
+                        if (*voice).language.is_null() {
+                            continue;
+                        }
+                        let language = CStr::from_ptr((*voice).language);
+                        if !languages.iter().any(|known| known.as_c_str() == language) {
+                            languages.push(language.to_owned());
+                        }
+                    }
+                    if let Some(free) = self.free {
+                        free(voices);
+                    }
+                }
+            }
+            self.languages.replace(languages);
         }
 
         pub(super) fn say(&self, language: &Language, text: &str) {
             let Ok(text) = CString::new(text) else { return };
+            if self.languages.borrow().is_empty() {
+                self.look();
+            }
+            let languages = self.languages.borrow();
+            // Nothing rather than French read by an English voice.
+            let Some(named) = best(language.code, &languages) else {
+                return;
+            };
             unsafe {
                 (self.cancel)(self.connection);
-                (self.language)(self.connection, language.code.as_ptr());
+                (self.language)(self.connection, named.as_ptr());
                 (self.say)(self.connection, SPD_TEXT, text.as_ptr());
             }
         }
 
         pub(super) fn stop(&self) {
             unsafe { (self.cancel)(self.connection) };
+        }
+    }
+
+    /// Among the languages that the voices `have`, the one to ask for when
+    /// Color speaks `wanted`: that very one, else one of its countries, else
+    /// the same language of another country. Mandarin is « zh » for some
+    /// voices and « cmn » for espeak-ng; Cantonese, « yue », is another
+    /// language.
+    fn best<'a>(wanted: &CStr, have: &'a [CString]) -> Option<&'a CStr> {
+        fn parts(name: &CStr) -> (String, String) {
+            let name = name.to_string_lossy().to_lowercase().replace('_', "-");
+            let (language, country) = name.split_once('-').unwrap_or((&name, ""));
+            let language = if language == "cmn" { "zh" } else { language };
+            (language.to_owned(), country.to_owned())
+        }
+        let (language, country) = parts(wanted);
+        let home = if country.is_empty() {
+            &language
+        } else {
+            &country
+        };
+        have.iter()
+            .map(|name| (parts(name), name.as_c_str()))
+            .filter(|((offered, _), _)| *offered == language)
+            .min_by_key(|((_, offered), _)| match offered {
+                offered if *offered == country => 0,
+                offered if offered == home => 1,
+                _ => 2,
+            })
+            .map(|(_, name)| name)
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn the_voice_of_a_language_is_found_under_its_names() {
+            let have: Vec<CString> = ["en-US", "pt-br", "pt", "yue", "cmn", "fr_CA", "fr-FR"]
+                .iter()
+                .map(|name| CString::new(*name).unwrap())
+                .collect();
+            let found = |wanted: &CStr| best(wanted, &have).map(|name| name.to_str().unwrap());
+            assert_eq!(found(c"fr"), Some("fr-FR"));
+            assert_eq!(found(c"en"), Some("en-US"));
+            assert_eq!(found(c"pt"), Some("pt"));
+            assert_eq!(found(c"pt-BR"), Some("pt-br"));
+            assert_eq!(found(c"zh"), Some("cmn"));
+            assert_eq!(found(c"ja"), None);
+            assert_eq!(best(c"pt-BR", &have[2..3]), Some(c"pt"));
+            assert_eq!(best(c"fr", &[]), None);
         }
     }
 }

@@ -492,9 +492,6 @@ class GaletsLayout {
   /// stay below.
   double get decorClearTop => top + topHeight + 8;
 
-  /// The sheet at rest, in the stage.
-  Rect get sheetInStage => sheet.shift(-stage.topLeft);
-
   @override
   bool operator ==(Object other) =>
       other is GaletsLayout &&

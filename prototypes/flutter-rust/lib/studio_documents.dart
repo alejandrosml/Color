@@ -1156,14 +1156,16 @@ abstract class _StudioDocuments extends State<DrawingStudio> {
     if (_busy || _confirmationOpen || _document == null) return;
     setState(() => _busy = true);
     ZipFile? archive;
-    String? path;
-    var whole = false;
+    String? draft;
     try {
       final entries = await gallery.list();
       if (entries.isEmpty || !mounted) return;
-      path = await widget.files.chooseArchive();
+      final path = await widget.files.chooseArchive();
       if (path == null || !mounted) return;
-      archive = await ZipFile.create(path);
+      // Made apart: an archive of before, that this one was to replace, stays
+      // when this one cannot be finished.
+      draft = await widget.files.draftFor(path);
+      archive = await ZipFile.create(draft);
       var left = 0;
       for (final (index, entry) in entries.indexed) {
         setState(
@@ -1181,8 +1183,7 @@ abstract class _StudioDocuments extends State<DrawingStudio> {
         throw const FileSystemException('Aucun dessin lisible.');
       }
       await archive.close();
-      whole = true;
-      await widget.files.archiveWritten(path);
+      await widget.files.deliver(draft, path, 'application/zip');
       if (!mounted) return;
       final shown = widget.files.shownPath(path);
       final done = entries.length - left;
@@ -1208,14 +1209,8 @@ abstract class _StudioDocuments extends State<DrawingStudio> {
     } catch (error) {
       _error(error, message: tr('Tes dessins n’ont pas pu être exportés.'));
     } finally {
-      if (!whole && archive != null) {
-        await archive.abandon();
-        try {
-          await File(path!).delete();
-        } on FileSystemException {
-          // Half an archive that cannot be thrown away: it was said.
-        }
-      }
+      await archive?.abandon();
+      if (draft != null) await widget.files.dropDraft(draft);
       _releaseBusy();
     }
   }

@@ -69,8 +69,31 @@ void main() {
       ]) {
         file.writeAsStringSync(text);
         expect((await OwnStamps.openFile(file)).stamps, isEmpty, reason: text);
+        // What a child made is not thrown away with the next stamp.
+        expect(File('${file.path}.abime').readAsStringSync(), text);
       }
     });
+
+    test(
+      'a list with a stamp of a later Color is kept beside the new one',
+      () async {
+        final before = jsonEncode({
+          'tampons': [
+            {'nom': 1, 'dessin': _dot},
+            {'nom': 2, 'dessin': 'v2:$_square'},
+          ],
+        });
+        file
+          ..createSync(recursive: true)
+          ..writeAsStringSync(before);
+        final own = await OwnStamps.openFile(file);
+        expect(own.stamps.single.drawing, _dot);
+        own.add(_square);
+        expect(await own.written, isTrue);
+        expect(File('${file.path}.abime').readAsStringSync(), before);
+        expect((await OwnStamps.openFile(file)).stamps, hasLength(2));
+      },
+    );
 
     test('says when it could not be written', () async {
       File('${folder.path}/Color').writeAsStringSync('un fichier');

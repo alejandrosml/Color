@@ -39,13 +39,23 @@ class _Files extends MemoryFiles {
 
   /// Where « Tout exporter » writes; on a real disk, that it reads back.
   String? archivePath;
-  int archivesWritten = 0;
+  final delivered = <String>[];
 
   @override
   Future<String?> chooseArchive() async => archivePath;
 
   @override
-  Future<void> archiveWritten(String path) async => archivesWritten++;
+  Future<String> draftFor(String path) async => '$path.brouillon';
+
+  // Not awaited where real time stands still: at once.
+  @override
+  Future<void> deliver(String draft, String path, String mimeType) async {
+    delivered.add(mimeType);
+    File(draft).copySync(path);
+  }
+
+  @override
+  Future<void> dropDraft(String draft) async => File(draft).deleteSync();
 
   /// Where macOS finds the files again: what it gave for them, by path.
   final regained = <String, String>{};
@@ -1288,7 +1298,8 @@ void main() {
         findsOneWidget,
         reason: 'and one that cannot be read',
       );
-      expect(files.archivesWritten, 1);
+      expect(files.delivered, ['application/zip']);
+      expect(File('${files.archivePath}.brouillon').existsSync(), isFalse);
       final bytes = File(files.archivePath!).readAsBytesSync();
       final text = String.fromCharCodes(bytes);
       for (final name in const [
@@ -1307,6 +1318,49 @@ void main() {
       studio.expectCount(1);
       expect(studio.isDirty, isFalse);
       expect(tester.takeException(), isNull);
+      await studio.finish();
+    },
+    skip: !available,
+  );
+
+  testWidgets(
+    'an archive that cannot be made leaves the one it was to replace',
+    (tester) async {
+      final root = Directory.systemTemp.createTempSync('color-export-');
+      addTearDown(() => root.deleteSync(recursive: true));
+      final before = File('${root.path}/tout.zip')..writeAsStringSync('avant');
+      final gallery = MemoryGallery();
+      final files = _Files()..archivePath = before.path;
+      final studio = StudioDriver(tester, files: files, gallery: gallery);
+      await studio.start();
+      await gallery.remember(
+        sourcePath: '/drawings/Perdu.edupaint',
+        name: 'Perdu.edupaint',
+        project: Uint8List(0),
+        thumbnailPng: Uint8List.fromList([9]),
+        width: 1200,
+        height: 800,
+        elementCount: 1,
+      );
+      await studio.tap('openGallery');
+      await tester.tap(find.byKey(const Key('galleryExportAll')));
+      for (
+        var turn = 0;
+        turn < 400 && find.byKey(const Key('galetNotice')).evaluate().isEmpty;
+        turn++
+      ) {
+        await tester.pump(const Duration(milliseconds: 20));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 5)),
+        );
+      }
+      expect(
+        find.text('Tes dessins n’ont pas pu être exportés.'),
+        findsOneWidget,
+      );
+      expect(files.delivered, isEmpty);
+      expect(before.readAsStringSync(), 'avant');
+      expect(root.listSync(), hasLength(1), reason: 'no draft stays');
       await studio.finish();
     },
     skip: !available,

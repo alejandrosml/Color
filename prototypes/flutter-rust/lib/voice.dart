@@ -408,10 +408,12 @@ String spokenName(String label) => label
 String spokenSentence(Iterable<String> parts) => [
   for (final part in parts)
     if (part.trim().isNotEmpty)
-      RegExp(r'[.!?…:»]$').hasMatch(part.trim())
-          ? part.trim()
-          : '${part.trim()}.',
+      _ended.hasMatch(part.trim()) ? part.trim() : '${part.trim()}.',
 ].join(' ');
+
+/// The end of a sentence in the languages of Color, with the quotation marks
+/// that may close after it.
+final _ended = RegExp('[.!?…:»。！？：][”“’」』»]*\$');
 
 /// The title of the dialog on the screen, then what it says beside its
 /// buttons, from top to bottom. [unsaid]: the system's own words for a

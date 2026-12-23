@@ -4,12 +4,10 @@
 // keeps the drawing of those posed on it: a sheet given to someone else, or
 // a stamp taken off this list, loses nothing. This file holds the list that
 // the child keeps, a small file beside the options, tampons.json.
-import 'dart:convert';
 import 'dart:io';
 
-import 'app_folders.dart';
 import 'language.dart';
-import 'recovery_location.dart';
+import 'small_file.dart';
 import 'stamp_drawings.dart';
 
 export 'stamp_drawings.dart';
@@ -35,7 +33,7 @@ class OwnStamps {
   /// folder of its own.
   OwnStamps.memory() : this._(null, const []);
 
-  final File? _file;
+  final SmallFile? _file;
 
   /// The latest first, at most [capacity].
   List<OwnStamp> get stamps => _stamps;
@@ -57,51 +55,50 @@ class OwnStamps {
     r'(;#[0-9a-f]{6},(#[0-9a-f]{6}|-),[0-9.]{1,8},[MLQCZ0-9. -]+)*$',
   );
 
-  /// The stamps of Color's folder. Never fails, and never waits more than
-  /// two seconds: without the file there are none yet.
+  /// The stamps of Color's folder. Never fails, and never waits long:
+  /// without the file there are none yet; with one that does not answer, the
+  /// new ones are not written over it.
   static Future<OwnStamps> open() async {
     try {
-      final support = (await applicationSupportFolder().timeout(
-        const Duration(seconds: 2),
-      )).path;
-      final options = optionsFilePath(support, windows: Platform.isWindows);
-      return await openFile(
-        File(
-          '${options.substring(0, options.length - 'options.json'.length)}'
-          'tampons.json',
-        ),
+      final file = await SmallFile.inColorFolder(
+        'tampons.json',
+        maxBytes: _maxBytes,
       );
+      return OwnStamps._(file, await _read(file).timeout(SmallFile.patience));
     } catch (_) {
       return OwnStamps.memory();
     }
   }
 
   /// The stamps kept in [file].
-  static Future<OwnStamps> openFile(File file) async =>
-      OwnStamps._(file, await _read(file));
+  static Future<OwnStamps> openFile(File file) async {
+    final small = SmallFile(file, maxBytes: _maxBytes);
+    return OwnStamps._(small, await _read(small));
+  }
 
-  static Future<List<OwnStamp>> _read(File file) async {
-    try {
-      if (await FileSystemEntity.type(file.path) != FileSystemEntityType.file ||
-          await file.length() > _maxBytes) {
-        return const [];
-      }
-      final json = jsonDecode(await file.readAsString());
-      if (json is! Map || json['tampons'] is! List) return const [];
-      final names = <int>{};
-      return [
-        for (final entry in json['tampons'] as List)
-          if (entry case {'nom': final int name, 'dessin': final String drawing}
-              when name > 0 &&
-                  name < 1000000 &&
-                  drawing.length <= maxStampDrawing &&
-                  _words.hasMatch(drawing) &&
-                  names.add(name))
-            OwnStamp(name, drawing),
-      ].take(capacity).toList();
-    } catch (_) {
-      return const [];
+  static Future<List<OwnStamp>> _read(SmallFile file) async {
+    final json = await file.read();
+    final names = <int>{};
+    final entries = switch (json) {
+      {'tampons': final List<Object?> entries} => entries,
+      _ => null,
+    };
+    final stamps = [
+      for (final entry in entries ?? const <Object?>[])
+        if (entry case {'nom': final int name, 'dessin': final String drawing}
+            when name > 0 &&
+                name < 1000000 &&
+                drawing.length <= maxStampDrawing &&
+                _words.hasMatch(drawing) &&
+                names.add(name))
+          OwnStamp(name, drawing),
+    ].take(capacity).toList();
+    // Damaged, or written by a later Color: the drawings of a child stay
+    // somewhere when this list is written again.
+    if (entries == null || stamps.length < entries.length) {
+      await file.setAside();
     }
+    return stamps;
   }
 
   /// Keeps [drawing] first, under the first name that no other has; the one
@@ -135,18 +132,14 @@ class OwnStamps {
     _stamps = List.unmodifiable(stamps);
     final file = _file;
     if (file == null) return;
-    final text =
-        '${const JsonEncoder.withIndent('  ').convert({
-          'tampons': [
-            for (final stamp in stamps) {'nom': stamp.name, 'dessin': stamp.drawing},
-          ],
-        })}\n';
     _writing = _writing.then((_) async {
       try {
-        await file.parent.create(recursive: true);
-        final temporary = File('${file.path}.nouveau');
-        await temporary.writeAsString(text, flush: true);
-        await temporary.rename(file.path);
+        await file.write({
+          'tampons': [
+            for (final stamp in stamps)
+              {'nom': stamp.name, 'dessin': stamp.drawing},
+          ],
+        });
         return true;
       } catch (_) {
         return false;

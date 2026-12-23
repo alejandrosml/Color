@@ -128,7 +128,9 @@ const _privacyPolicy =
     'curso, para recuperarlo después de una interrupción; las opciones '
     'elegidas, los últimos colores elegidos y los sellos que el niño ha hecho '
     'con sus dibujos. Nada de todo esto se envía a nadie: ni al autor de '
-    'Color, ni a Apple, ni a Google, ni a ningún otro servicio.\n\n'
+    'Color, ni a Apple, ni a Google, ni a ningún otro servicio. '
+    'Solo la copia de seguridad del propio dispositivo (iCloud, Google), '
+    'si un adulto la ha activado, puede guardar una copia.\n\n'
     'Sin publicidad, sin medición de audiencia, sin seguimiento y sin ninguna '
     'biblioteca de terceros que lo haga. Color no pide permiso para leer nada '
     'más que los archivos que tú mismo abres. Para saber si el bote de pintura '
@@ -148,7 +150,7 @@ const _privacyPolicy =
     'Los niños. Color está hecho para ellos: no recoge nada sobre ellos, ni '
     'sobre nadie.\n\n'
     'Esta política puede cambiar con una nueva versión de Color; siempre se '
-    'puede leer aquí, en «Acerca de». Última actualización: 22 de diciembre '
+    'puede leer aquí, en «Acerca de». Última actualización: 23 de diciembre '
     'de 2026.';
 
 // dart format off

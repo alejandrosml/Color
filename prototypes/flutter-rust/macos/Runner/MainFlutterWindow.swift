@@ -508,7 +508,9 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
 
   func requestExitDecision(_ completion: @escaping (Bool) -> Void) {
     guard lifecycleHandlerReady, let channel = lifecycleChannel else {
-      completion(false)
+      // No studio yet, or none any more: no drawing to ask about. A Color that
+      // does not start must still let itself be closed.
+      completion(true)
       return
     }
     channel.invokeMethod("requestExit", arguments: nil) { response in

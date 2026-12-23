@@ -120,7 +120,9 @@ const _privacyPolicy =
     'terug te vinden; de gekozen opties, de laatst gekozen kleuren en de '
     'stempels die het kind van zijn tekeningen heeft gemaakt. Niets '
     'hiervan wordt naar iemand gestuurd: niet naar de maker van Color, '
-    'niet naar Apple, niet naar Google en niet naar een andere dienst.\n\n'
+    'niet naar Apple, niet naar Google en niet naar een andere dienst. '
+    'Alleen de reservekopie van het apparaat zelf (iCloud, Google) kan er '
+    'een kopie van bewaren, als een volwassene die heeft ingeschakeld.\n\n'
     'Geen reclame, geen bezoekersmeting, geen tracking en geen bibliotheek '
     'van een ander die zoiets doet. Color vraagt geen toestemming om iets '
     'anders te lezen dan de bestanden die je er zelf in opent. Om te weten '
@@ -141,7 +143,7 @@ const _privacyPolicy =
     'De kinderen. Color is voor hen gemaakt: het verzamelt niets over hen, '
     'en ook niet over iemand anders.\n\n'
     'Dit beleid kan veranderen met een nieuwe versie van Color; je kunt '
-    'het altijd hier lezen, bij ‘Over Color’. Laatst bijgewerkt: 22 '
+    'het altijd hier lezen, bij ‘Over Color’. Laatst bijgewerkt: 23 '
     'december 2026.';
 
 // dart format off

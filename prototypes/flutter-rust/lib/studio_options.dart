@@ -2,16 +2,14 @@
 // The options of the studio: what an adult switches on or off to make Color
 // as simple as the child needs. They are kept in a small file of Color's own
 // folder and read before the first frame.
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
-import 'app_folders.dart';
 import 'decor_motion.dart';
-import 'recovery_location.dart';
-import 'studio_tool.dart';
 import 'language.dart';
+import 'small_file.dart';
+import 'studio_tool.dart';
 
 /// How much of Color is shown.
 enum InterfaceLevel {
@@ -478,14 +476,10 @@ class OptionsStorage {
   /// An options file is a few lines: anything larger is not one.
   static const maxBytes = 16 * 1024;
 
-  /// The studio waits for the options before its first frame: never longer
-  /// than this, whatever stands at the place of the file.
-  static const readTimeout = Duration(seconds: 2);
-
   Future<StudioOptions> read() async {
     try {
       return await _read().timeout(
-        readTimeout,
+        SmallFile.patience,
         onTimeout: () => StudioOptions.defaults,
       );
     } catch (_) {
@@ -493,27 +487,12 @@ class OptionsStorage {
     }
   }
 
-  Future<StudioOptions> _read() async {
-    // An ordinary file only: a pipe or a device of that name would be read
-    // without end.
-    if (await FileSystemEntity.type(file.path) != FileSystemEntityType.file ||
-        await file.length() > maxBytes) {
-      return StudioOptions.defaults;
-    }
-    return StudioOptions.fromJson(jsonDecode(await file.readAsString()));
-  }
+  SmallFile get _small => SmallFile(file, maxBytes: maxBytes);
 
-  Future<void> write(StudioOptions options) async {
-    await file.parent.create(recursive: true);
-    // Written beside its place, then moved there: a write that is cut short
-    // leaves the options of before.
-    final temporary = File('${file.path}.nouveau');
-    await temporary.writeAsString(
-      '${const JsonEncoder.withIndent('  ').convert(options.toJson())}\n',
-      flush: true,
-    );
-    await temporary.rename(file.path);
-  }
+  Future<StudioOptions> _read() async =>
+      StudioOptions.fromJson(await _small.read());
+
+  Future<void> write(StudioOptions options) => _small.write(options.toJson());
 }
 
 /// The options of the running studio. Listeners are told of every change.
@@ -546,12 +525,11 @@ class StudioOptionsStore extends ValueNotifier<StudioOptions> {
   /// last as long as the session.
   static Future<StudioOptionsStore> open() async {
     try {
-      final support = (await applicationSupportFolder().timeout(
-        OptionsStorage.readTimeout,
-      )).path;
-      final storage = OptionsStorage(
-        file: File(optionsFilePath(support, windows: Platform.isWindows)),
+      final small = await SmallFile.inColorFolder(
+        SmallFile.optionsName,
+        maxBytes: OptionsStorage.maxBytes,
       );
+      final storage = OptionsStorage(file: small.file);
       return StudioOptionsStore(await storage.read(), storage: storage);
     } catch (_) {
       return StudioOptionsStore.memory();

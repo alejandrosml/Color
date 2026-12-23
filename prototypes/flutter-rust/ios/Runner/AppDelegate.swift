@@ -365,7 +365,7 @@ final class ColorFilm {
 /// studio_sounds.dart, studio_printer.dart and studio_files.dart. A sound is
 /// never worth an error: whatever fails there is silence.
 final class ColorNative: NSObject, UIDocumentPickerDelegate, PHPickerViewControllerDelegate,
-  AVAudioPlayerDelegate
+  UIAdaptivePresentationControllerDelegate, AVAudioPlayerDelegate
 {
   private let registrar: FlutterPluginRegistrar
   private var channels: [FlutterMethodChannel] = []
@@ -611,12 +611,20 @@ final class ColorNative: NSObject, UIDocumentPickerDelegate, PHPickerViewControl
       }
       result(completed ? "printed" : "cancelled")
     }
+    let shown: Bool
     if UIDevice.current.userInterfaceIdiom == .pad, let view = presenter()?.view {
       // On an iPad the panel points at the middle of the window.
       let middle = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
-      _ = controller.present(from: middle, in: view, animated: true, completionHandler: finished)
+      shown = controller.present(from: middle, in: view, animated: true, completionHandler: finished)
     } else {
-      _ = controller.present(animated: true, completionHandler: finished)
+      shown = controller.present(animated: true, completionHandler: finished)
+    }
+    // A panel that does not open never calls back: the studio would wait for
+    // it, and take no other gesture.
+    if !shown {
+      printing = false
+      result(FlutterError(code: "PRINT_FAILED",
+                          message: "Le panneau d’impression ne s’est pas ouvert.", details: nil))
     }
   }
 
@@ -638,6 +646,7 @@ final class ColorNative: NSObject, UIDocumentPickerDelegate, PHPickerViewControl
     picker.delegate = self
     pendingPhoto = result
     presenter.present(picker, animated: true)
+    picker.presentationController?.delegate = self
   }
 
   func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
@@ -703,6 +712,7 @@ final class ColorNative: NSObject, UIDocumentPickerDelegate, PHPickerViewControl
     picker.shouldShowFileExtensions = true
     pendingCopy = result
     presenter.present(picker, animated: true)
+    picker.presentationController?.delegate = self
   }
 
   func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
@@ -715,5 +725,21 @@ final class ColorNative: NSObject, UIDocumentPickerDelegate, PHPickerViewControl
     let result = pendingCopy
     pendingCopy = nil
     result?(nil)
+  }
+
+  /// A panel pulled down with a finger is closed without a word to its own
+  /// delegate: the one of the photos says nothing then. Without an answer the
+  /// studio would wait for ever, and take no other gesture.
+  func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+    let closed = presentationController.presentedViewController
+    if closed is PHPickerViewController {
+      let answer = pendingPhoto
+      pendingPhoto = nil
+      answer?(nil)
+    } else if closed is UIDocumentPickerViewController {
+      let answer = pendingCopy
+      pendingCopy = nil
+      answer?(nil)
+    }
   }
 }

@@ -183,6 +183,7 @@ class ScribblePageState extends State<ScribblePage>
   _Trait? _hover;
   Timer? _hoverEnd;
   int? _heard;
+  bool _left = false;
   int _turn = 0;
   bool _telling = true;
   Timer? _told;
@@ -202,7 +203,6 @@ class ScribblePageState extends State<ScribblePage>
 
   @override
   void dispose() {
-    _finishAll();
     _hoverEnd?.cancel();
     _told?.cancel();
     _gesture.dispose();
@@ -272,7 +272,8 @@ class ScribblePageState extends State<ScribblePage>
 
   void _down(PointerDownEvent event) {
     _endHover();
-    if (_fingers.length >= 12) return;
+    // The page fades away: nothing new is begun on it.
+    if (_left || _fingers.length >= 12) return;
     _fingers[event.pointer] = _begin(event.localPosition, event.timeStamp);
     if (_heard == null) {
       _heard = event.pointer;
@@ -307,7 +308,9 @@ class ScribblePageState extends State<ScribblePage>
   }
 
   void _hovered(PointerHoverEvent event) {
-    if (event.kind != PointerDeviceKind.mouse || _fingers.isNotEmpty) return;
+    if (_left || event.kind != PointerDeviceKind.mouse || _fingers.isNotEmpty) {
+      return;
+    }
     final trait = _hover;
     if (trait == null) {
       _hover = _begin(event.localPosition, event.timeStamp);
@@ -331,16 +334,14 @@ class ScribblePageState extends State<ScribblePage>
     if (mounted) _repaint.value++;
   }
 
+  /// The fingers that still draw when the adult leaves: their traits are
+  /// kept as they are, before the page goes. Later, the studio below could
+  /// not take them.
   void _finishAll() {
-    final hover = _hover;
-    _hover = null;
-    for (final trait in [
-      ..._fingers.values,
-      if (hover != null && hover.travel >= _tapReach) hover,
-    ]) {
-      widget.onTrait(trait.points, trait.rgb, trait.width);
-    }
+    _endHover();
+    final traits = [..._fingers.values];
     _fingers.clear();
+    traits.forEach(_keep);
   }
 
   // --- The pictures ----------------------------------------------------------
@@ -377,7 +378,8 @@ class ScribblePageState extends State<ScribblePage>
       return KeyEventResult.handled;
     }
     final keyboard = HardwareKeyboard.instance;
-    if (event is KeyUpEvent ||
+    if (_left ||
+        event is KeyUpEvent ||
         keyboard.isMetaPressed ||
         keyboard.isControlPressed ||
         _sinceKey.elapsed < _betweenKeys) {
@@ -461,7 +463,10 @@ class ScribblePageState extends State<ScribblePage>
   }
 
   void _leave() {
-    if (mounted) Navigator.of(context).pop();
+    if (!mounted || _left) return;
+    _left = true;
+    _finishAll();
+    Navigator.of(context).pop();
   }
 
   @override
