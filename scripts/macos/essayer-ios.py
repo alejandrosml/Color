@@ -169,23 +169,27 @@ def trial_on(journal, udid, label, trial_app, normal_app):
     """The trial build, its results; then the normal build, open, and a picture."""
     output(SIMCTL + ['uninstall', udid, BUNDLE_ID])
     run(journal, 'simulateur', SIMCTL + ['install', udid, trial_app])
-    # A start that fails is told by the results and the log, below.
-    run(journal, 'simulateur', SIMCTL + ['launch', udid, BUNDLE_ID], check=False)
-    code, container, _ = output_apart(SIMCTL + ['get_app_container', udid, BUNDLE_ID, 'data'])
-    support = Path(container.strip()) / 'Library' / 'Application Support'
-    results = None
-    # Ten minutes: on a machine of GitHub with two simulators open, a start
-    # alone can take one.
-    for _ in range(300):
-        time.sleep(2)
-        if code == 0:
-            results = read_json(support / 'color-essai.json')
+    # A start that fails is told by the results and the log, below. The first
+    # one in a new simulator can take six minutes where the next ones take
+    # twenty seconds (measured on the Macs of GitHub, 23 December 2026): one
+    # that has said nothing after eight minutes is started again, once.
+    results = done = None
+    for start in (1, 2):
+        run(journal, 'simulateur', SIMCTL + ['launch', udid, BUNDLE_ID], check=False)
+        code, container, _ = output_apart(SIMCTL + ['get_app_container', udid, BUNDLE_ID, 'data'])
+        support = Path(container.strip()) / 'Library' / 'Application Support'
+        for _ in range(240):
+            time.sleep(2)
+            if code == 0:
+                results = read_json(support / 'color-essai.json')
+            if results:
+                break
         if results:
             break
-    if not results:
         done = read_json(support / 'color-essai-etapes.json') if code == 0 else None
-        journal.say('  Essai sans fin ; étapes finies : %s' % (
-            ', '.join(name for name in done if name != 'system') if done else 'aucune'))
+        journal.say('  Essai sans fin (lancement %d) ; étapes finies : %s' % (
+            start, ', '.join(name for name in done if name != 'system') if done else 'aucune'))
+        output(SIMCTL + ['terminate', udid, BUNDLE_ID])
     (journal.folder / ('essai-integre-%s.json' % label)).write_text(
         json.dumps(results, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
     device_log(journal, udid, label, 'essai')
