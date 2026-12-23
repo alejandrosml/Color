@@ -6,14 +6,14 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: panneaux
+  group: rejouer
   cancel-in-progress: true
 env:
   FLUTTER_SUPPRESS_ANALYTICS: 'true'
 jobs:
   demarrage:
     runs-on: xcode-27
-    timeout-minutes: 150
+    timeout-minutes: 200
     strategy:
       fail-fast: false
       matrix:
@@ -29,8 +29,7 @@ jobs:
           path: panneaux
       - run: scripts/macos/machine-de-github.sh
       - run: python3 panneaux/construire.py < /dev/null
-      - run: bash panneaux/temoins.sh
-      - run: python3 panneaux/mesurer.py < /dev/null
+      - run: python3 panneaux/rejouer.py < /dev/null
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
