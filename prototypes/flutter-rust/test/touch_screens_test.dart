@@ -4,7 +4,6 @@
 // without a panel to choose a folder.
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:edupaint_flutter_study/fit_to_screen.dart';
