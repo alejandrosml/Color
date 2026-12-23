@@ -42,7 +42,12 @@ final class Page: UIViewController, UIDocumentPickerDelegate, PHPickerViewContro
     stack.frame = CGRect(x: 40, y: 200, width: 300, height: 400)
     view.addSubview(stack)
   }
-  func say(_ s: String) { log.text = (log.text ?? "") + " " + s }
+  func say(_ s: String) {
+    log.text = (log.text ?? "") + " " + s
+    let f = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("journal.txt")
+    let line = Data((Date().description + " " + (log.text ?? "") + "\n").utf8)
+    if let h = try? FileHandle(forWritingTo: f) { h.seekToEndOfFile(); h.write(line); h.closeFile() } else { try? line.write(to: f) }
+  }
   func show(_ name: String) {
     log.text = name
     let picker: UIViewController
@@ -65,6 +70,7 @@ final class Page: UIViewController, UIDocumentPickerDelegate, PHPickerViewContro
     }
     present(picker, animated: true)
     picker.presentationController?.delegate = self
+    say("ouvert")
     watch(picker)
   }
   func watch(_ picker: UIViewController) {
