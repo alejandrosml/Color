@@ -98,7 +98,7 @@ void main() {
           final (width, height) = (image.width, image.height);
           expect((width, height), (720, 480));
           image.dispose();
-          return (x, y) {
+          return (double x, double y) {
             final at =
                 ((y * height / 800).floor() * width +
                     (x * width / 1200).floor()) *

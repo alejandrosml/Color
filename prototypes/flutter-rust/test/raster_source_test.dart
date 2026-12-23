@@ -89,7 +89,7 @@ void main() {
           expect(result.image.colorSpace, ui.ColorSpace.sRGB);
           expect(result.timingsMicroseconds, contains('quantize_srgb8'));
           expect(() => result.pngBytes[0] = 0, throwsUnsupportedError);
-          if (fixture['pixel_probes'] case final List probes) {
+          if (fixture['pixel_probes'] case final List<Object?> probes) {
             await _checkProbes(
               result.image,
               probes,

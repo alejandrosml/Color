@@ -61,8 +61,12 @@ Future<PrintOutcome> printWithSystemPanel({
 
 /// How [printWithCore] asks the core: [RustDocument.printStart] and
 /// [RustDocument.printResult], which a test replaces.
-typedef CorePrintStart =
-    int Function(Uint8List rgba, int width, int height, String jobName);
+typedef CorePrintStart = int Function(
+  Uint8List rgba,
+  int width,
+  int height,
+  String jobName,
+);
 typedef CorePrintResult = (int, int) Function();
 
 /// The request as the core answers it on Windows: it opens the print dialog

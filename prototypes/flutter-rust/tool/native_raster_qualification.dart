@@ -331,7 +331,7 @@ Future<Map<String, Object?>> _qualifyFixture(
         'Explicit sRGB8 quantization did not run.',
       );
       final first = await _rawPixels(normalized.image);
-      if (fixture['pixel_probes'] case final List probes) {
+      if (fixture['pixel_probes'] case final List<Object?> probes) {
         report['pixel_probes'] = _checkProbes(
           first,
           normalized.width,

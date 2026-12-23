@@ -31,6 +31,7 @@ class _Files extends MemoryFiles {
   @override
   Future<Uint8List> read(String path) async {
     if (readBarrier != null) return readBarrier!.future;
+    // ignore: only_throw_errors
     if (readError != null) throw readError!;
     return super.read(path);
   }

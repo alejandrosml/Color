@@ -16,12 +16,15 @@ void main() {
       expect(view.height, lessThanOrEqualTo(size.$2 - 48));
     }
   });
-  test('outside input is rejected at gesture start and clamped during a gesture', () {
-    final view = DocumentViewport(viewWidth: 960, viewHeight: 700);
-    expect(view.contains(0, 0), isFalse);
-    final low = view.point(-500, -200);
-    final high = view.point(5000, 2000);
-    expect((low.x, low.y), (0.0, 0.0));
-    expect((high.x, high.y), (1200.0, 800.0));
-  });
+  test(
+    'outside input is rejected at gesture start and clamped during a gesture',
+    () {
+      final view = DocumentViewport(viewWidth: 960, viewHeight: 700);
+      expect(view.contains(0, 0), isFalse);
+      final low = view.point(-500, -200);
+      final high = view.point(5000, 2000);
+      expect((low.x, low.y), (0.0, 0.0));
+      expect((high.x, high.y), (1200.0, 800.0));
+    },
+  );
 }

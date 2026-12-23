@@ -2363,25 +2363,25 @@ class _DrawingStudioState extends _StudioCore {
     if (!mounted || chosen == null) return;
     switch (chosen) {
       case 'newProject':
-        _newDrawing();
+        unawaited(_newDrawing());
       case 'openProject':
-        _openProject();
+        unawaited(_openProject());
       case 'openGallery':
-        _openGallery();
+        unawaited(_openGallery());
       case 'importImage':
-        _importImage();
+        unawaited(_importImage());
       case 'drawingIdea':
-        _openIdea();
+        unawaited(_openIdea());
       case 'drawingToPage':
-        _drawingToPage();
+        unawaited(_drawingToPage());
       case 'exportImage':
-        _chooseExport();
+        unawaited(_chooseExport());
       case 'printDrawing':
-        _printDrawing();
+        unawaited(_printDrawing());
       case 'replayDrawing':
-        _showReplay();
+        unawaited(_showReplay());
       case 'layersButton':
-        _openLayers();
+        unawaited(_openLayers());
       case 'zoomOut':
         _zoom(1 / 1.25);
       case 'zoomIn':
@@ -2391,13 +2391,13 @@ class _DrawingStudioState extends _StudioCore {
       case 'fitPage':
         _fitView();
       case 'showHelp':
-        _showHelp();
+        unawaited(_showHelp());
       case 'openUniverses':
-        _openUniverses();
+        unawaited(_openUniverses());
       case 'openOptions':
-        _openOptions();
+        unawaited(_openOptions());
       case 'aboutColor':
-        _showAbout();
+        unawaited(_showAbout());
     }
   }
 

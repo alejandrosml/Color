@@ -184,7 +184,9 @@ Future<Map<String, Object?>> runDeviceSelfTest() async {
     }
   });
   document?.dispose();
-  final passed = results.values.whereType<Map>().every((r) => r['ok'] == true);
+  final passed = results.values.whereType<Map<String, Object?>>().every(
+    (r) => r['ok'] == true,
+  );
   results['passed'] = passed;
   // ignore: avoid_print
   print('$selfTestMarker RESULT ${jsonEncode(results)}');

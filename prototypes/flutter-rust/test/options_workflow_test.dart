@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // « Options » in the real studio: real Rust documents; only native panels,
 // disk writes of drawings and the recovery store are in memory.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:edupaint_flutter_study/galets.dart';
@@ -546,7 +547,7 @@ void main() {
       ),
     );
     final exits = <OptionsExit>[];
-    showOptionsDialog(context, store: store).then(exits.add);
+    unawaited(showOptionsDialog(context, store: store).then(exits.add));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
     expect(key('optionsDialog'), findsOneWidget);

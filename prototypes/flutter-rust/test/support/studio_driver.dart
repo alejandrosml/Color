@@ -241,6 +241,11 @@ class StudioDriver {
   Future<void> pour([Offset at = Offset.zero]) async {
     await tester.tapAt(sheetCenter + at);
     await tester.pump();
+    await poured();
+  }
+
+  /// Waits for what the pot is pouring.
+  Future<void> poured() async {
     final pouring = find.byKey(const Key('pouring'));
     for (var attempt = 0; attempt < 300; attempt++) {
       if (pouring.evaluate().isEmpty) break;

@@ -641,6 +641,8 @@ abstract class _StudioDocuments extends State<DrawingStudio> {
     }
   }
 
+  // Cancelled when the studio goes (dispose, in main.dart).
+  // ignore: cancel_subscriptions
   StreamSubscription<OpenRequest>? _requests;
   Timer? _requestTimer;
 

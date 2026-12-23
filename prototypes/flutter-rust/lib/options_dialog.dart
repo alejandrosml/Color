@@ -76,7 +76,7 @@ class _OptionsDialogState extends State<OptionsDialog> {
   // Switched on, Color says so: the adult hears the voice, or reads why there
   // is none.
   Future<void> _speaks(bool on, StudioOptions options) async {
-    store.change(options.copyWith(speaks: on));
+    unawaited(store.change(options.copyWith(speaks: on)));
     final voice = context.findAncestorWidgetOfExactType<VoiceGuide>()?.voice;
     if (!on || voice == null) return setState(() => _voiceless = false);
     final language = appLanguage.value;
@@ -633,10 +633,12 @@ class _OptionsDialogState extends State<OptionsDialog> {
                 onPressed: () async {
                   final shift = await showTouchCalibration(context);
                   if (shift == null) return;
-                  store.change(
-                    store.value.copyWith(
-                      touchShiftX: shift.dx,
-                      touchShiftY: shift.dy,
+                  unawaited(
+                    store.change(
+                      store.value.copyWith(
+                        touchShiftX: shift.dx,
+                        touchShiftY: shift.dy,
+                      ),
                     ),
                   );
                 },

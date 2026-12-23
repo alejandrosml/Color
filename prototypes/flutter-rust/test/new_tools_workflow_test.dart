@@ -14,7 +14,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/studio_driver.dart';
 
-
 void main() {
   final available = Platform.environment['EDUPAINT_CORE_LIBRARY'] != null;
 

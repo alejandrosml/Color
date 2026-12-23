@@ -161,7 +161,9 @@ void main() {
     await tap(tester, 'selectionOrder');
     expect(
       tester
-          .widget<PopupMenuItem>(find.byKey(const Key('sendSelectionToBack')))
+          .widget<PopupMenuItem<Object?>>(
+            find.byKey(const Key('sendSelectionToBack')),
+          )
           .enabled,
       isFalse,
     );

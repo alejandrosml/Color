@@ -4719,7 +4719,7 @@ final class _ProjectLoadResult {
   final TransferableTypedData? background;
 }
 
-void _projectLoadWorker(
+Future<void> _projectLoadWorker(
   BorrowedJobInvocation<_ProjectLoadRequest> invocation,
 ) async {
   Object result;

@@ -55,6 +55,8 @@ OpenRequest? requestOfArguments(List<String> arguments) {
 Stream<OpenRequest> systemOpenRequests([List<String> arguments = const []]) {
   if (Platform.isAndroid) return const Stream.empty();
   final launch = Platform.isWindows || Platform.isLinux;
+  // Never closed: the system may ask as long as Color is open.
+  // ignore: close_sinks
   late final StreamController<OpenRequest> requests;
   void add(Object? message) {
     final request = OpenRequest.of(message);

@@ -2,6 +2,7 @@
 // « Color parle » (Color 1.5): what is said, and when; and that nothing at
 // all is said, nor listened to, while the option is off. The voice here is a
 // list of sentences: the machines of the tests have none.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:edupaint_flutter_study/language.dart';
@@ -192,13 +193,13 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(heard.sentences, isEmpty);
       // Switched on then off, it is silent again.
-      store.change(store.value.copyWith(speaks: true));
+      unawaited(store.change(store.value.copyWith(speaks: true)));
       await tester.pump();
       await tester.tap(key('tool-stroke'));
       await tester.pump(const Duration(seconds: 1));
       expect(heard.sentences, hasLength(1));
       expect(handles(), before + 1);
-      store.change(store.value.copyWith(speaks: false));
+      unawaited(store.change(store.value.copyWith(speaks: false)));
       await tester.pump();
       expect(heard.stops, 1);
       expect(handles(), before);

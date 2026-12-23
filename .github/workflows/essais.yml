@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
-# Les essais de Color à chaque changement de « main » et à chaque proposition
-# de changement : les tests du cœur en Rust et ceux de l'interface en Flutter,
+# Les essais de Color à chaque changement de « main » ou de la branche d'essai
+# « linux », et à chaque proposition de changement : les tests du cœur en Rust et ceux de l'interface en Flutter,
 # sur une machine Linux de GitHub. Rien n'est construit pour être publié : les
 # paquets de Windows viennent du flux « Windows ».
 name: Essais
@@ -8,7 +8,7 @@ name: Essais
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, linux]
     paths-ignore: ['docs/**', '**.md']
   pull_request:
 
@@ -27,7 +27,7 @@ jobs:
     env:
       FLUTTER_SUPPRESS_ANALYTICS: 'true'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Rust de la référence
         run: |
           version="$(python3 scripts/rust-reference.py --version)"
@@ -56,5 +56,6 @@ jobs:
         working-directory: prototypes/flutter-rust
         run: |
           flutter pub get --enforce-lockfile
+          dart format --output=none --set-exit-if-changed lib test tool
           flutter analyze --no-pub
           flutter test --no-pub --reporter expanded
