@@ -1,24 +1,42 @@
 import XCTest
 
+/// Color itself, on an iPad: « Mon dessin », « Ouvrir », the panel pulled down
+/// with a finger, then « Mon dessin » again.
 final class Essai: XCTestCase {
-  func testPhotos() { glisser("photos") }
-  func testOuvrir() { glisser("ouvrir") }
-  func testCopier() { glisser("copier") }
-  func glisser(_ name: String) {
-    continueAfterFailure = true
-    let app = XCUIApplication()
+  func testOuvrir() {
+    let app = XCUIApplication(bundleIdentifier: "fr.aisml.color")
+    app.launchArguments = ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR"]
     app.launch()
-    app.buttons[name].tap()
-    sleep(8)
-    shot(name + "-ouvert")
-    for y in [0.09, 0.075, 0.13] {
-      if app.buttons[name].isHittable { break }
-      app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y))
-        .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)))
-      sleep(4)
+    sleep(20)
+    let drawing = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Mon dessin'")).firstMatch
+    guard drawing.waitForExistence(timeout: 90) else {
+      print("RESULTAT bouton « Mon dessin » introuvable"); print(app.debugDescription); shot("rien"); return
     }
-    shot(name + "-ferme")
-    sleep(4)
+    drawing.tap()
+    sleep(5)
+    shot("1-panneau-mon-dessin")
+    let open = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Ouvrir'")).firstMatch
+    guard open.waitForExistence(timeout: 30) else {
+      print("RESULTAT bouton « Ouvrir » introuvable"); print(app.debugDescription); return
+    }
+    open.tap()
+    sleep(15)
+    shot("2-panneau-du-systeme")
+    app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02)).tap()
+    sleep(1)
+    for y in [0.06, 0.1, 0.14, 0.2] {
+      app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y))
+        .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+      sleep(4)
+      shot("3-tire-\(y)")
+      if !app.navigationBars.firstMatch.exists { break }
+    }
+    sleep(12)
+    print("RESULTAT « Mon dessin » répond : \(drawing.isEnabled)")
+    drawing.tap()
+    sleep(5)
+    print("RESULTAT « Ouvrir » de nouveau proposé : \(open.exists)")
+    shot("4-mon-dessin-de-nouveau")
   }
   func shot(_ name: String) {
     let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
