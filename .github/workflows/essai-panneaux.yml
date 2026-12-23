@@ -40,13 +40,18 @@ jobs:
           cd panneaux
           gem install xcodeproj --user-install --no-document >/dev/null
           ruby projet.rb
-          id="$(xcrun simctl list devices available | grep 'Color iPad' | head -1 | grep -oE '[0-9A-F-]{36}')"
-          xcrun simctl boot "$id" || true
-          xcrun simctl bootstatus "$id" -b | tail -1
-          xcrun simctl install "$id" "$COLOR_LOCAL_BUILD/mobiles/ios-applications/Color.app"
-          xcodebuild test -project Panneaux.xcodeproj -scheme Panneaux -destination "id=$id" \
-            -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/essai.xcresult" || true
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/essai.xcresult" --output-path "$RUNNER_TEMP/images" || true
+          for nom in "Color iPhone" "Color iPad"; do
+            id="$(xcrun simctl list devices available | grep "$nom" | head -1 | grep -oE '[0-9A-F-]{36}')"
+            echo "RESULTAT === $nom"
+            xcrun simctl boot "$id" || true
+            xcrun simctl bootstatus "$id" -b | tail -1
+            xcrun simctl install "$id" "$COLOR_LOCAL_BUILD/mobiles/ios-applications/Color.app"
+            r="$RUNNER_TEMP/${nom// /-}"
+            xcodebuild test -project Panneaux.xcodeproj -scheme Panneaux -destination "id=$id" \
+              -parallel-testing-enabled NO -resultBundlePath "$r.xcresult" || true
+            xcrun xcresulttool export attachments --path "$r.xcresult" --output-path "$RUNNER_TEMP/images/${nom// /-}" || true
+            xcrun simctl shutdown "$id" || true
+          done
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

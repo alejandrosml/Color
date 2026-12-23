@@ -16,6 +16,7 @@ final class Essai: XCTestCase {
     sleep(5)
     shot("1-panneau-mon-dessin")
     let open = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Ouvrir'")).firstMatch
+    if !open.waitForExistence(timeout: 20) { drawing.tap() }
     guard open.waitForExistence(timeout: 30) else {
       print("RESULTAT bouton « Ouvrir » introuvable"); print(app.debugDescription); return
     }
@@ -23,12 +24,20 @@ final class Essai: XCTestCase {
     sleep(15)
     shot("2-panneau-du-systeme")
     sleep(15)
-    for (x, y) in [(0.62, 0.281), (0.5, 0.264), (0.7, 0.27), (0.62, 0.3)] {
-      app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y))
-        .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.98)))
-      sleep(5)
-      shot("3-tire-\(y)")
-      if app.staticTexts["Rien de récent"].exists == false { print("RESULTAT panneau fermé par le geste de \(y)"); break }
+    let pad = UIDevice.current.userInterfaceIdiom == .pad
+    let starts: [(Double, Double)] = pad
+      ? [(0.25, 0.281), (0.62, 0.281), (0.5, 0.266), (0.75, 0.275)]
+      : [(0.5, 0.06), (0.5, 0.1), (0.5, 0.03), (0.5, 0.15)]
+    print("RESULTAT panneau ouvert : \(app.staticTexts["Récents"].firstMatch.exists || app.staticTexts["Rien de récent"].exists)")
+    for (index, (x, y)) in starts.enumerated() {
+      let from = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y))
+      let to = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.98))
+      from.press(forDuration: 0.05, thenDragTo: to, withVelocity: index % 2 == 0 ? .slow : .fast, thenHoldForDuration: 0)
+      sleep(6)
+      shot("3-tire-\(index)")
+      if !app.staticTexts["Rien de récent"].exists && !app.staticTexts["Récents"].firstMatch.exists {
+        print("RESULTAT panneau fermé par le geste \(index)"); break
+      }
     }
     sleep(12)
     print("RESULTAT « Mon dessin » répond : \(drawing.isEnabled)")
