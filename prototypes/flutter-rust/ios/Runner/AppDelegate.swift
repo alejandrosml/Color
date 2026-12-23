@@ -375,6 +375,9 @@ final class ColorNative: NSObject, UIDocumentPickerDelegate, PHPickerViewControl
   private var sessionReady = false
   private var pendingCopy: FlutterResult?
   private var pendingPhoto: FlutterResult?
+  private var pendingOpen: FlutterResult?
+  /// Which of the panels opened from here is the last one.
+  private var turn = 0
   private var printing = false
 
   /// More sounds, or longer ones, than Color has are not Color's: 71 since
@@ -433,6 +436,8 @@ final class ColorNative: NSObject, UIDocumentPickerDelegate, PHPickerViewControl
       switch call.method {
       case "saveAs": self.saveAs(call.arguments, result: result)
       case "choosePhoto": self.choosePhoto(result: result)
+      // The panel of « Ouvrir » is not of this file: Dart asks when it went.
+      case "panelGone": self.panelGone(result)
       case "readablePicture":
         guard let path = (call.arguments as? [String: Any])?["path"] as? String else {
           result(nil)
@@ -493,15 +498,18 @@ final class ColorNative: NSObject, UIDocumentPickerDelegate, PHPickerViewControl
     NSSearchPathForDirectoriesInDomains(directory, .userDomainMask, true).first
   }
 
+  /// The controller of the window of Color.
+  private func root() -> UIViewController? {
+    if let controller = registrar.viewController { return controller }
+    let windows = UIApplication.shared.connectedScenes
+      .compactMap { $0 as? UIWindowScene }
+      .flatMap { $0.windows }
+    return (windows.first { $0.isKeyWindow } ?? windows.first)?.rootViewController
+  }
+
   /// The controller above which a panel of the system opens.
   private func presenter() -> UIViewController? {
-    var top = registrar.viewController
-    if top == nil {
-      let windows = UIApplication.shared.connectedScenes
-        .compactMap { $0 as? UIWindowScene }
-        .flatMap { $0.windows }
-      top = (windows.first { $0.isKeyWindow } ?? windows.first)?.rootViewController
-    }
+    var top = root()
     while let presented = top?.presentedViewController {
       top = presented
     }
@@ -647,6 +655,11 @@ final class ColorNative: NSObject, UIDocumentPickerDelegate, PHPickerViewControl
     pendingPhoto = result
     presenter.present(picker, animated: true)
     picker.presentationController?.delegate = self
+    turn += 1
+    let mine = turn
+    whenGone({ [weak picker] in picker?.presentingViewController != nil }, quiet: 3) { [weak self] in
+      if let self = self, self.turn == mine { self.answer(&self.pendingPhoto) }
+    }
   }
 
   func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
@@ -713,6 +726,12 @@ final class ColorNative: NSObject, UIDocumentPickerDelegate, PHPickerViewControl
     pendingCopy = result
     presenter.present(picker, animated: true)
     picker.presentationController?.delegate = self
+    turn += 1
+    let mine = turn
+    // A long while: the copy of a film may still be on its way.
+    whenGone({ [weak picker] in picker?.presentingViewController != nil }, quiet: 30) { [weak self] in
+      if let self = self, self.turn == mine { self.answer(&self.pendingCopy) }
+    }
   }
 
   func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
@@ -727,19 +746,71 @@ final class ColorNative: NSObject, UIDocumentPickerDelegate, PHPickerViewControl
     result?(nil)
   }
 
-  /// A panel pulled down with a finger is closed without a word to its own
-  /// delegate: the one of the photos says nothing then. Without an answer the
-  /// studio would wait for ever, and take no other gesture.
+  // MARK: A panel that goes without a word
+
+  /// A panel pulled down with a finger can be closed without a word to its
+  /// own delegate: the one of the photos says nothing then, and that of the
+  /// files not always. Without an answer the studio would wait for ever, and
+  /// take no other gesture. Here is the first of the two ways to know.
   func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
     let closed = presentationController.presentedViewController
     if closed is PHPickerViewController {
-      let answer = pendingPhoto
-      pendingPhoto = nil
-      answer?(nil)
+      answer(&pendingPhoto)
     } else if closed is UIDocumentPickerViewController {
-      let answer = pendingCopy
-      pendingCopy = nil
-      answer?(nil)
+      answer(&pendingCopy)
+      answer(&pendingOpen)
     }
+  }
+
+  private func answer(_ waiting: inout FlutterResult?) {
+    let result = waiting
+    waiting = nil
+    result?(nil)
+  }
+
+  /// The second way, which depends on no one: the panel is looked at twice a
+  /// second. [then] is called [quiet] seconds after it has gone, which leaves
+  /// the time to say what was chosen in it, or ten seconds after it should
+  /// have come and did not.
+  private func whenGone(_ shown: @escaping () -> Bool, quiet: Int, seen: Bool = false,
+                        absent: Int = 0, then: @escaping () -> Void) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+      guard let self = self else { return }
+      if shown() {
+        self.whenGone(shown, quiet: quiet, seen: true, then: then)
+      } else if absent < 2 * (seen ? quiet : 10) {
+        self.whenGone(shown, quiet: quiet, seen: seen, absent: absent + 1, then: then)
+      } else {
+        then()
+      }
+    }
+  }
+
+  /// « Ouvrir » : its panel is that of the library file_selector, which
+  /// listens to the two buttons alone. Dart asks here when it has gone.
+  private func panelGone(_ result: @escaping FlutterResult) {
+    answer(&pendingOpen)
+    pendingOpen = result
+    turn += 1
+    let mine = turn
+    whenGone({ [weak self] in
+      guard let self = self, let panel = self.documentPanel else { return false }
+      if panel.presentationController?.delegate == nil {
+        panel.presentationController?.delegate = self
+      }
+      return true
+    }, quiet: 10) { [weak self] in
+      if let self = self, self.turn == mine { self.answer(&self.pendingOpen) }
+    }
+  }
+
+  /// The panel of files that is over Color, whoever opened it.
+  private var documentPanel: UIViewController? {
+    var over = root()
+    while let controller = over {
+      if controller is UIDocumentPickerViewController { return controller }
+      over = controller.presentedViewController
+    }
+    return nil
   }
 }
