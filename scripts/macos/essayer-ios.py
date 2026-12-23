@@ -132,6 +132,20 @@ def device_log(journal, udid, label, what):
     (journal.folder / ('log-%s-%s.txt' % (label, what))).write_text(text, encoding='utf-8')
 
 
+def silent_start(journal, udid, label, start):
+    """What a start that says nothing leaves to look at: where each thread of
+    Color is, its screen and its log. The line in yellow of GitHub is there so
+    that a second start which succeeds does not hide the first."""
+    name = 'muet-%s-%d' % (label, start)
+    code, found = output(['/usr/bin/pgrep', '-n', '-x', 'Runner'])
+    if code == 0:
+        output(['/usr/bin/sample', found.strip(), '3', '-file', journal.folder / (name + '.txt')])
+    output(SIMCTL + ['io', udid, 'screenshot', str(journal.captures / (name + '.png'))])
+    device_log(journal, udid, label, name)
+    journal.say('::warning::Color n’a rien dit en huit minutes sur « %s », lancement %d (%s) : %s'
+                % (label, start, 'en marche' if code == 0 else 'arrêté', name))
+
+
 def after_an_update(journal, udid, label, trial_app, results):
     """Installs the trial build over itself, as an update does: the system
     gives Color a new folder, and the drawing saved before must be found
@@ -170,9 +184,10 @@ def trial_on(journal, udid, label, trial_app, normal_app):
     output(SIMCTL + ['uninstall', udid, BUNDLE_ID])
     run(journal, 'simulateur', SIMCTL + ['install', udid, trial_app])
     # A start that fails is told by the results and the log, below. The first
-    # one in a new simulator can take six minutes where the next ones take
-    # twenty seconds (measured on the Macs of GitHub, 23 December 2026): one
-    # that has said nothing after eight minutes is started again, once.
+    # one in a new simulator took up to six minutes where the next ones took
+    # twenty seconds (nine starts on the Macs of GitHub, 23 December 2026). One
+    # that has said nothing after eight minutes is started again, once, and it
+    # is told: why it said nothing is not known, and Color itself may be stuck.
     results = done = None
     for start in (1, 2):
         run(journal, 'simulateur', SIMCTL + ['launch', udid, BUNDLE_ID], check=False)
@@ -189,6 +204,7 @@ def trial_on(journal, udid, label, trial_app, normal_app):
         done = read_json(support / 'color-essai-etapes.json') if code == 0 else None
         journal.say('  Essai sans fin (lancement %d) ; étapes finies : %s' % (
             start, ', '.join(name for name in done if name != 'system') if done else 'aucune'))
+        silent_start(journal, udid, label, start)
         output(SIMCTL + ['terminate', udid, BUNDLE_ID])
     (journal.folder / ('essai-integre-%s.json' % label)).write_text(
         json.dumps(results, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
