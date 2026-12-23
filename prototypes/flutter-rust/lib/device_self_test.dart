@@ -131,9 +131,12 @@ Future<Map<String, Object?>> runDeviceSelfTest() async {
   // system can do. A simulator may have no voice: that is an answer too.
   await check('voice', () async {
     final voice = SystemVoice();
+    // All at once: a simulator without its speech service answers none, and
+    // each question waits ten seconds for it.
+    final answers = await Future.wait(AppLanguage.values.map(voice.ready));
     final ready = [
       for (final language in AppLanguage.values)
-        if (await voice.ready(language)) language.code,
+        if (answers[language.index]) language.code,
     ];
     voice
       ..say('Color', AppLanguage.french)

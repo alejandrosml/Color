@@ -44,6 +44,12 @@ void main() {
       spokenSentence(['Pinceau', ' ', 'Choisis ta couleur et dessine !']),
       'Pinceau. Choisis ta couleur et dessine !',
     );
+    expect(
+      spokenSentence(['ブラシ', '色を選んで描いてね！', '「おしまい。」']),
+      'ブラシ. 色を選んで描いてね！ 「おしまい。」',
+    );
+    expect(spokenSentence(['Pose « Mes tampons »']), 'Pose « Mes tampons »');
+    expect(spokenSentence(['Choose “My stamps”']), 'Choose “My stamps”.');
   });
 
   Future<(StudioDriver, _Heard, StudioOptionsStore)> open(

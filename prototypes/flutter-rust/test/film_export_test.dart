@@ -32,9 +32,9 @@ class _Files extends MemoryFiles {
   }
 
   @override
-  Future<String> filmDraft(String path) async => '${folder.path}/essai';
+  Future<String> draftFor(String path) async => '${folder.path}/essai';
   @override
-  Future<void> dropFilmDraft(String draft) async {
+  Future<void> dropDraft(String draft) async {
     final file = File(draft);
     if (file.existsSync()) file.deleteSync();
   }
@@ -226,13 +226,29 @@ void main() {
       },
     );
     final path = (await files.chooseFilm(FilmKind.video))!;
-    expect(await files.filmDraft(path), path);
+    expect(await files.draftFor(path), path);
     File(path).writeAsBytesSync([1]);
-    await files.filmMade(path, path, FilmKind.video);
+    await files.deliver(path, path, FilmKind.video.mime);
     expect(handed.single.$2, 'Mon dessin.mp4');
     expect(handed.single.$3, 'video/mp4');
     expect(files.shownPath(path), 'Mon film.mp4');
     expect(File(path).existsSync(), isFalse);
-    await files.dropFilmDraft(path);
+    await files.dropDraft(path);
+  });
+
+  test('what an end of Color left in the outbox goes the next day', () async {
+    final files = StudioFiles(
+      mobile: true,
+      outboxDirectory: () async => folder.path,
+    );
+    final path = (await files.chooseFilm(FilmKind.video))!;
+    final old = File('${File(path).parent.path}/vieux.mp4')
+      ..writeAsBytesSync([1])
+      ..setLastModifiedSync(DateTime.now().subtract(const Duration(days: 2)));
+    final recent = File('${File(path).parent.path}/recent.mp4')
+      ..writeAsBytesSync([1]);
+    await files.chooseFilm(FilmKind.video);
+    expect(old.existsSync(), isFalse);
+    expect(recent.existsSync(), isTrue);
   });
 }

@@ -51,9 +51,6 @@ enum BrushTool {
   bool get scatters =>
       this == chalk || this == airbrush || this == grass || this == confetti;
 
-  /// The magic tools, beside the brushes.
-  bool get isMagic => code >= 16;
-
   /// Tools whose stroke the core paints as marks rather than as a line.
   bool get paintsMarks => this != round && this != felt;
 }
@@ -184,10 +181,6 @@ class ObjectLook {
   /// sides too, so that the drawing seen is the mirror of the one before.
   ObjectLook flippedLeftRight() =>
       copyWith(mirrorX: !mirrorX, rotation: normalAngle(-rotation));
-
-  /// Mirrored once more top-bottom, as the sheet shows it.
-  ObjectLook flippedTopBottom() =>
-      copyWith(mirrorY: !mirrorY, rotation: normalAngle(-rotation));
 
   @override
   bool operator ==(Object other) =>

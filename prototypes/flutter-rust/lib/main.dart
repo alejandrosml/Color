@@ -1607,15 +1607,6 @@ abstract class _StudioCore extends _StudioDocuments
   );
   static String get _stampKeepsColours => tr('Ce tampon garde ses couleurs.');
 
-  /// The paint pot gives the current colour to what it touches: the inside
-  /// of a rectangle, an oval or a contour, the colour of any other element;
-  /// on the paper, the zone that the lines around close (Color 1.1), or the
-  /// sheet itself where no line closes anything.
-  ///
-  /// On a colouring page it sees through the lines of the page, which keep
-  /// their colour: a click on or near a line colours the zone under it. A
-  /// zone receives the colour of its inside and nothing else, the one change
-  /// that its locked layer accepts.
   /// Where the last finger, pen or button was lifted, in the window.
   Offset? _liftedAt;
 
@@ -1633,6 +1624,15 @@ abstract class _StudioCore extends _StudioDocuments
     }
   }
 
+  /// The paint pot gives the current colour to what it touches: the inside
+  /// of a rectangle, an oval or a contour, the colour of any other element;
+  /// on the paper, the zone that the lines around close (Color 1.1), or the
+  /// sheet itself where no line closes anything.
+  ///
+  /// On a colouring page it sees through the lines of the page, which keep
+  /// their colour: a click on or near a line colours the zone under it. A
+  /// zone receives the colour of its inside and nothing else, the one change
+  /// that its locked layer accepts.
   void _fillAt(DocumentPoint point, double scale) {
     if (_pouring) return;
     final document = _document!;
@@ -4612,7 +4612,7 @@ abstract class _StudioCore extends _StudioDocuments
         currentPath: _currentPath,
       );
       if (path == null || !mounted) return;
-      draft = await widget.files.filmDraft(path);
+      draft = await widget.files.draftFor(path);
       pictures = FilmPictures(scene, longest: kind.longest);
       maker = switch (kind) {
         FilmKind.gif => GifMaker(draft, pictures.width, pictures.height),
@@ -4640,7 +4640,7 @@ abstract class _StudioCore extends _StudioDocuments
       if (!await makeFilm(pictures, maker, kind: kind, onProgress: progress)) {
         return;
       }
-      await widget.files.filmMade(draft, path, kind);
+      await widget.files.deliver(draft, path, kind.mime);
       if (!mounted) return;
       final place = widget.files.shownPath(path);
       setState(() => _status = () => trf('Film enregistré : {0}', [place]));
@@ -4659,7 +4659,7 @@ abstract class _StudioCore extends _StudioDocuments
     } finally {
       await maker?.dispose();
       pictures?.dispose();
-      if (draft != null) await widget.files.dropFilmDraft(draft);
+      if (draft != null) await widget.files.dropDraft(draft);
       _releaseBusy();
     }
   }

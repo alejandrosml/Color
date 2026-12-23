@@ -122,7 +122,9 @@ const _privacyPolicy =
     'the last colours chosen, and the stamps the child made of its drawings. '
     'None of this is sent to anyone: not to the '
     'author of Color, not to Apple, not to Google, not to any other '
-    'service.\n\n'
+    'service. '
+    'Only the device’s own backup (iCloud, Google), if an adult has '
+    'turned it on, may keep a copy of it.\n\n'
     'No advertising, no audience measurement, no tracking, and no third-party '
     'library that would do any of it. Color asks for no permission to read '
     'anything but the files you open in it yourself. To know whether the '
@@ -142,7 +144,7 @@ const _privacyPolicy =
     'Children. Color is made for them: it gathers nothing about them, or '
     'about anyone.\n\n'
     'This policy may change with a new version of Color; it can always be '
-    'read here, in “About”. Last updated: 22 December 2026.';
+    'read here, in “About”. Last updated: 23 December 2026.';
 
 // dart format off
 const _words = <String, String>{

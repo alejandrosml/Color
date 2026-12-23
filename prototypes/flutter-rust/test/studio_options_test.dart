@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:edupaint_flutter_study/recovery_location.dart';
 import 'package:edupaint_flutter_study/language.dart';
+import 'package:edupaint_flutter_study/small_file.dart';
 import 'package:edupaint_flutter_study/studio_options.dart';
 import 'package:edupaint_flutter_study/studio_tool.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -260,7 +261,7 @@ void main() {
           await OptionsStorage(file: File(pipe)).read(),
           StudioOptions.defaults,
         );
-        expect(watch.elapsed, lessThan(OptionsStorage.readTimeout));
+        expect(watch.elapsed, lessThan(SmallFile.patience));
         expect(
           FileSystemEntity.typeSync(pipe, followLinks: false),
           FileSystemEntityType.pipe,

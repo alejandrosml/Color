@@ -708,16 +708,6 @@ class _Bindings {
         Void Function(Pointer<_EpExportSnapshot>),
         void Function(Pointer<_EpExportSnapshot>)
       >('ep_export_snapshot_free');
-  late final snapshotProjectSize = library
-      .lookupFunction<
-        Size Function(Pointer<_EpExportSnapshot>),
-        int Function(Pointer<_EpExportSnapshot>)
-      >('ep_export_snapshot_project_size');
-  late final snapshotCopyProject = library
-      .lookupFunction<
-        Int32 Function(Pointer<_EpExportSnapshot>, Pointer<Uint8>, Size),
-        int Function(Pointer<_EpExportSnapshot>, Pointer<Uint8>, int)
-      >('ep_export_snapshot_copy_project');
   late final snapshotSvg = library
       .lookupFunction<
         Pointer<Utf8> Function(Pointer<_EpExportSnapshot>),

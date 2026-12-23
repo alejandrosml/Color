@@ -35,6 +35,9 @@ bibliothèque C (glibc) qu'elle demande.
 Les sons passent par ALSA (libasound.so.2), présente sur presque tous les
 bureaux. Sans elle, ou sans carte son, Color marche pareil, en silence.
 
+En japonais, en coréen et en chinois, Color prend les lettres du système :
+si elles s'affichent en cases vides, installe le paquet fonts-noto-cjk.
+
 Où Color range ses fichiers
 ---------------------------
 Tes dessins sont enregistrés là où tu le choisis (fichiers .edupaint).

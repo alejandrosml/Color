@@ -132,7 +132,9 @@ const _privacyPolicy =
     'les options choisies, les dernières couleurs choisies, et les tampons '
     'que l’enfant a faits de ses dessins. Rien de tout '
     'cela n’est envoyé à personne : ni à '
-    'l’auteur de Color, ni à Apple, ni à Google, ni à aucun autre service.\n\n'
+    'l’auteur de Color, ni à Apple, ni à Google, ni à aucun autre service. '
+    'Seule la sauvegarde de l’appareil lui-même (iCloud, Google), si un '
+    'adulte l’a activée, peut en garder une copie.\n\n'
     'Ni publicité, ni mesure d’audience, ni suivi, ni bibliothèque d’un tiers '
     'qui en ferait. Color ne demande aucune autorisation pour lire autre chose '
     'que les fichiers que tu lui ouvres toi-même. Pour savoir si le pot de '
@@ -153,4 +155,4 @@ const _privacyPolicy =
     'sur personne.\n\n'
     'Cette politique peut changer avec une nouvelle version de Color ; elle '
     'est toujours lisible ici, dans « À propos ». Dernière mise à jour : '
-    '22 décembre 2026.';
+    '23 décembre 2026.';

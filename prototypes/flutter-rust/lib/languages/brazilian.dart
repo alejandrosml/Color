@@ -122,7 +122,9 @@ const _privacyPolicy =
     'escolhidas, as últimas cores escolhidas e os carimbos que a criança '
     'fez com os desenhos dela. Nada disso é enviado a ninguém: nem ao '
     'autor do Color, nem à Apple, nem ao Google, nem a nenhum outro '
-    'serviço.\n\n'
+    'serviço. '
+    'Só o backup do próprio dispositivo (iCloud, Google), se um adulto o '
+    'tiver ativado, pode guardar uma cópia.\n\n'
     'Sem publicidade, sem medição de audiência, sem rastreamento e sem '
     'nenhuma biblioteca de terceiros que faça isso. O Color não pede '
     'autorização para ler nada além dos arquivos que você mesmo abre nele. '
@@ -142,7 +144,7 @@ const _privacyPolicy =
     'As crianças. O Color é feito para elas: ele não coleta nada sobre '
     'elas, nem sobre ninguém.\n\n'
     'Esta política pode mudar com uma nova versão do Color; ela sempre '
-    'pode ser lida aqui, em “Sobre”. Última atualização: 22 de dezembro de '
+    'pode ser lida aqui, em “Sobre”. Última atualização: 23 de dezembro de '
     '2026.';
 
 // dart format off
