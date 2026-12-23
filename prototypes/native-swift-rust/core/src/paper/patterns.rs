@@ -5,8 +5,8 @@
 //! where it is; it is seen, exported and printed with the drawing. Each colour
 //! and direction of a pattern is one closed contour of many rings: a sheet of
 //! squares is two objects, not fifty.
+use super::super::layers::Layer;
 use super::*;
-use crate::layers::Layer;
 
 /// The layer of a pattern: an identifier that neither the zones (1) nor the
 /// lines (2) of a colouring page have.

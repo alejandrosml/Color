@@ -34,6 +34,8 @@ jobs:
         run: scripts/macos/machine-de-github.sh
       - name: La fermeture, sans fenêtre
         run: python3 "$SOURCES/scripts/test-native-exit.py" "$RUNNER_TEMP/rapport-fermeture"
+      - name: L'écriture d'un dessin, sans fenêtre
+        run: python3 "$SOURCES/scripts/test-native-file-writer.py"
       - name: La voix et la vidéo, sans fenêtre
         run: python3 "$SOURCES/scripts/test-native-voice-film.py" "$RUNNER_TEMP/rapport-fermeture"
       - name: Construire et tester

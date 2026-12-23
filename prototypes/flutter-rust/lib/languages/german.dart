@@ -115,7 +115,8 @@ const _privacyPolicy =
     'mit dem Zeitpunkt des Speicherns, für „Meine Bilder“; eine '
     'Sicherungskopie des aktuellen Bildes, um es nach einer Unterbrechung '
     'wiederzufinden; die gewählten Optionen, die zuletzt gewählten Farben '
-    'und die Stempel, die das Kind aus seinen Bildern gemacht hat. Nichts '
+    'und die Stempel, die das Kind aus seinen Bildern gemacht hat; ein '
+    'kleines Fehlerprotokoll, ohne den Namen und den Inhalt der Bilder. Nichts '
     'davon wird an irgendjemanden gesendet: weder an den Autor von Color '
     'noch an Apple, Google oder einen anderen Dienst. '
     'Nur die Datensicherung des Geräts selbst (iCloud, Google) kann eine '
@@ -1241,4 +1242,10 @@ const _words = <String, String>{
   'Déplacer': 'Verschieben',
   'Pipette : reprendre une couleur du dessin': 'Pipette: eine Farbe aus dem Bild nehmen',
   'Toutes les langues': 'Alle Sprachen',
+  'Journal des erreurs': 'Fehlerprotokoll',
+  'Quand quelque chose ne marche pas, Color le note ici, sans le nom ni le contenu des dessins. Rien n’est envoyé : on peut copier ce journal pour demander de l’aide.': 'Wenn etwas nicht klappt, notiert Color es hier, ohne den Namen und den Inhalt der Bilder. Nichts wird gesendet: Dieses Protokoll lässt sich kopieren, um Hilfe zu holen.',
+  'Aucune erreur pour le moment.': 'Bisher keine Fehler.',
+  'Tout copier': 'Alles kopieren',
+  'C’est copié.': 'Kopiert.',
+  'Cette partie de Color ne peut pas s’afficher. Demande à un adulte de fermer Color, puis de le rouvrir.': 'Dieser Teil von Color kann nicht angezeigt werden. Bitte einen Erwachsenen, Color zu schließen und wieder zu öffnen.',
 };

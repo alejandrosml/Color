@@ -22,8 +22,8 @@
 //!
 //! The document made: a white sheet, an empty layer where the child draws,
 //! active, and above it, locked, the lines. Nothing is in the history.
+use super::super::layers::Layer;
 use super::*;
-use crate::layers::Layer;
 
 /// « Mes tampons » : the same picture, made into a stamp.
 mod own_stamp;

@@ -53,6 +53,7 @@ import 'selection_toolbar.dart';
 import 'studio_painters.dart';
 import 'studio_printer.dart';
 import 'export_dialog.dart';
+import 'error_watch.dart';
 import 'help_dialog.dart';
 import 'french.dart';
 import 'gallery_dialog.dart';
@@ -115,6 +116,7 @@ part 'studio_windows.dart';
 /// double-click (Color 1.5).
 Future<void> main([List<String> arguments = const []]) async {
   WidgetsFlutterBinding.ensureInitialized();
+  watchForErrors();
   // A telephone is turned on its side, and the bars of the system give the
   // studio their room.
   await prepareTouchScreen();

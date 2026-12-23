@@ -44,6 +44,10 @@ jobs:
           cargo fmt --check
           cargo clippy --offline --frozen --all-targets -- -D warnings
           cargo test --offline --frozen
+          # Les bancs de mesure montent src/lib.rs eux-mêmes : personne d'autre ne les compile.
+          for banc in $(grep -l 'src/lib.rs' benchmarks/*.rs); do
+            rustc --edition=2021 --cap-lints allow --emit=metadata -o "$RUNNER_TEMP/banc.rmeta" "$banc"
+          done
           cargo rustc --release --lib --offline --frozen --crate-type cdylib
           echo "EDUPAINT_CORE_LIBRARY=$CARGO_TARGET_DIR/release/libedupaint_core.so" >> "$GITHUB_ENV"
       - name: Flutter de la référence

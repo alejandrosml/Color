@@ -127,7 +127,8 @@ const _privacyPolicy =
     'se guardó, para «Mis dibujos»; una copia de seguridad del dibujo en '
     'curso, para recuperarlo después de una interrupción; las opciones '
     'elegidas, los últimos colores elegidos y los sellos que el niño ha hecho '
-    'con sus dibujos. Nada de todo esto se envía a nadie: ni al autor de '
+    'con sus dibujos; un pequeño registro de errores, sin el nombre ni el '
+    'contenido de los dibujos. Nada de todo esto se envía a nadie: ni al autor de '
     'Color, ni a Apple, ni a Google, ni a ningún otro servicio. '
     'Solo la copia de seguridad del propio dispositivo (iCloud, Google), '
     'si un adulto la ha activado, puede guardar una copia.\n\n'
@@ -1250,4 +1251,10 @@ const _words = <String, String>{
   'Déplacer': 'Mover',
   'Pipette : reprendre une couleur du dessin': 'Cuentagotas: tomar un color del dibujo',
   'Toutes les langues': 'Todos los idiomas',
+  'Journal des erreurs': 'Registro de errores',
+  'Quand quelque chose ne marche pas, Color le note ici, sans le nom ni le contenu des dessins. Rien n’est envoyé : on peut copier ce journal pour demander de l’aide.': 'Cuando algo no funciona, Color lo anota aquí, sin el nombre ni el contenido de los dibujos. No se envía nada: este registro se puede copiar para pedir ayuda.',
+  'Aucune erreur pour le moment.': 'Ningún error por ahora.',
+  'Tout copier': 'Copiar todo',
+  'C’est copié.': 'Copiado.',
+  'Cette partie de Color ne peut pas s’afficher. Demande à un adulte de fermer Color, puis de le rouvrir.': 'Esta parte de Color no se puede mostrar. Pide a un adulto que cierre Color y lo vuelva a abrir.',
 };

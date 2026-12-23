@@ -10,7 +10,7 @@ EDUPAINT_CORE_LIBRARY=/chemin/vers/libedupaint_core.so flutter test
 ```
 
 - La version de Flutter est celle de `../../scripts/flutter-reference.json`.
-- `lib/main.dart`, `lib/studio_documents.dart` et `lib/studio_galets.dart` forment l'atelier ; les autres fichiers portent chacun un sujet, écrit en tête.
+- `lib/main.dart` lance l’application ; les fichiers `lib/studio_*.dart` qui commencent par « part of » forment l’atelier (voir `../../docs/ARCHITECTURE.md`) ; les autres fichiers portent chacun un sujet, écrit en tête.
 - Les phrases sont en français dans le code et passent par `tr()` ; les tables des autres langues sont dans `lib/languages/`.
 - Les images de référence de la feuille sont dans `test/`, avec les polices de l'application.
 

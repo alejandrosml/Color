@@ -47,15 +47,18 @@ class SmallFile {
     }
   }
 
+  static String _written(Object json) =>
+      '${const JsonEncoder.withIndent('  ').convert(json)}\n';
+
+  /// How many bytes [json] takes in its file.
+  static int sizeOf(Object json) => utf8.encode(_written(json)).length;
+
   /// Written beside its place, then moved there: a write that is cut short
   /// leaves the file of before. Throws when it cannot be written.
   Future<void> write(Object json) async {
     await file.parent.create(recursive: true);
     final temporary = File('${file.path}.nouveau');
-    await temporary.writeAsString(
-      '${const JsonEncoder.withIndent('  ').convert(json)}\n',
-      flush: true,
-    );
+    await temporary.writeAsString(_written(json), flush: true);
     await temporary.rename(file.path);
   }
 

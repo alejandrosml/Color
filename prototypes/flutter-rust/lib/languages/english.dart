@@ -119,7 +119,8 @@ const _privacyPolicy =
     'drawings”; a '
     'backup copy of the drawing in '
     'progress, to find it again after an interruption; the options chosen, '
-    'the last colours chosen, and the stamps the child made of its drawings. '
+    'the last colours chosen, and the stamps the child made of its drawings; '
+    'a small error log, without the name or the content of the drawings. '
     'None of this is sent to anyone: not to the '
     'author of Color, not to Apple, not to Google, not to any other '
     'service. '
@@ -1243,4 +1244,10 @@ const _words = <String, String>{
   'Déplacer': 'Move',
   'Pipette : reprendre une couleur du dessin': 'Eyedropper: take a colour from the drawing',
   'Toutes les langues': 'All languages',
+  'Journal des erreurs': 'Error log',
+  'Quand quelque chose ne marche pas, Color le note ici, sans le nom ni le contenu des dessins. Rien n’est envoyé : on peut copier ce journal pour demander de l’aide.': 'When something goes wrong, Color notes it here, without the name or the content of the drawings. Nothing is sent: this log can be copied to ask for help.',
+  'Aucune erreur pour le moment.': 'No errors so far.',
+  'Tout copier': 'Copy all',
+  'C’est copié.': 'Copied.',
+  'Cette partie de Color ne peut pas s’afficher. Demande à un adulte de fermer Color, puis de le rouvrir.': 'This part of Color cannot be shown. Ask a grown-up to close Color, then open it again.',
 };

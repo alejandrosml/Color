@@ -142,7 +142,8 @@ const _privacyPolicy =
     '。Color専用のフォルダには、「わたしの絵」のための小さな画像と、保存'
     'した絵ごとのコピー、保存した日時。とつぜん止まったときに絵を取りもどすた'
     'めの、かいている絵の予備のコピー。選んだ設定、最後に選んだ色、お子さまが'
-    '自分の絵から作ったスタンプ。これらはだれにも送られません。Colorの作'
+    '自分の絵から作ったスタンプ。絵の名前や内容の入らない、エラーの小さな記'
+    '録。これらはだれにも送られません。Colorの作'
     '者にも、Appleにも、Googleにも、ほかのどのサービスにも送られま'
     'せん。'
     'ただし、大人の方が機器のバックアップ（iCloudやGoogle）を有効'
@@ -1264,4 +1265,10 @@ const _words = <String, String>{
   'Déplacer': 'うごかす',
   'Pipette : reprendre une couleur du dessin': 'スポイト：絵の中の色をとる',
   'Toutes les langues': 'すべての言語',
+  'Journal des erreurs': 'エラーの記録',
+  'Quand quelque chose ne marche pas, Color le note ici, sans le nom ni le contenu des dessins. Rien n’est envoyé : on peut copier ce journal pour demander de l’aide.': 'うまく動かないことがあると、Colorはここに記録します。絵の名前や内容は入りません。何も送信されません。助けが必要なときは、この記録をコピーできます。',
+  'Aucune erreur pour le moment.': '今のところ、エラーはありません。',
+  'Tout copier': 'すべてコピー',
+  'C’est copié.': 'コピーしました。',
+  'Cette partie de Color ne peut pas s’afficher. Demande à un adulte de fermer Color, puis de le rouvrir.': 'Colorのこの部分を見せることができません。大人の人に、Colorを閉じて、もういちど開いてもらってね。',
 };

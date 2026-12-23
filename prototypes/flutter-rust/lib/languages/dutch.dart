@@ -118,7 +118,8 @@ const _privacyPolicy =
     'moment waarop ze is bewaard, voor ‘Mijn tekeningen’; een reservekopie '
     'van de tekening waaraan je bezig bent, om die na een onderbreking '
     'terug te vinden; de gekozen opties, de laatst gekozen kleuren en de '
-    'stempels die het kind van zijn tekeningen heeft gemaakt. Niets '
+    'stempels die het kind van zijn tekeningen heeft gemaakt; een klein '
+    'foutenlogboek, zonder de naam of de inhoud van de tekeningen. Niets '
     'hiervan wordt naar iemand gestuurd: niet naar de maker van Color, '
     'niet naar Apple, niet naar Google en niet naar een andere dienst. '
     'Alleen de reservekopie van het apparaat zelf (iCloud, Google) kan er '
@@ -1243,4 +1244,10 @@ const _words = <String, String>{
   'Déplacer': 'Verschuif',
   'Pipette : reprendre une couleur du dessin': 'Pipet: pak een kleur uit de tekening',
   'Toutes les langues': 'Alle talen',
+  'Journal des erreurs': 'Foutenlogboek',
+  'Quand quelque chose ne marche pas, Color le note ici, sans le nom ni le contenu des dessins. Rien n’est envoyé : on peut copier ce journal pour demander de l’aide.': 'Als er iets misgaat, noteert Color dat hier, zonder de naam of de inhoud van de tekeningen. Er wordt niets verstuurd: dit logboek kan worden gekopieerd om hulp te vragen.',
+  'Aucune erreur pour le moment.': 'Nog geen fouten.',
+  'Tout copier': 'Kopieer alles',
+  'C’est copié.': 'Gekopieerd.',
+  'Cette partie de Color ne peut pas s’afficher. Demande à un adulte de fermer Color, puis de le rouvrir.': 'Dit deel van Color kan niet worden getoond. Vraag een volwassene om Color te sluiten en weer te openen.',
 };
