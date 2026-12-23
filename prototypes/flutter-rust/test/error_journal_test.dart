@@ -78,7 +78,17 @@ void main() {
     // The writes are nobody's to wait for: the test looks until they are
     // there.
     Future<void> until(bool Function() there) async {
-      for (var turn = 0; turn < 400 && !there(); turn++) {
+      // Windows refuses to read a file while it is being replaced.
+      bool now() {
+        try {
+          return there();
+        } on FileSystemException {
+          return false;
+        }
+      }
+
+      for (var turn = 0; turn < 400; turn++) {
+        if (now()) return;
         await Future<void>.delayed(const Duration(milliseconds: 5));
       }
       expect(there(), isTrue);

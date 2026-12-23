@@ -59,7 +59,17 @@ class SmallFile {
     await file.parent.create(recursive: true);
     final temporary = File('${file.path}.nouveau');
     await temporary.writeAsString(_written(json), flush: true);
-    await temporary.rename(file.path);
+    // On Windows, an antivirus or an indexer that looks at the file at this
+    // very moment keeps it from being replaced: a moment later it is free.
+    for (var turn = 1; ; turn++) {
+      try {
+        await temporary.rename(file.path);
+        return;
+      } on FileSystemException {
+        if (!Platform.isWindows || turn == 5) rethrow;
+        await Future<void>.delayed(Duration(milliseconds: 40 * turn));
+      }
+    }
   }
 
   /// Keeps a copy of a file that is not understood: the next write would
