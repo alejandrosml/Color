@@ -91,7 +91,8 @@ const _privacyPolicy =
     '用 iPhone 和 iPad 的「檔案」App 打開它。在 Color'
     ' 的私有資料夾裡：為「我的畫」保留的小圖片、每幅已儲存的畫的備份和儲存時'
     '間；正在畫的畫的備份，以便在意外中斷後找回；選好的設定、最近選過的顏色，'
-    '以及孩子用自己的畫做的印章。這些都不會傳送給任何人：不會傳給 Color'
+    '以及孩子用自己的畫做的印章；還有一份小小的錯誤記錄，不包含畫的名字和'
+    '內容。這些都不會傳送給任何人：不會傳給 Color'
     ' 的作者，不會傳給 Apple 或 Google，也不會傳給任何其他服務'
     '。'
     '只有裝置本身的備份（iCloud、Google），在大人開啟後，才可能保'
@@ -1209,4 +1210,10 @@ const _words = <String, String>{
   'Déplacer': '移動',
   'Pipette : reprendre une couleur du dessin': '滴管：從畫裡取一種顏色',
   'Toutes les langues': '所有語言',
+  'Journal des erreurs': '錯誤記錄',
+  'Quand quelque chose ne marche pas, Color le note ici, sans le nom ni le contenu des dessins. Rien n’est envoyé : on peut copier ce journal pour demander de l’aide.': '出現問題時，Color 會記在這裡，不包含畫的名字和內容。什麼都不會傳送：需要幫忙時，可以複製這份記錄。',
+  'Aucune erreur pour le moment.': '目前沒有錯誤。',
+  'Tout copier': '全部複製',
+  'C’est copié.': '已複製。',
+  'Cette partie de Color ne peut pas s’afficher. Demande à un adulte de fermer Color, puis de le rouvrir.': 'Color 的這個部分顯示不出來。請大人關掉 Color，再重新開啟。',
 };

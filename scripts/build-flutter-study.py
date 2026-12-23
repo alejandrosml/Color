@@ -603,6 +603,7 @@ def main(argv=None):
         cargo_target_directory=str(cargo_target),
         application_source_sha256={str(p.relative_to(work)): sha256(p)
             for p in sorted([*work.glob('lib/*.dart'), *work.glob('macos/Runner/*.swift'),
+                *work.glob('apple/*.swift'),
                 *work.glob('macos/Runner/Configs/*.xcconfig'),
                 *work.glob('macos/Runner.xcodeproj/xcshareddata/xcschemes/*.xcscheme'),
                 work / 'macos/Runner/Info.plist', work / 'macos/Runner.xcodeproj/project.pbxproj',

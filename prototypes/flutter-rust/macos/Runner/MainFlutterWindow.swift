@@ -1,8 +1,5 @@
-import AVFoundation
-import Accelerate
 import Cocoa
 import FlutterMacOS
-import ImageIO
 import StoreKit
 
 /// Foundation performs the safe-save operation for a file selected by the user.
@@ -100,47 +97,6 @@ private final class EduPaintFileAccess {
 
   deinit {
     for url in opened { url.stopAccessingSecurityScopedResource() }
-  }
-}
-
-/// A picture that Color does not read by itself — HEIC, WebP, TIFF — or that
-/// is larger than it takes, made again as one that it reads: upright, its
-/// longer side of 4096 pixels at most. The other side is lib/image_choice.dart.
-enum ColorPictures {
-  private static let most = 4096
-
-  /// Nil when Color reads the file as it is, or when the system does not
-  /// know it either.
-  static func readable(path: String) -> Data? {
-    let once = [kCGImageSourceShouldCache: false] as CFDictionary
-    guard path.hasPrefix("/"), !path.utf8.contains(0),
-          let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, once),
-          let type = CGImageSourceGetType(source) as String?,
-          let facts = CGImageSourceCopyPropertiesAtIndex(source, 0, once) as? [CFString: Any],
-          let width = facts[kCGImagePropertyPixelWidth] as? Int,
-          let height = facts[kCGImagePropertyPixelHeight] as? Int,
-          width > 0, height > 0 else { return nil }
-    // The bounds of lib/raster_source.dart.
-    if ["public.png", "public.jpeg"].contains(type), width <= 8192, height <= 8192,
-       width * height <= 16 * 1024 * 1024 {
-      return nil
-    }
-    let made: [CFString: Any] = [
-      kCGImageSourceCreateThumbnailFromImageAlways: true,
-      kCGImageSourceCreateThumbnailWithTransform: true,
-      kCGImageSourceThumbnailMaxPixelSize: min(max(width, height), most),
-    ]
-    guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, made as CFDictionary) else {
-      return nil
-    }
-    // A picture one can see through stays so.
-    let opaque = [CGImageAlphaInfo.none, .noneSkipFirst, .noneSkipLast].contains(image.alphaInfo)
-    let bytes = NSMutableData()
-    guard let target = CGImageDestinationCreateWithData(
-      bytes, (opaque ? "public.jpeg" : "public.png") as CFString, 1, nil) else { return nil }
-    CGImageDestinationAddImage(
-      target, image, [kCGImageDestinationLossyCompressionQuality: 0.92] as CFDictionary)
-    return CGImageDestinationFinalize(target) ? bytes as Data : nil
   }
 }
 
@@ -259,218 +215,6 @@ private final class EduPaintSounds {
   }
 }
 
-/// « Color parle » (Color 1.5): the voice of the device says a few words for a
-/// child who does not read yet: the name of a tool, an advice, the card of an
-/// animal. The voice is the one the person chose in the settings of the
-/// device, and nothing leaves it. The other side is lib/voice.dart. The last
-/// sentence is what matters: it cuts the one before.
-private final class EduPaintVoice {
-  // To find a voice, or to open the one that speaks, can take the system a
-  // while: never on the thread of the interface, which draws meanwhile. One
-  // thing at a time, in their order.
-  private let work = DispatchQueue(label: "org.edupaint.voice", qos: .userInitiated)
-  private lazy var synthesizer = AVSpeechSynthesizer()
-  // As `ready` found them, when « Color parle » was last switched on or a
-  // language chosen.
-  private var voices: [String: AVSpeechSynthesisVoice] = [:]
-
-  /// Longer than any text of Color.
-  private static let mostCharacters = 4096
-
-  func answer(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
-    let method = call.method
-    guard ["ready", "say", "stop"].contains(method) else {
-      result(FlutterMethodNotImplemented)
-      return
-    }
-    let values = call.arguments as? [String: Any]
-    let language = values?["language"] as? String ?? ""
-    let text = values?["text"] as? String ?? ""
-    work.async {
-      var said: Any?
-      switch method {
-      case "ready":
-        self.voices[language] = AVSpeechSynthesisVoice(language: language)
-        said = self.voices[language] != nil
-      case "say": said = self.say(text, language)
-      default: self.stop()
-      }
-      let answer = said
-      DispatchQueue.main.async { result(answer) }
-    }
-  }
-
-  private func say(_ text: String, _ language: String) -> Bool {
-    guard !text.isEmpty, text.count <= EduPaintVoice.mostCharacters,
-          let voice = voices[language] ?? AVSpeechSynthesisVoice(language: language) else {
-      return false
-    }
-    voices[language] = voice
-    stop()
-    let sentence = AVSpeechUtterance(string: text)
-    sentence.voice = voice
-    // A little slower than the voice's own pace.
-    sentence.rate = AVSpeechUtteranceDefaultSpeechRate * 0.92
-    synthesizer.speak(sentence)
-    return true
-  }
-
-  private func stop() {
-    if synthesizer.isSpeaking { synthesizer.stopSpeaking(at: .immediate) }
-  }
-}
-
-/// « Emporter le film » (Color 1.5): the pictures of the film of a drawing,
-/// which Dart paints and hands over one by one, become a video that every
-/// telephone plays (H.264 in an MP4). The other side is lib/film_export.dart.
-/// Off the main thread, one picture at a time: a picture is answered once it
-/// is taken, and the next one comes then.
-private final class EduPaintFilm {
-  private let work = DispatchQueue(label: "org.edupaint.film", qos: .userInitiated)
-  private var writer: AVAssetWriter?
-  private var input: AVAssetWriterInput?
-  private var pictures: AVAssetWriterInputPixelBufferAdaptor?
-  private var width = 0
-  private var height = 0
-  private var clock = CMTime.zero
-
-  func answer(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
-    let values = call.arguments as? [String: Any]
-    func reply(_ done: @escaping () -> Bool) {
-      work.async {
-        let answer = done()
-        DispatchQueue.main.async { result(answer) }
-      }
-    }
-    switch call.method {
-    case "begin":
-      guard let path = values?["path"] as? String, path.hasPrefix("/"),
-            let width = values?["width"] as? Int, let height = values?["height"] as? Int,
-            (2...4096).contains(width), (2...4096).contains(height),
-            width % 2 == 0, height % 2 == 0 else {
-        result(false)
-        return
-      }
-      reply { self.begin(URL(fileURLWithPath: path), width: width, height: height) }
-    case "add":
-      guard let rgba = (values?["rgba"] as? FlutterStandardTypedData)?.data,
-            let milliseconds = values?["milliseconds"] as? Int, milliseconds > 0 else {
-        result(false)
-        return
-      }
-      reply { self.add(rgba, milliseconds: milliseconds) }
-    case "finish":
-      work.async { self.finish { done in DispatchQueue.main.async { result(done) } } }
-    case "abandon":
-      reply {
-        self.writer?.cancelWriting()
-        self.forget()
-        return true
-      }
-    default: result(FlutterMethodNotImplemented)
-    }
-  }
-
-  private func begin(_ url: URL, width: Int, height: Int) -> Bool {
-    writer?.cancelWriting()
-    forget()
-    // What a film cut short left there; the system refuses to write over it.
-    try? FileManager.default.removeItem(at: url)
-    guard let writer = try? AVAssetWriter(outputURL: url, fileType: .mp4) else { return false }
-    let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
-      AVVideoCodecKey: AVVideoCodecType.h264,
-      AVVideoWidthKey: width,
-      AVVideoHeightKey: height,
-      AVVideoCompressionPropertiesKey: [
-        AVVideoAverageBitRateKey: 5_000_000,
-        AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
-      ],
-      AVVideoColorPropertiesKey: [
-        AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
-        AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
-        AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
-      ],
-    ])
-    input.expectsMediaDataInRealTime = false
-    let pictures = AVAssetWriterInputPixelBufferAdaptor(
-      assetWriterInput: input,
-      sourcePixelBufferAttributes: [
-        kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
-        kCVPixelBufferWidthKey as String: width,
-        kCVPixelBufferHeightKey as String: height,
-      ])
-    guard writer.canAdd(input) else { return false }
-    writer.add(input)
-    writer.shouldOptimizeForNetworkUse = true
-    guard writer.startWriting() else { return false }
-    writer.startSession(atSourceTime: .zero)
-    self.writer = writer
-    self.input = input
-    self.pictures = pictures
-    self.width = width
-    self.height = height
-    clock = .zero
-    return true
-  }
-
-  private func add(_ rgba: Data, milliseconds: Int) -> Bool {
-    guard let writer = writer, let input = input, let pictures = pictures,
-          rgba.count == width * height * 4 else { return false }
-    // The encoder takes the pictures at its own pace.
-    let limit = Date().addingTimeInterval(20)
-    while !input.isReadyForMoreMediaData {
-      guard writer.status == .writing, Date() < limit else { return false }
-      Thread.sleep(forTimeInterval: 0.004)
-    }
-    var made: CVPixelBuffer?
-    guard let pool = pictures.pixelBufferPool,
-          CVPixelBufferPoolCreatePixelBuffer(nil, pool, &made) == kCVReturnSuccess,
-          let buffer = made else { return false }
-    CVPixelBufferLockBaseAddress(buffer, [])
-    let copied = rgba.withUnsafeBytes { bytes -> Bool in
-      guard let from = bytes.baseAddress,
-            let to = CVPixelBufferGetBaseAddress(buffer) else { return false }
-      var source = vImage_Buffer(
-        data: UnsafeMutableRawPointer(mutating: from), height: vImagePixelCount(height),
-        width: vImagePixelCount(width), rowBytes: width * 4)
-      var target = vImage_Buffer(
-        data: to, height: vImagePixelCount(height), width: vImagePixelCount(width),
-        rowBytes: CVPixelBufferGetBytesPerRow(buffer))
-      // Red, green, blue, alpha to blue, green, red, alpha.
-      return vImagePermuteChannels_ARGB8888(
-        &source, &target, [2, 1, 0, 3], vImage_Flags(kvImageNoFlags)) == kvImageNoError
-    }
-    CVPixelBufferUnlockBaseAddress(buffer, [])
-    guard copied, pictures.append(buffer, withPresentationTime: clock) else { return false }
-    clock = clock + CMTime(value: CMTimeValue(milliseconds), timescale: 1000)
-    return true
-  }
-
-  private func finish(_ done: @escaping (Bool) -> Void) {
-    guard let writer = writer, let input = input, writer.status == .writing else {
-      forget()
-      done(false)
-      return
-    }
-    input.markAsFinished()
-    // The last picture stays until here.
-    writer.endSession(atSourceTime: clock)
-    writer.finishWriting {
-      let whole = writer.status == .completed
-      self.work.async {
-        self.forget()
-        done(whole)
-      }
-    }
-  }
-
-  private func forget() {
-    writer = nil
-    input = nil
-    pictures = nil
-  }
-}
-
 class MainFlutterWindow: NSWindow, NSWindowDelegate {
   private var filesChannel: FlutterMethodChannel?
   private var lifecycleChannel: FlutterMethodChannel?
@@ -484,8 +228,8 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
   // The drawings asked for before the studio listens; nil once it does.
   private var drawingsToOpen: [[String: Any]]? = []
   private let sounds = EduPaintSounds()
-  private let voice = EduPaintVoice()
-  private let film = EduPaintFilm()
+  private let voice = ColorVoice()
+  private let film = ColorFilm()
   private let fileAccess = EduPaintFileAccess()
   private var printJob: EduPaintPrintJob?
   private var diagnostics: EduPaintDiagnostics?

@@ -97,7 +97,8 @@ const _privacyPolicy =
     '用 iPhone 和 iPad 的“文件”App 打开它。在 Color'
     ' 的私有文件夹里：为“我的画”保留的小图片、每幅已保存的画的副本和保存时'
     '间；正在画的画的备用副本，以便在意外中断后找回；选好的设置、最近选过的颜'
-    '色，以及孩子用自己的画做的印章。这些都不会发送给任何人：不会发给 Col'
+    '色，以及孩子用自己的画做的印章；还有一份小小的错误记录，不包含画的名'
+    '字和内容。这些都不会发送给任何人：不会发给 Col'
     'or 的作者，不会发给 Apple 或 Google，也不会发给任何其他'
     '服务。'
     '只有设备自身的备份（iCloud、Google），在大人开启后，才可能保'
@@ -1215,4 +1216,10 @@ const _words = <String, String>{
   'Déplacer': '移动',
   'Pipette : reprendre une couleur du dessin': '吸管：从画里取一种颜色',
   'Toutes les langues': '所有语言',
+  'Journal des erreurs': '错误记录',
+  'Quand quelque chose ne marche pas, Color le note ici, sans le nom ni le contenu des dessins. Rien n’est envoyé : on peut copier ce journal pour demander de l’aide.': '出现问题时，Color 会记在这里，不包含画的名字和内容。什么都不会发送：需要帮助时，可以复制这份记录。',
+  'Aucune erreur pour le moment.': '目前没有错误。',
+  'Tout copier': '全部复制',
+  'C’est copié.': '已复制。',
+  'Cette partie de Color ne peut pas s’afficher. Demande à un adulte de fermer Color, puis de le rouvrir.': 'Color 的这个部分显示不出来。请大人关掉 Color，再重新打开。',
 };

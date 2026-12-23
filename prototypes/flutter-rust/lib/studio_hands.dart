@@ -6,7 +6,7 @@ part of 'main.dart';
 
 class _StudioPilot implements SheetPilot {
   _StudioPilot(this._studio);
-  final _StudioCore _studio;
+  final _StudioKeyboard _studio;
 
   @override
   RenderBox? get surface {

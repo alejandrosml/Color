@@ -7,7 +7,7 @@
 // the one that was touched. A picture that Color does not read by itself —
 // HEIC, as the iPhone makes them, WebP, TIFF — or larger than it takes is
 // made again by the system as one that it reads. The other side is in Swift:
-// ios/Runner/AppDelegate.swift and macos/Runner/MainFlutterWindow.swift.
+// apple/ColorPictures.swift, and ios/Runner/AppDelegate.swift for the photos.
 import 'dart:io';
 
 import 'package:flutter/services.dart';

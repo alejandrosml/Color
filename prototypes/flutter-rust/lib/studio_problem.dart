@@ -2,6 +2,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'error_journal.dart';
 import 'language.dart';
 
 /// A bounded presentation value; never retains the originating exception.
@@ -9,6 +10,7 @@ class StudioProblem {
   StudioProblem._(this.message, this.details, this.detailsTruncated);
 
   factory StudioProblem.fromError(Object error, {required String message}) {
+    errorJournal.note(error);
     String raw;
     try {
       raw = error.toString();

@@ -1693,3 +1693,28 @@ abstract class _StudioDocuments extends State<DrawingStudio> {
     }
   }
 }
+
+/// What the album needs to draw the card of a save, captured with its bytes.
+class _GalleryCard {
+  _GalleryCard(
+    this.elements, {
+    required this.width,
+    required this.height,
+    required this.count,
+    required this.paperRgb,
+    required this.background,
+  });
+  final List<RenderedElement> elements;
+  final int width;
+  final int height;
+  final int count;
+  final int paperRgb;
+
+  /// An owned handle of the image background, released by [dispose].
+  ui.Image? background;
+
+  void dispose() {
+    background?.dispose();
+    background = null;
+  }
+}

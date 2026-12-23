@@ -125,7 +125,8 @@ const _privacyPolicy =
     '그림’에 쓰는 작은 이미지와 저장한 그림마다의 복사본, 저장한 '
     '시각, 갑자기 멈췄을 때 되찾기 위한 그리던 그림의 비상용 '
     '복사본, 고른 설정, 마지막에 고른 색깔, 아이가 자기 그림으로 '
-    '만든 도장이 있습니다. 이 가운데 어떤 것도 누구에게도 보내지 '
+    '만든 도장, 그리고 그림의 이름이나 내용을 담지 않은 작은 오류 '
+    '기록이 있습니다. 이 가운데 어떤 것도 누구에게도 보내지 '
     '않습니다. Color를 만든 사람에게도, Apple에도, '
     'Google에도, 다른 어떤 서비스에도 보내지 않습니다. '
     '다만 어른이 기기 자체의 백업(iCloud, Google)을 켜 두었다면 그 백업에 복사본이 저장될 수 있습니다.\n\n'
@@ -1248,4 +1249,10 @@ const _words = <String, String>{
   'Déplacer': '옮기기',
   'Pipette : reprendre une couleur du dessin': '스포이트: 그림에서 색깔 가져오기',
   'Toutes les langues': '모든 언어',
+  'Journal des erreurs': '오류 기록',
+  'Quand quelque chose ne marche pas, Color le note ici, sans le nom ni le contenu des dessins. Rien n’est envoyé : on peut copier ce journal pour demander de l’aide.': '문제가 생기면 Color가 여기에 적어 둬요. 그림의 이름이나 내용은 적지 않아요. 아무것도 보내지 않으며, 도움을 요청할 때 이 기록을 복사할 수 있어요.',
+  'Aucune erreur pour le moment.': '아직 오류가 없어요.',
+  'Tout copier': '모두 복사',
+  'C’est copié.': '복사했어요.',
+  'Cette partie de Color ne peut pas s’afficher. Demande à un adulte de fermer Color, puis de le rouvrir.': 'Color의 이 부분을 보여 줄 수 없어요. 어른에게 Color를 닫았다가 다시 열어 달라고 하세요.',
 };

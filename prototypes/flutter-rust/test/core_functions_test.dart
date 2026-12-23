@@ -40,7 +40,7 @@ void main() {
     expect(coreFunctionNames.toSet(), declared);
     expect(coreFunctionNames, hasLength(declared.length));
     // Every function that the bindings look up is one of them.
-    final bindings = File('lib/rust_document.dart').readAsStringSync();
+    final bindings = File('lib/core_bindings.dart').readAsStringSync();
     final looked = {
       for (final match in RegExp(
         r">\('(ep_[a-z_0-9]+)'\)",

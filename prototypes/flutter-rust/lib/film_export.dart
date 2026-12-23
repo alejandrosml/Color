@@ -70,7 +70,7 @@ class GifMaker implements FilmMaker {
   Future<void> dispose() async => _film.dispose();
 }
 
-/// The video of the system: MainFlutterWindow.swift, AppDelegate.swift.
+/// The video of the system: apple/ColorFilm.swift.
 class VideoMaker implements FilmMaker {
   VideoMaker._(this._channel);
 

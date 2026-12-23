@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'decor_motion.dart';
+import 'error_journal_dialog.dart';
 import 'fit_to_screen.dart';
 import 'studio_colors.dart';
 import 'studio_options.dart';
@@ -676,6 +677,16 @@ class _OptionsDialogState extends State<OptionsDialog> {
               value: options.guarded,
               onChanged: (value) =>
                   store.change(options.copyWith(guarded: value)),
+            ),
+            ListTile(
+              key: const Key('optionErrorJournal'),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+              title: Text(
+                tr('Journal des erreurs'),
+                style: const TextStyle(fontSize: 15),
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => showErrorJournal(context),
             ),
             if (store.unsaved)
               Padding(

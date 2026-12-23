@@ -29,6 +29,9 @@
 		33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC11122044BFA00003C045 /* MainFlutterWindow.swift */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
 		C010A0000000000000000004 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C010A0000000000000000003 /* PrivacyInfo.xcprivacy */; };
+		C010A0000000000000000024 /* ColorFilm.swift in Sources */ = {isa = PBXBuildFile; fileRef = C010A0000000000000000021 /* ColorFilm.swift */; };
+		C010A0000000000000000025 /* ColorPictures.swift in Sources */ = {isa = PBXBuildFile; fileRef = C010A0000000000000000022 /* ColorPictures.swift */; };
+		C010A0000000000000000026 /* ColorVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = C010A0000000000000000023 /* ColorVoice.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -82,6 +85,9 @@
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
 		C010A0000000000000000003 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		C010A0000000000000000021 /* ColorFilm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorFilm.swift; sourceTree = "<group>"; };
+		C010A0000000000000000022 /* ColorPictures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorPictures.swift; sourceTree = "<group>"; };
+		C010A0000000000000000023 /* ColorVoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorVoice.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -126,6 +132,7 @@
 			isa = PBXGroup;
 			children = (
 				33FAB671232836740065AC1E /* Runner */,
+				C010A0000000000000000020 /* Apple */,
 				33CEB47122A05771004F2AC0 /* Flutter */,
 				331C80D6294CF71000263BE5 /* RunnerTests */,
 				33CC10EE2044A3C60003C045 /* Products */,
@@ -178,6 +185,17 @@
 			);
 			path = Runner;
 			sourceTree = "<group>";
+		};
+		C010A0000000000000000020 /* Apple */ = {
+			isa = PBXGroup;
+			children = (
+				C010A0000000000000000021 /* ColorFilm.swift */,
+				C010A0000000000000000022 /* ColorPictures.swift */,
+				C010A0000000000000000023 /* ColorVoice.swift */,
+			);
+			name = Apple;
+			path = ../apple;
+			sourceTree = SOURCE_ROOT;
 		};
 		D73912EC22F37F3D000D13A0 /* Frameworks */ = {
 			isa = PBXGroup;
@@ -361,6 +379,9 @@
 				33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */,
 				33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
+				C010A0000000000000000024 /* ColorFilm.swift in Sources */,
+				C010A0000000000000000025 /* ColorPictures.swift in Sources */,
+				C010A0000000000000000026 /* ColorVoice.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
