@@ -4,12 +4,21 @@ import UniformTypeIdentifiers
 
 @main
 class Delegate: UIResponder, UIApplicationDelegate {
+  func application(_ a: UIApplication, configurationForConnecting session: UISceneSession,
+                   options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+    let c = UISceneConfiguration(name: nil, sessionRole: session.role)
+    c.delegateClass = Scene.self
+    return c
+  }
+}
+
+class Scene: UIResponder, UIWindowSceneDelegate {
   var window: UIWindow?
-  func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-    window = UIWindow(frame: UIScreen.main.bounds)
+  func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
+    guard let scene = scene as? UIWindowScene else { return }
+    window = UIWindow(windowScene: scene)
     window?.rootViewController = Page()
     window?.makeKeyAndVisible()
-    return true
   }
 }
 

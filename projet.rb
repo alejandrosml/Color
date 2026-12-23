@@ -9,7 +9,9 @@ t.add_dependency(app)
   target.build_configurations.each do |c|
     c.build_settings.merge!('PRODUCT_BUNDLE_IDENTIFIER' => id, 'GENERATE_INFOPLIST_FILE' => 'YES',
       'SWIFT_VERSION' => '5.0', 'CODE_SIGNING_ALLOWED' => 'NO', 'TARGETED_DEVICE_FAMILY' => '1,2',
-      'PRODUCT_NAME' => target.name)
+      'PRODUCT_NAME' => target.name,
+      'INFOPLIST_KEY_UIApplicationSceneManifest_Generation' => 'YES',
+      'INFOPLIST_KEY_UILaunchScreen_Generation' => 'YES')
   end
 end
 t.build_configurations.each { |c| c.build_settings['TEST_TARGET_NAME'] = 'Panneaux' }
