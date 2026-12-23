@@ -22,18 +22,17 @@ final class Essai: XCTestCase {
     open.tap()
     sleep(15)
     shot("2-panneau-du-systeme")
-    app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02)).tap()
-    sleep(1)
-    for y in [0.06, 0.1, 0.14, 0.2] {
-      app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y))
-        .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
-      sleep(4)
+    sleep(15)
+    for (x, y) in [(0.62, 0.281), (0.5, 0.264), (0.7, 0.27), (0.62, 0.3)] {
+      app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y))
+        .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.98)))
+      sleep(5)
       shot("3-tire-\(y)")
-      if !app.navigationBars.firstMatch.exists { break }
+      if app.staticTexts["Rien de récent"].exists == false { print("RESULTAT panneau fermé par le geste de \(y)"); break }
     }
     sleep(12)
     print("RESULTAT « Mon dessin » répond : \(drawing.isEnabled)")
-    drawing.tap()
+    if drawing.isHittable { drawing.tap() } else { print("RESULTAT « Mon dessin » ne se touche pas") }
     sleep(5)
     print("RESULTAT « Ouvrir » de nouveau proposé : \(open.exists)")
     shot("4-mon-dessin-de-nouveau")
