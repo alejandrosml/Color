@@ -2,10 +2,10 @@
 # Starts the trial of Color many times, on new simulators, and says where it stops.
 app="$COLOR_LOCAL_BUILD/mobiles/ios-applications/Color-essai.app"; id=fr.aisml.color; out="$RUNNER_TEMP/images"; mkdir -p "$out"
 type="$(xcrun simctl list devicetypes | grep 'iPad Air 13' | tail -1 | grep -oE 'com.apple[^)]*')"
-runtime="$(xcrun simctl list runtimes | grep -E 'iOS 27.2|iOS 27' | tail -1 | grep -oE 'com.apple.CoreSimulator.SimRuntime[^ ]*')"
+runtime="$(xcrun simctl list runtimes | grep '^iOS' | grep -v -i 'iphone' | tail -1 | grep -oE 'com.apple.CoreSimulator.SimRuntime[^ ]*')"; xcrun simctl list runtimes | sed 's/^/RESULTAT /'
 echo "RESULTAT $type $runtime"
 for tour in 1 2 3; do
-  d="$(xcrun simctl create "Essai $tour" "$type" "$runtime")"; xcrun simctl boot "$d"; xcrun simctl bootstatus "$d" -b | tail -1
+  d="$(xcrun simctl create "Essai $tour" "$type" "$runtime")"; [ -n "$d" ] || { echo "RESULTAT pas de simulateur"; exit 1; }; xcrun simctl boot "$d"; xcrun simctl bootstatus "$d" -b | tail -1
   for fois in 1 2 3; do
     xcrun simctl uninstall "$d" $id 2>/dev/null; xcrun simctl install "$d" "$app"
     debut=$(date +%s); pid="$(xcrun simctl launch "$d" $id | awk '{print $2}')"; c="$(xcrun simctl get_app_container "$d" $id data)"
