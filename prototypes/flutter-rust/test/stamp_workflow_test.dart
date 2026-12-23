@@ -253,7 +253,9 @@ void main() {
       // A corner of the box, where the star is not painted, still selects it.
       await studio.click(studio.at(486, 286));
       expect(
-        find.text('Glisse pour déplacer. Clique sur une couleur pour le colorier.'),
+        find.text(
+          'Glisse pour déplacer. Clique sur une couleur pour le colorier.',
+        ),
         findsOneWidget,
       );
       // A chosen stamp keeps its size and its drawing: neither control shows.
@@ -420,7 +422,9 @@ void main() {
     await studio.tap('tool-select');
     await studio.click(studio.at(530, 330));
     expect(
-      find.text('Glisse pour déplacer. Clique sur une couleur pour le colorier.'),
+      find.text(
+        'Glisse pour déplacer. Clique sur une couleur pour le colorier.',
+      ),
       findsOneWidget,
     );
     await studio.finish();

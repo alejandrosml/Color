@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'app_folders.dart';
@@ -60,6 +62,27 @@ class CopyNotHandedOver implements Exception {
 }
 
 const _handOverChannel = MethodChannel('org.edupaint/files');
+
+/// What was [chosen] in a panel, or nothing once the panel has [gone]
+/// without a word. On an iPhone and an iPad a panel can be pulled down with a
+/// finger, and the library that opened it is not told: the studio would wait
+/// for ever. A [gone] that fails says nothing.
+@visibleForTesting
+Future<T?> unlessPanelGoes<T>(Future<T?> chosen, Future<void> Function() gone) {
+  final answer = Completer<T?>();
+  chosen.then(
+    (value) {
+      if (!answer.isCompleted) answer.complete(value);
+    },
+    onError: (Object error, StackTrace stack) {
+      if (!answer.isCompleted) answer.completeError(error, stack);
+    },
+  );
+  gone().then((_) {
+    if (!answer.isCompleted) answer.complete(null);
+  }, onError: (Object _) {});
+  return answer.future;
+}
 
 /// Native dialogs and file I/O, injected separately from document state.
 ///
@@ -329,11 +352,20 @@ class StudioFiles {
     required String? initialDirectory,
     required List<XTypeGroup> acceptedTypeGroups,
     required String confirmButtonText,
-  }) async => (await openFile(
-    initialDirectory: initialDirectory,
-    acceptedTypeGroups: acceptedTypeGroups,
-    confirmButtonText: confirmButtonText,
-  ))?.path;
+  }) async {
+    final chosen = openFile(
+      initialDirectory: initialDirectory,
+      acceptedTypeGroups: acceptedTypeGroups,
+      confirmButtonText: confirmButtonText,
+    );
+    final file = Platform.isIOS
+        ? await unlessPanelGoes(
+            chosen,
+            () => _handOverChannel.invokeMethod<void>('panelGone'),
+          )
+        : await chosen;
+    return file?.path;
+  }
 
   Future<Uint8List> readImage(String path) async {
     try {

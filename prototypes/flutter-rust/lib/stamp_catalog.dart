@@ -548,7 +548,8 @@ class StampCatalog {
     try {
       final layers = _parseLayers(drawing);
       for (final layer in layers) {
-        layer.path;
+        // Read now, so that a path that cannot be drawn is known here.
+        layer.path.getBounds();
       }
       return StampArt(id, 'mien-${id - firstOwnStamp + 1}', layers);
     } on FormatException {

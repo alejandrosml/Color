@@ -145,7 +145,7 @@ def after_an_update(journal, udid, label, trial_app, results):
         said.unlink()
     run(journal, 'simulateur', SIMCTL + ['launch', udid, BUNDLE_ID], check=False)
     again = None
-    for _ in range(150):
+    for _ in range(300):
         time.sleep(2)
         again = read_json(said)
         if again:
@@ -172,14 +172,20 @@ def trial_on(journal, udid, label, trial_app, normal_app):
     # A start that fails is told by the results and the log, below.
     run(journal, 'simulateur', SIMCTL + ['launch', udid, BUNDLE_ID], check=False)
     code, container, _ = output_apart(SIMCTL + ['get_app_container', udid, BUNDLE_ID, 'data'])
+    support = Path(container.strip()) / 'Library' / 'Application Support'
     results = None
-    for _ in range(150):
+    # Ten minutes: on a machine of GitHub with two simulators open, a start
+    # alone can take one.
+    for _ in range(300):
         time.sleep(2)
         if code == 0:
-            results = read_json(Path(container.strip()) / 'Library' / 'Application Support'
-                                / 'color-essai.json')
+            results = read_json(support / 'color-essai.json')
         if results:
             break
+    if not results:
+        done = read_json(support / 'color-essai-etapes.json') if code == 0 else None
+        journal.say('  Essai sans fin ; étapes finies : %s' % (
+            ', '.join(name for name in done if name != 'system') if done else 'aucune'))
     (journal.folder / ('essai-integre-%s.json' % label)).write_text(
         json.dumps(results, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
     device_log(journal, udid, label, 'essai')

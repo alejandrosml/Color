@@ -45,6 +45,7 @@ class FakePrinter {
     final open = panel;
     if (open != null) await open.future;
     final thrown = failure;
+    // ignore: only_throw_errors
     if (thrown != null) throw thrown;
     return outcome;
   }

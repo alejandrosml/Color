@@ -235,7 +235,7 @@ try:
     # ---- The interface. ---------------------------------------------------
     phase('flutter-pub-get', [flutter, 'pub', 'get', '--enforce-lockfile'], cwd=app, env=flutter_environment())
     phase('flutter-analyze', [flutter, 'analyze', '--no-pub'], cwd=app, env=flutter_environment())
-    phase('dart-rust-bridge', [dart, 'run', 'lib/rust_document.dart', '--self-test', str(bundled_core)], cwd=app,
+    phase('dart-rust-bridge', [dart, 'run', 'tool/verifier_le_pont.dart', '--self-test', str(bundled_core)], cwd=app,
           env=flutter_environment())
     if not arguments.sans_tests_interface:
         # Said « informative » only so that what failed is counted and named below before the recipe stops.

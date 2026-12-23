@@ -74,6 +74,46 @@ void main() {
     await studio.finish();
   }, skip: !available);
 
+  testWidgets('after Échap, and with the paint pot, every press counts', (
+    tester,
+  ) async {
+    final studio = StudioDriver(
+      tester,
+      options: StudioOptionsStore.memory(
+        const StudioOptions(keyboardPointer: true),
+      ),
+    );
+    await studio.start();
+    await press(tester, LogicalKeyboardKey.enter);
+    await press(tester, LogicalKeyboardKey.arrowRight, 5);
+    await press(tester, LogicalKeyboardKey.escape);
+    studio.expectCount(0);
+    // The trait that Échap took away is over: this press begins another.
+    await press(tester, LogicalKeyboardKey.enter);
+    await press(tester, LogicalKeyboardKey.arrowRight, 5);
+    await press(tester, LogicalKeyboardKey.enter);
+    studio.expectCount(1);
+    // The pot pours when it is pressed: one press for one colour.
+    await studio.tap('tool-fill');
+    await press(tester, LogicalKeyboardKey.arrowDown, 15);
+    for (final (key, rgb) in const [
+      ('color-e83d48', 0xe83d48),
+      ('color-3370d1', 0x3370d1),
+    ]) {
+      await studio.tap(key);
+      await press(tester, LogicalKeyboardKey.enter);
+      await studio.poured();
+      final document = await studio.saved();
+      try {
+        expect(document.paperRgb, rgb);
+      } finally {
+        document.dispose();
+      }
+    }
+    expect(tester.takeException(), isNull);
+    await studio.finish();
+  }, skip: !available);
+
   testWidgets('without the option the arrows still nudge the chosen element', (
     tester,
   ) async {

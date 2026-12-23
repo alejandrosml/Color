@@ -1038,7 +1038,7 @@ Future<int Function(double x, double y)> _sheetNow(WidgetTester tester) async {
       image.dispose();
     }
   }))!;
-  return (x, y) => shot.rgbAt(_onScreen(tester, x, y) - origin);
+  return (double x, double y) => shot.rgbAt(_onScreen(tester, x, y) - origin);
 }
 
 const _visibleFlag = 1;

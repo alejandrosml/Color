@@ -33,11 +33,24 @@ const selfTestMarker = 'COLOR-SELF-TEST';
 /// The file of the results, in Color's own folder of the device.
 const selfTestFile = 'color-essai.json';
 
+/// What is checked so far: where the trial stopped, when it does not end.
+const selfTestSteps = 'color-essai-etapes.json';
+
 /// Runs every check, prints one line per check and a last line with all of
 /// them in JSON, each after [selfTestMarker]. Never throws: a failed check
 /// is a line that says so.
 Future<Map<String, Object?>> runDeviceSelfTest() async {
   final results = <String, Object?>{};
+  Future<void> tell(String name) async {
+    try {
+      final support = await applicationSupportFolder();
+      await File('${support.path}${Platform.pathSeparator}$name')
+          .writeAsString(jsonEncode(results));
+    } catch (_) {
+      // The lines of the console remain.
+    }
+  }
+
   Future<void> check(String name, Future<Object?> Function() run) async {
     try {
       // What the system never answers is a failure too, and the next checks
@@ -49,6 +62,7 @@ Future<Map<String, Object?>> runDeviceSelfTest() async {
     }
     // ignore: avoid_print
     print('$selfTestMarker $name ${jsonEncode(results[name])}');
+    await tell(selfTestSteps);
   }
 
   results['system'] =
@@ -184,19 +198,15 @@ Future<Map<String, Object?>> runDeviceSelfTest() async {
     }
   });
   document?.dispose();
-  final passed = results.values.whereType<Map>().every((r) => r['ok'] == true);
+  final passed = results.values.whereType<Map<String, Object?>>().every(
+    (r) => r['ok'] == true,
+  );
   results['passed'] = passed;
   // ignore: avoid_print
   print('$selfTestMarker RESULT ${jsonEncode(results)}');
   // The same, in a file of Color's own folder that the launcher reads from
   // the simulator or the emulator.
-  try {
-    final support = await applicationSupportFolder();
-    await File('${support.path}${Platform.pathSeparator}$selfTestFile')
-        .writeAsString(jsonEncode(results));
-  } catch (_) {
-    // The lines of the console remain.
-  }
+  await tell(selfTestFile);
   return results;
 }
 

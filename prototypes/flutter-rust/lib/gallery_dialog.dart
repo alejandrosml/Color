@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -230,7 +231,7 @@ class _GalleryDialogState extends State<GalleryDialog> {
     } catch (_) {
       // The list below shows what is really left.
     }
-    _thumbnails.remove(entry.id);
+    unawaited(_thumbnails.remove(entry.id));
     await _load();
   }
 

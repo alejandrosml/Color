@@ -106,10 +106,7 @@ void main() {
     testWidgets('chooses a tool, once, and only once it has rested', (
       tester,
     ) async {
-      await open(
-        tester,
-        const StudioOptions(dwell: DwellTime.medium),
-      );
+      await open(tester, const StudioOptions(dwell: DwellTime.medium));
       final mouse = await mouseAt(tester, tester.getCenter(key('tool-eraser')));
       await rest(tester, 700);
       expect(shown(tester).restsAt, isNotNull, reason: 'the ring is seen');
@@ -191,10 +188,7 @@ void main() {
     testWidgets('a pointer that presses does what it always did', (
       tester,
     ) async {
-      await open(
-        tester,
-        const StudioOptions(dwell: DwellTime.long),
-      );
+      await open(tester, const StudioOptions(dwell: DwellTime.long));
       final mouse = await mouseAt(tester, tester.getCenter(key('tool-stamp')));
       await mouse.down(tester.getCenter(key('tool-stamp')));
       await mouse.up();

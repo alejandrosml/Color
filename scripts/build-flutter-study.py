@@ -548,7 +548,7 @@ def main(argv=None):
         raise
     command('pub-get', [flutter, 'pub', 'get', *(['--offline'] if args.offline else [])], cwd=work)
     command('analyze', [flutter, 'analyze', '--no-pub'], cwd=work)
-    command('dart-rust-bridge', [dart, 'run', 'lib/rust_document.dart', '--self-test', dylib], cwd=work)
+    command('dart-rust-bridge', [dart, 'run', 'tool/verifier_le_pont.dart', '--self-test', dylib], cwd=work)
     test_options = ['--concurrency', str(args.test_concurrency)] if args.test_concurrency else []
     # The same words everywhere: on a machine of GitHub the tool would write
     # another report, that construire-color.py does not count.

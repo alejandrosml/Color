@@ -3362,7 +3362,7 @@ abstract class _StudioCore extends _StudioDocuments
     _draftFromAnchor = false;
     _pressPosition = null;
     try {
-      // One FFI call for the completed gesture; pressure is not handled yet.
+      // One FFI call for the completed gesture.
       if (_draftKind == VectorKind.stroke) {
         // The brush was heard while it travelled: nothing when it lifts.
         // A smoothed trait ends where the pointer is, not where its filter
@@ -4216,9 +4216,15 @@ abstract class _StudioCore extends _StudioDocuments
   };
 
   /// The pointer of the keyboard or the gamepad (Color 1.1): where it is on
-  /// the sheet, in pixels of its frame, and whether it is pressed.
+  /// the sheet, in pixels of its frame.
   Offset? _keyPointerAt;
-  bool _keyDown = false;
+
+  /// Whether it holds something: a trait, an element, the sheet. A press
+  /// that did all it had to do at once — the paint pot, the pipette — or a
+  /// trait that Échap, a tool or a dialog ended holds nothing: the next
+  /// press is then a new one, and not the end of the last.
+  bool get _keyDown =>
+      _pointer == _keyPointerId || _panPointer == _keyPointerId;
   DocumentViewport? _keyViewport;
   Size? _keySheetSize;
   final _keyClock = Stopwatch()..start();
@@ -4290,8 +4296,7 @@ abstract class _StudioCore extends _StudioDocuments
     _hintByKey = true;
     _hintByFinger = false;
     _hintAt = at;
-    _keyDown = !_keyDown;
-    if (_keyDown) {
+    if (!_keyDown) {
       _pointerDown(
         PointerDownEvent(
           pointer: _keyPointerId,
