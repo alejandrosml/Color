@@ -55,6 +55,19 @@ for old, name in (('  await prepareTouchScreen();\n', 'touch'), ('  final option
                   ('  wornUniverse = universe;\n', 'universe'), ('  final kept = await KeptColours.open();\n', 'colours'),
                   ('  final stamps = await OwnStamps.open();\n', 'stamps')):
     if old in main: body.append((old, old + "  mark('%s');\n" % name))
+switches = '''  final off = (Platform.environment['COLOR_X'] ?? '').split(',');
+  if (off.contains('nobake')) debugBakePictures = false;
+  if (off.contains('nosheet')) SheetImages.debugPaintWithoutImages = true;
+  if (off.contains('noshadow')) debugNoShadow = true;
+  if (off.contains('nodecor')) debugNoDecor = true;
+'''
+if len(sys.argv) > 2:  # the switches of the trial
+    body.append(("  watchForErrors();\n", "  watchForErrors();\n" + switches))
+    body.append(("import 'mark.dart';", "import 'mark.dart';\nimport 'baked_pictures.dart';"))
+    change('sheet_images.dart', [('ui.Image rasterizeSheet(', 'bool debugNoShadow = false;\nui.Image rasterizeSheet('),
+        ("  canvas.drawShadow(Path()..addRect(rect), sheetShadow, 5, true);", "  if (!debugNoShadow) canvas.drawShadow(Path()..addRect(rect), sheetShadow, 5, true);")])
+    change('decor_view.dart', [('  State<DecorView> createState() => _DecorViewState();\n}\n', '  State<DecorView> createState() => _DecorViewState();\n}\n\nbool debugNoDecor = false;\n'),
+        ('        if (mounted) setState(() => _shown = true);', '        if (mounted && !debugNoDecor) setState(() => _shown = true);')])
 change('main.dart', body)
 if "mark('" not in (app / 'studio_documents.dart').read_text(encoding='utf-8'):
     change('studio_documents.dart', [('  Future<void> _initializeRecovery() async {\n', "  Future<void> _initializeRecovery() async {\n    mark('recovery');\n"),

@@ -3,6 +3,8 @@ name: Essai panneaux
 on:
   push:
     branches: [essai-panneaux]
+env:
+  SWITCHES: nobake nosheet nobake,nosheet nobake,nosheet,noshadow nodecor
 permissions:
   contents: read
 concurrency:
@@ -23,6 +25,13 @@ jobs:
       - run: |
           export FLUTTER="$COLOR_LOCAL_BUILD/flutter-toolchain/flutter/bin/flutter" SOURCES="$PWD"
           python3 panneaux/banc.py < /dev/null
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: lancement-mac
+          path: |
+            ${{ runner.temp }}/banc/*.txt
+            ${{ runner.temp }}/banc/*.json
   windows:
     runs-on: windows-latest
     timeout-minutes: 90
@@ -52,3 +61,10 @@ jobs:
           $env:FLUTTER = "$env:RUNNER_TEMP\flutter\bin\flutter.bat"
           $env:SOURCES = "$PWD"
           python panneaux/banc.py
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: lancement-windows
+          path: |
+            ${{ runner.temp }}/banc/*.txt
+            ${{ runner.temp }}/banc/*.json
