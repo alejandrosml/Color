@@ -68,7 +68,7 @@ for switches in [v for v in os.environ.get('SWITCHES', '').split(' ') if v]:
     if switches.partition('@')[0] in programs: programs[switches] = programs[switches.partition('@')[0]]
 
 
-for name in (['menus'] if mac else ['dessins']):
+for name in (os.environ.get('MICRO', '').split()):
     shutil.copy2(str(here / (name + '.dart')), str(work / 'temoin/lib' / (name + '.dart')))
     run(flutter, 'build', system, '--release', '-t', 'lib/' + name + '.dart', cwd=str(work / 'temoin'))
     if mac: program = next((work / 'temoin/build/macos/Build/Products/Release').glob('*.app/Contents/MacOS/*'))
@@ -98,10 +98,14 @@ def table(title, seen):
     steps = sorted({k for v in out.values() for k in v}, key=lambda k: min(v[k] for v in out.values() if k in v))
     print('\nRESULTAT ' + title); print('RESULTAT %-16s' % 'ms' + ''.join('%12s' % n.replace('essai@', '')[-11:] for n in out))
     for k in steps: print('RESULTAT %-16s' % k + ''.join('%12s' % ('%.0f' % v[k] if k in v else '-') for v in out.values()))
+    for step in ('frame0.shown', 'frame1.shown', 'ready'):
+        for n, v in seen.items():
+            got = sorted(g[step] for g in v if step in g)
+            if len(got) > 3: print('RESULTAT quartiles %-13s %-28s min %5.0f  q1 %5.0f  med %5.0f  q3 %5.0f  n %d' % (step, n, got[0], got[len(got) // 4], st.median(got), got[len(got) * 3 // 4], len(got)))
     print('RESULTAT étendue ', {n: [round(g.get('frame0.shown', -1)) for g in v] for n, v in seen.items()}, flush=True)
 
 
-if mac:  # where the threads of Color are, each millisecond of its start
+if mac and os.environ.get('PILES'):  # where the threads of Color are, each millisecond of its start
     for n in ('base', 'vide'):
         for k in range(3):
             file = work / ('pile-%s-%d.txt' % (n, k))
@@ -116,7 +120,7 @@ first = {n: [start(p, n)] for n, p in programs.items()}
 table('le tout premier', first)
 if mac:
     cold = {n: [] for n in programs if '@' not in n}
-    for _ in range(6):
+    for _ in range(5):
         for n, p in programs.items():
             if '@' in n: continue
             subprocess.run(['sudo', 'purge']); time.sleep(1); cold[n].append(start(p, n))

@@ -72,6 +72,9 @@ change('main.dart', body)
 if "mark('" not in (app / 'studio_documents.dart').read_text(encoding='utf-8'):
     change('studio_documents.dart', [('  Future<void> _initializeRecovery() async {\n', "  Future<void> _initializeRecovery() async {\n    mark('recovery');\n"),
         ('        setState(() {\n          _busy = false;\n        });\n', "        setState(() {\n          _busy = false;\n        });\n        ready();\n")])
+    text = (app / 'studio_documents.dart').read_text(encoding='utf-8')
+    if '  void _startReady(' in text:
+        change('studio_documents.dart', [('      if (!mounted) return;\n      _listenToSystem();\n', '      if (!mounted) return;\n      ready();\n      _listenToSystem();\n')])
 if "mark('document" not in (app / 'studio_core.dart').read_text(encoding='utf-8'):
     change('studio_core.dart', [('      _document = RustDocument();\n', "      mark('initState');\n      _document = RustDocument();\n      mark('document');\n")])
 
