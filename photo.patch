@@ -1,0 +1,153 @@
+diff --git a/prototypes/flutter-rust/lib/main.dart b/prototypes/flutter-rust/lib/main.dart
+index d618276..a3d6174 100644
+--- a/prototypes/flutter-rust/lib/main.dart
++++ b/prototypes/flutter-rust/lib/main.dart
+@@ -93,6 +93,7 @@ import 'drawing_ideas.dart';
+ import 'drawing_to_page.dart';
+ import 'drawing_to_stamp.dart';
+ import 'image_choice.dart';
++import 'studio_photo.dart';
+ import 'studio_start.dart';
+ import 'studio_theme.dart';
+ import 'symmetry.dart';
+@@ -127,6 +128,11 @@ Future<void> main([List<String> arguments = const []]) async {
+   //
+   // A telephone is turned on its side, and the bars of the system give the
+   // studio their room.
++  final showing = StudioPhoto.open().then((photo) async {
++    if (photo == null) return;
++    runApp(PhotoFirst(photo.$1, photo.$2));
++    await WidgetsBinding.instance.endOfFrame;
++  });
+   final turned = prepareTouchScreen();
+   // The builds of trial of the launchers check the device first; a build
+   // for the stores has nothing of it.
+@@ -151,16 +157,21 @@ Future<void> main([List<String> arguments = const []]) async {
+   final stamps = await childStamps;
+   final start = await starting;
+   await turned;
++  await showing;
+   BakedPictures.letStudioComeFirst();
++  StudioPhoto.later();
+   runApp(
+-    EduPaintApp(
+-      options: options,
+-      sounds: SystemSounds(),
+-      voice: SystemVoice(),
+-      keptColours: kept,
+-      ownStamps: stamps,
+-      start: start,
+-      openRequests: () => systemOpenRequests(arguments),
++    RepaintBoundary(
++      key: StudioPhoto.frame,
++      child: EduPaintApp(
++        options: options,
++        sounds: SystemSounds(),
++        voice: SystemVoice(),
++        keptColours: kept,
++        ownStamps: stamps,
++        start: start,
++        openRequests: () => systemOpenRequests(arguments),
++      ),
+     ),
+   );
+ }
+diff --git a/prototypes/flutter-rust/lib/studio_photo.dart b/prototypes/flutter-rust/lib/studio_photo.dart
+new file mode 100644
+index 0000000..51ae4f3
+--- /dev/null
++++ b/prototypes/flutter-rust/lib/studio_photo.dart
+@@ -0,0 +1,93 @@
++// SPDX-License-Identifier: MIT
++// TRIAL: the photograph of the studio, taken at one start of Color and shown
++// first at the next one.
++import 'dart:async';
++import 'dart:io';
++import 'dart:typed_data';
++import 'dart:ui' as ui;
++
++import 'package:flutter/rendering.dart';
++import 'package:flutter/widgets.dart';
++
++import 'app_folders.dart';
++
++final class StudioPhoto {
++  static const _magic = 0x436f5068;
++  static final frame = GlobalKey();
++  static final _taken = Completer<void>();
++  static Future<void> get taken => _taken.future;
++
++  static Future<File> _file() async =>
++      File('${(await applicationSupportFolder()).path}/atelier.photo');
++
++  /// The photograph, when it was taken of a window of this size.
++  static Future<(ui.Image, double)?> open() async {
++    try {
++      final file = await _file();
++      if (!await file.exists()) return null;
++      final bytes = await file.readAsBytes();
++      final head = bytes.buffer.asUint32List(0, 4);
++      if (head[0] != _magic || bytes.length != 16 + head[1] * head[2] * 4) {
++        return null;
++      }
++      final done = Completer<ui.Image>();
++      ui.decodeImageFromPixels(
++        Uint8List.sublistView(bytes, 16),
++        head[1],
++        head[2],
++        ui.PixelFormat.rgba8888,
++        done.complete,
++      );
++      final image = await done.future;
++      if (!_taken.isCompleted) _taken.complete();
++      return (image, head[3] / 1000);
++    } catch (_) {
++      return null;
++    }
++  }
++
++  /// Takes it, a moment after the studio is there.
++  static void later() {
++    if (_taken.isCompleted) return;
++    Timer(const Duration(milliseconds: 2500), () async {
++      try {
++        final boundary =
++            frame.currentContext!.findRenderObject()! as RenderRepaintBoundary;
++        final ratio = MediaQuery.devicePixelRatioOf(frame.currentContext!);
++        final image = await boundary.toImage(pixelRatio: ratio);
++        final data = (await image.toByteData())!;
++        final out = BytesBuilder()
++          ..add(
++            Uint32List.fromList([
++              _magic,
++              image.width,
++              image.height,
++              (ratio * 1000).round(),
++            ]).buffer.asUint8List(),
++          )
++          ..add(data.buffer.asUint8List());
++        final file = await _file();
++        await file.parent.create(recursive: true);
++        await file.writeAsBytes(out.takeBytes(), flush: true);
++      } catch (error) {
++        stderr.writeln('PHOTO $error');
++      }
++      _taken.complete();
++    });
++  }
++}
++
++class PhotoFirst extends StatelessWidget {
++  const PhotoFirst(this.image, this.ratio, {super.key});
++  final ui.Image image;
++  final double ratio;
++
++  @override
++  Widget build(BuildContext context) => Directionality(
++    textDirection: TextDirection.ltr,
++    child: Align(
++      alignment: Alignment.topLeft,
++      child: RawImage(image: image, scale: ratio),
++    ),
++  );
++}

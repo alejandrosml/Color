@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 0c264459b9a68dfe4a2fd8742017081603851fce
+          ref: abf4ef44778896e829fb70c791a02d27cae81de1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           path: panneaux
@@ -36,6 +36,10 @@ jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        flutter: [stable, 3.52.0-0.2.pre]
     steps:
       - shell: pwsh
         run: |
@@ -43,7 +47,7 @@ jobs:
           git config --global core.eol lf
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 0c264459b9a68dfe4a2fd8742017081603851fce
+          ref: abf4ef44778896e829fb70c791a02d27cae81de1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           path: panneaux
@@ -53,6 +57,7 @@ jobs:
           rustup toolchain install $rust --profile minimal
           "RUSTUP_TOOLCHAIN=$rust" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           $version = python scripts/flutter-reference.py --version
+          if ('${{ matrix.flutter }}' -ne 'stable') { $version = '${{ matrix.flutter }}' }
           git clone --quiet --depth 1 --branch $version https://github.com/flutter/flutter.git "$env:RUNNER_TEMP\flutter"
           & "$env:RUNNER_TEMP\flutter\bin\flutter.bat" precache --windows --no-android --no-ios --no-web --no-macos --no-linux --no-fuchsia
       - shell: pwsh
@@ -65,48 +70,8 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: lancement-windows
+          name: lancement-windows-${{ matrix.flutter }}
           path: |
             ${{ runner.temp }}/banc/*.txt
             ${{ runner.temp }}/banc/*.json
 
-  recette:
-    runs-on: windows-latest
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        patch: [aucun, skia-windows]
-    steps:
-      - shell: pwsh
-        run: |
-          git config --global core.autocrlf false
-          git config --global core.eol lf
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: 0c264459b9a68dfe4a2fd8742017081603851fce
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          path: panneaux
-      - shell: pwsh
-        run: |
-          if ('${{ matrix.patch }}' -ne 'aucun') { git apply panneaux/${{ matrix.patch }}.patch; git diff --stat }
-          Move-Item panneaux "$env:RUNNER_TEMP\panneaux"
-          $rust = python scripts/rust-reference.py --version
-          rustup toolchain install $rust --profile minimal
-          rustup target add --toolchain $rust x86_64-pc-windows-msvc
-          $version = python scripts/flutter-reference.py --version
-          git clone --quiet --depth 1 --branch $version https://github.com/flutter/flutter.git "$env:RUNNER_TEMP\flutter"
-          & "$env:RUNNER_TEMP\flutter\bin\flutter.bat" precache --windows --no-android --no-ios --no-web --no-macos --no-linux --no-fuchsia
-      - shell: pwsh
-        run: python scripts/windows-desktop/recette.py . "$env:RUNNER_TEMP\flutter" "$env:RUNNER_TEMP\rapport" --architecture x64 --sans-tests-interface
-      - if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: recette-${{ matrix.patch }}
-          path: |
-            ${{ runner.temp }}/rapport/**
-            !${{ runner.temp }}/rapport/cargo-target/**
-            !${{ runner.temp }}/rapport/cargo-home/**
-            !${{ runner.temp }}/rapport/native/**
-            !${{ runner.temp }}/rapport/packages/**

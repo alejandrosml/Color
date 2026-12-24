@@ -31,6 +31,8 @@ void watchFrames() => SchedulerBinding.instance.addTimingsCallback((timings) {
     _write();
   }
 });
+/// What the end waits for: a photograph being taken.
+Future<void> Function()? beforeExit;
 void ready() { mark('ready'); _ready = true; }
 void _write() {
   if (!_ready || _frames < 3) return;
@@ -39,7 +41,7 @@ void _write() {
   final said = '${_marks.map((m) => 'MARK $m').join('\n')}\nMARK 0 end\n';
   if (path != null) File(path).writeAsStringSync(said, flush: true);
   stdout.write(said);
-  stdout.flush().whenComplete(() { if (Platform.environment['COLOR_MARKS_EXIT'] != null) exit(0); });
+  stdout.flush().whenComplete(() async { await beforeExit?.call(); if (Platform.environment['COLOR_MARKS_EXIT'] != null) exit(0); });
 }
 ''')
 def change(name, pairs):
@@ -68,6 +70,8 @@ if len(sys.argv) > 2:  # the switches of the trial
         ("  canvas.drawShadow(Path()..addRect(rect), sheetShadow, 5, true);", "  if (!debugNoShadow) canvas.drawShadow(Path()..addRect(rect), sheetShadow, 5, true);")])
     change('decor_view.dart', [('  State<DecorView> createState() => _DecorViewState();\n}\n', '  State<DecorView> createState() => _DecorViewState();\n}\n\nbool debugNoDecor = false;\n'),
         ('        if (mounted) setState(() => _shown = true);', '        if (mounted && !debugNoDecor) setState(() => _shown = true);')])
+if (app / 'studio_photo.dart').exists():
+    body.append(("  watchForErrors();\n", "  watchForErrors();\n  beforeExit = () => StudioPhoto.taken;\n"))
 change('main.dart', body)
 if "mark('" not in (app / 'studio_documents.dart').read_text(encoding='utf-8'):
     change('studio_documents.dart', [('  Future<void> _initializeRecovery() async {\n', "  Future<void> _initializeRecovery() async {\n    mark('recovery');\n"),
