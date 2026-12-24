@@ -110,15 +110,21 @@ mixin _StudioTools on _StudioCore, _StudioSelection {
         final change = document.undoCount == before
             ? _HistoryChange.amend
             : _HistoryChange.edit;
+        final rubbed = Rect.fromLTRB(
+          path.map((point) => point.x).reduce(math.min),
+          path.map((point) => point.y).reduce(math.min),
+          path.map((point) => point.x).reduce(math.max),
+          path.map((point) => point.y).reduce(math.max),
+        ).inflate(radius);
         if (change == _HistoryChange.amend) {
           // The rest of the gesture changes the sheet alone (Color 1.4):
           // it is painted again where the eraser passed, and the studio is
           // built again once, at the end of the gesture (_endRub).
-          _refreshAfterMutation(change: change);
+          _refreshAfterMutation(change: change, rubbed: rubbed);
           _rubbedQuietly = true;
           _canvasRepaint.value++;
         } else {
-          setState(() => _refreshAfterMutation(change: change));
+          setState(() => _refreshAfterMutation(change: change, rubbed: rubbed));
         }
       }
     } catch (error) {
@@ -137,6 +143,10 @@ mixin _StudioTools on _StudioCore, _StudioSelection {
     _eraserLast = null;
     _eraserCommitted = false;
     _rubbedQuietly = false;
+    if (committed) {
+      _sheetImages.rested();
+      _canvasRepaint.value++;
+    }
     try {
       if (document != null && committed && document.endRub() > 0 && mounted) {
         setState(() => _refreshAfterMutation(change: _HistoryChange.amend));

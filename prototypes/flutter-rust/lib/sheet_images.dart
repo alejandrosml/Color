@@ -12,6 +12,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
+import 'baked_pictures.dart';
 import 'document_renderer.dart';
 import 'viewport.dart';
 
@@ -238,6 +239,11 @@ final class SheetImages {
   ui.Image? _whole;
   double _wholePixelsPerUnit = 1;
 
+  // What the eraser changed of the image under, laid over it: a small image
+  // for each of its last passes, until there are [_mostPatches] of them.
+  final _patches = <(ui.Image, int, int)>[];
+  static const _mostPatches = 12;
+
   /// Images made from nothing, elements added onto the image under, and
   /// parts of the images painted again, by every sheet: what the tests
   /// count.
@@ -251,6 +257,33 @@ final class SheetImages {
   // What differs between the elements of the images and those handed, in
   // units of the drawing, for a change that is [_Change.local].
   Rect? _dirty;
+
+  // Where the eraser passed since the last frame, in units of the drawing;
+  // null when it did not, or when something else changed as well.
+  Rect? _rubbed;
+  bool _changedOtherwise = false;
+
+  /// The studio changed the elements since the last frame: with the eraser
+  /// alone, that passed inside [rubbed]. Whatever the length of the traits
+  /// it touches, only what lies there is then painted again (Color 1.5).
+  void changed({Rect? rubbed}) {
+    if (rubbed == null) {
+      _changedOtherwise = true;
+      _rubbed = null;
+    } else if (!_changedOtherwise) {
+      _rubbed = _rubbed?.expandToInclude(rubbed) ?? rubbed;
+    }
+  }
+
+  // Where the passes of the eraser were laid since the images were last
+  // exact, in units of the drawing: there a smoothed edge may differ a
+  // little from the sheet painted whole.
+  Rect? _rough;
+  bool _rested = false;
+
+  /// The eraser was lifted: at the next frame the part of the sheet where it
+  /// passed is painted once more, exactly.
+  void rested() => _rested = true;
 
   /// Paints every sheet element by element, as without images: what the
   /// tests compare the images with.
@@ -281,6 +314,36 @@ final class SheetImages {
     _over?.dispose();
     _over = null;
     _view = null;
+    _rough = null;
+    _dropPatches();
+  }
+
+  void _dropPatches() {
+    for (final (image, _, _) in _patches) {
+      image.dispose();
+    }
+    _patches.clear();
+  }
+
+  // Lays the patches into the image under: every pixel of a patch is one of
+  // the paper, that nothing under it shows through.
+  void _layPatches() {
+    final under = _under;
+    if (under == null || _patches.isEmpty) return;
+    _under = rasterizeSheet(under.width, under.height, (canvas) {
+      copySheetImage(canvas, under);
+      for (final (image, left, top) in _patches) {
+        canvas.drawImage(
+          image,
+          Offset(left.toDouble(), top.toDouble()),
+          Paint()
+            ..blendMode = BlendMode.src
+            ..filterQuality = FilterQuality.none,
+        );
+      }
+    });
+    under.dispose();
+    _dropPatches();
   }
 
   void _dropWhole() {
@@ -312,7 +375,10 @@ final class SheetImages {
     required void Function(Canvas canvas) paintLive,
   }) {
     final view = _View(size, pixelRatio, viewport);
-    if (!view.fits || debugPaintWithoutImages) {
+    // While Color starts, an empty sheet is a shadow and a paper: they are
+    // painted at once, and the image comes after the studio.
+    final early = BakedPictures.waiting.value && paintOrder.isEmpty;
+    if (!view.fits || debugPaintWithoutImages || early) {
       drop();
       return false;
     }
@@ -324,7 +390,21 @@ final class SheetImages {
       paperRgb,
       background,
     );
+    final rubbed = _rubbed;
+    _rubbed = null;
+    _changedOtherwise = false;
     if (change != _Change.none) _dropWhole();
+    // Under what is drawn alone: no element lies over it.
+    final rubs =
+        rubbed != null &&
+        change == _Change.local &&
+        _view == view &&
+        _over == null &&
+        _overElements.isEmpty;
+    // The passes of the eraser join the image under before anything else is
+    // done with it.
+    final settles = !rubs && (_rested || change != _Change.none);
+    if (settles || _view != view) _layPatches();
     final under = _under;
     // An image that the engine could not make, the graphics processor
     // being away, is only known when it is drawn: then the canvas is left
@@ -340,7 +420,9 @@ final class SheetImages {
           under != null &&
           _view == view &&
           (_over != null) == _overElements.isNotEmpty &&
-          _repaintRegion(view, viewport, _dirty!)) {
+          (rubs
+              ? _repaintRubbed(view, viewport, _dirty!.intersect(rubbed))
+              : _repaintRegion(view, viewport, _dirty!))) {
         // Only the part of the sheet that changed was painted again.
       } else if (change == _Change.none &&
           under != null &&
@@ -351,7 +433,15 @@ final class SheetImages {
       } else if (change != _Change.none || under == null || _view != view) {
         _bake(view, viewport);
       }
+      final rough = _rough;
+      if (settles && rough != null) {
+        _rough = null;
+        if (!_repaintRegion(view, viewport, rough)) _bake(view, viewport);
+      }
       drawSheetImage(canvas, _under!, pixelRatio);
+      for (final (image, left, top) in _patches) {
+        drawSheetImage(canvas, image, pixelRatio, left: left, top: top);
+      }
       enterSheetUnits(canvas, size, viewport);
       paintLive(canvas);
       canvas
@@ -483,11 +573,9 @@ final class SheetImages {
     return (true, dirty);
   }
 
-  // Paints again the part of the images where [dirty], in units of the
-  // drawing, lies: on whole pixels, the base of the sheet and the elements
-  // that cross it, as the whole images would be made. False when that part
-  // is more than half of the area: the images are then made again whole.
-  bool _repaintRegion(_View view, DocumentViewport viewport, Rect dirty) {
+  // Where [dirty], in units of the drawing, lies in the area, on whole
+  // pixels of the images; null when it is out of sight.
+  Rect? _pixelsOf(_View view, Rect dirty) {
     final ratio = view.pixelRatio;
     final onScreen = Rect.fromLTRB(
       view.left + dirty.left * view.scale,
@@ -495,113 +583,172 @@ final class SheetImages {
       view.left + dirty.right * view.scale,
       view.top + dirty.bottom * view.scale,
     ).intersect(view.sheet).intersect(Offset.zero & view.size);
-    var done = true;
-    if (onScreen.width > 0 && onScreen.height > 0) {
-      final left = math.max(0, (onScreen.left * ratio).floor());
-      final top = math.max(0, (onScreen.top * ratio).floor());
-      final right = math.min(view.width, (onScreen.right * ratio).ceil());
-      final bottom = math.min(view.height, (onScreen.bottom * ratio).ceil());
-      if (right > left && bottom > top) {
-        if ((right - left) * (bottom - top) * 2 > view.width * view.height) {
-          return false;
-        }
-        done = false;
-        final region = Rect.fromLTRB(
-          left.toDouble(),
-          top.toDouble(),
-          right.toDouble(),
-          bottom.toDouble(),
-        );
-        // The region in units of the drawing: what crosses it is painted.
-        final inUnits = Rect.fromLTRB(
-          (left / ratio - view.left) / view.scale,
-          (top / ratio - view.top) / view.scale,
-          (right / ratio - view.left) / view.scale,
-          (bottom / ratio - view.top) / view.scale,
-        );
-        final paperRgb = _paperRgb!;
-        final background = _background;
-        // The part painted afresh in an image of the whole area, as the
-        // whole image is made — the engine smooths an edge by where it lies
-        // in what it paints, and a clip or a smaller image would smooth it
-        // another way — with only the base and the elements that cross the
-        // part; then laid, pixel for pixel, into the image that was.
-        ui.Image renewed(
-          ui.Image old,
-          int width,
-          int height,
-          Rect part,
-          void Function(Canvas canvas) paintPart,
-        ) {
-          final fresh = rasterizeSheet(width, height, paintPart);
-          try {
-            return rasterizeSheet(width, height, (canvas) {
-              copySheetImage(canvas, old);
-              canvas.drawImageRect(
-                fresh,
-                part,
-                part,
-                Paint()
-                  ..blendMode = BlendMode.src
-                  ..filterQuality = FilterQuality.none,
-              );
-            });
-          } finally {
-            fresh.dispose();
-          }
-        }
+    if (onScreen.width <= 0 || onScreen.height <= 0) return null;
+    final left = math.max(0, (onScreen.left * ratio).floor());
+    final top = math.max(0, (onScreen.top * ratio).floor());
+    final right = math.min(view.width, (onScreen.right * ratio).ceil());
+    final bottom = math.min(view.height, (onScreen.bottom * ratio).ceil());
+    if (right <= left || bottom <= top) return null;
+    return Rect.fromLTRB(
+      left.toDouble(),
+      top.toDouble(),
+      right.toDouble(),
+      bottom.toDouble(),
+    );
+  }
 
-        final under = _under!;
-        _under = renewed(under, view.width, view.height, region, (canvas) {
-          canvas.scale(ratio);
-          paintSheetBase(
-            canvas,
-            view.size,
-            viewport,
-            paperRgb: paperRgb,
-            background: background,
+  // [region], in pixels of the images, in units of the drawing.
+  static Rect _unitsOf(_View view, Rect region) {
+    final ratio = view.pixelRatio;
+    return Rect.fromLTRB(
+      (region.left / ratio - view.left) / view.scale,
+      (region.top / ratio - view.top) / view.scale,
+      (region.right / ratio - view.left) / view.scale,
+      (region.bottom / ratio - view.top) / view.scale,
+    );
+  }
+
+  // Paints again what lies in [dirty], in units of the drawing, where the
+  // eraser passed: an image of that part alone, laid over the image under.
+  // A pass of the eraser is small and comes at every sample of the
+  // pointer: it costs what lies under it, not the whole area twice as
+  // [_repaintRegion] does to give the very pixels of the whole image. A
+  // smoothed edge may differ a little from it until the eraser is lifted
+  // ([rested]).
+  bool _repaintRubbed(_View view, DocumentViewport viewport, Rect dirty) {
+    final ratio = view.pixelRatio;
+    // The edge of what is erased is smoothed over the next pixel.
+    final margin = 2 / (ratio * view.scale);
+    final region = _pixelsOf(view, dirty.inflate(margin));
+    if (region == null) return true;
+    final inUnits = _unitsOf(view, region);
+    _rough = _rough?.expandToInclude(inUnits) ?? inUnits;
+    _rested = false;
+    final part = rasterizeSheet(region.width.toInt(), region.height.toInt(), (
+      canvas,
+    ) {
+      canvas.translate(-region.left, -region.top);
+      canvas.scale(ratio);
+      paintSheetBase(
+        canvas,
+        view.size,
+        viewport,
+        paperRgb: _paperRgb!,
+        background: _background,
+      );
+      // What holes are taken out of is painted apart, as large as the
+      // element: no larger than this part.
+      canvas.clipRect(inUnits, doAntiAlias: false);
+      for (final element in _underElements) {
+        if (element.mayPaintIn(inUnits)) element.paint(canvas);
+      }
+      canvas
+        ..restore()
+        ..restore();
+    });
+    _patches.add((part, region.left.toInt(), region.top.toInt()));
+    // At the edge of the sheet the image under is not opaque: what lies
+    // there takes its place, rather than lie over it.
+    final sheet = view.sheet;
+    final within =
+        region.left >= sheet.left * ratio &&
+        region.top >= sheet.top * ratio &&
+        region.right <= sheet.right * ratio &&
+        region.bottom <= sheet.bottom * ratio;
+    if (!within || _patches.length >= _mostPatches) _layPatches();
+    debugRegions++;
+    return true;
+  }
+
+  // Paints again the part of the images where [dirty], in units of the
+  // drawing, lies: on whole pixels, the base of the sheet and the elements
+  // that cross it, as the whole images would be made. False when that part
+  // is more than half of the area: the images are then made again whole.
+  bool _repaintRegion(_View view, DocumentViewport viewport, Rect dirty) {
+    final ratio = view.pixelRatio;
+    final region = _pixelsOf(view, dirty);
+    if (region == null) return true;
+    if (region.width * region.height * 2 > view.width * view.height) {
+      return false;
+    }
+    // The region in units of the drawing: what crosses it is painted.
+    final inUnits = _unitsOf(view, region);
+    final paperRgb = _paperRgb!;
+    final background = _background;
+    // The part painted afresh in an image of the whole area, as the
+    // whole image is made — the engine smooths an edge by where it lies
+    // in what it paints, and a clip or a smaller image would smooth it
+    // another way — with only the base and the elements that cross the
+    // part; then laid, pixel for pixel, into the image that was.
+    ui.Image renewed(
+      ui.Image old,
+      int width,
+      int height,
+      Rect part,
+      void Function(Canvas canvas) paintPart,
+    ) {
+      final fresh = rasterizeSheet(width, height, paintPart);
+      try {
+        return rasterizeSheet(width, height, (canvas) {
+          copySheetImage(canvas, old);
+          canvas.drawImageRect(
+            fresh,
+            part,
+            part,
+            Paint()
+              ..blendMode = BlendMode.src
+              ..filterQuality = FilterQuality.none,
           );
-          for (final element in _underElements) {
-            if (element.paintBounds.overlaps(inUnits)) element.paint(canvas);
+        });
+      } finally {
+        fresh.dispose();
+      }
+    }
+
+    final under = _under!;
+    _under = renewed(under, view.width, view.height, region, (canvas) {
+      canvas.scale(ratio);
+      paintSheetBase(
+        canvas,
+        view.size,
+        viewport,
+        paperRgb: paperRgb,
+        background: background,
+      );
+      for (final element in _underElements) {
+        if (element.mayPaintIn(inUnits)) element.paint(canvas);
+      }
+      canvas
+        ..restore()
+        ..restore();
+    });
+    under.dispose();
+    final over = _over;
+    if (over != null) {
+      final shift = Offset(-_overLeft.toDouble(), -_overTop.toDouble());
+      final part = region
+          .shift(shift)
+          .intersect(
+            Rect.fromLTWH(0, 0, over.width.toDouble(), over.height.toDouble()),
+          );
+      if (part.width > 0 && part.height > 0) {
+        _over = renewed(over, over.width, over.height, part, (canvas) {
+          canvas.translate(shift.dx, shift.dy);
+          canvas.scale(ratio);
+          enterSheetUnits(canvas, view.size, viewport);
+          for (final element in _overElements) {
+            if (element.mayPaintIn(inUnits)) {
+              element.paint(canvas);
+            }
           }
           canvas
             ..restore()
             ..restore();
         });
-        under.dispose();
-        final over = _over;
-        if (over != null) {
-          final shift = Offset(-_overLeft.toDouble(), -_overTop.toDouble());
-          final part = region
-              .shift(shift)
-              .intersect(
-                Rect.fromLTWH(
-                  0,
-                  0,
-                  over.width.toDouble(),
-                  over.height.toDouble(),
-                ),
-              );
-          if (part.width > 0 && part.height > 0) {
-            _over = renewed(over, over.width, over.height, part, (canvas) {
-              canvas.translate(shift.dx, shift.dy);
-              canvas.scale(ratio);
-              enterSheetUnits(canvas, view.size, viewport);
-              for (final element in _overElements) {
-                if (element.paintBounds.overlaps(inUnits)) {
-                  element.paint(canvas);
-                }
-              }
-              canvas
-                ..restore()
-                ..restore();
-            });
-            over.dispose();
-          }
-        }
+        over.dispose();
       }
     }
-    if (!done) debugRegions++;
+    debugRegions++;
     return true;
   }
 

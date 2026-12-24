@@ -1122,7 +1122,8 @@ class _GaletPortraitState extends State<GaletPortrait>
 const portraitHatPlace = Rect.fromLTWH(-23.716, -4.44, 114.108, 114.108);
 
 class _PicturePainter extends CustomPainter {
-  const _PicturePainter(this.picture, {this.place, this.ratio = 1});
+  _PicturePainter(this.picture, {this.place, this.ratio = 1})
+    : super(repaint: BakedPictures.arrivals);
   final VectorPicture picture;
 
   /// Where the picture lies on a grid of 64 units; the whole box if null.

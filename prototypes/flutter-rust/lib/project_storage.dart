@@ -56,12 +56,30 @@ class ProjectStorage {
     }
   });
 
+  /// False only when no recovery file exists: anything else, a file that
+  /// cannot be reached too, is for [readPreparedRecovery] to tell.
+  Future<bool> mayHoldRecovery() => _enqueue(() async {
+    try {
+      await _recoveryFile.length();
+      return true;
+    } on FileSystemException catch (error) {
+      return !_isMissing(error);
+    }
+  });
+
+  /// Lets go what an interrupted write left in this folder long ago, as
+  /// [readPreparedRecovery] does first.
+  Future<void> tidy() => _enqueue(_sweepAbandoned);
+
   /// The whole read/prepare stays in the existing queue. No clear or write can
   /// overtake it; only a missing recovery file means absence. What an
   /// interrupted write left in this folder long ago goes first.
   Future<PreparedProject?> readPreparedRecovery() => _enqueue(() async {
     await _sweepAbandoned();
     try {
+      // Most starts find none: that is known before a worker is started to
+      // read it.
+      await _recoveryFile.length();
       return await RustDocument.loadProjectFile(_recoveryFile.path);
     } on FileSystemException catch (error) {
       if (_isMissing(error)) return null;

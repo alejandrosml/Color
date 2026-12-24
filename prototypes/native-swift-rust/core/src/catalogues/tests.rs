@@ -180,6 +180,21 @@ fn packed_catalogue(raw: &[u8]) -> Vec<u8> {
     bytes
 }
 
+/// `univers.txt` as such a core carries it: the heads, then what follows
+/// the head of each universe, each part packed after its packed length.
+#[cfg(feature = "deflate")]
+fn packed_universes(text: &str) -> Vec<u8> {
+    let mut parts = vec![heads_of(text).unwrap()];
+    parts.extend(universes_in(text).map(|universe| universe[head_of(universe).len()..].to_owned()));
+    let mut bytes = Vec::new();
+    for part in parts {
+        let packed = packed_catalogue(part.as_bytes());
+        bytes.extend_from_slice(&(packed.len() as u32).to_le_bytes());
+        bytes.extend_from_slice(&packed);
+    }
+    bytes
+}
+
 /// `univers.txt`, the text that is read and reviewed, and `pages.bin`,
 /// whatever this core carries.
 const UNIVERSES_TEXT: &str = include_str!("univers.txt");
@@ -204,7 +219,7 @@ fn the_catalogues_are_those_that_the_files_make() {
         {
             std::fs::write(
                 "src/catalogues/univers.txt.packed",
-                packed_catalogue(universes.as_bytes()),
+                packed_universes(&universes),
             )
             .unwrap();
             std::fs::write(
@@ -275,33 +290,36 @@ fn the_universes_are_the_text_to_the_byte() {
         served.push_str(&universe);
     }
     assert!(served == UNIVERSES_TEXT);
-    let read = universes().expect("the universes are read");
-    assert!(read.text == UNIVERSES_TEXT);
-    assert_eq!(read.starts, starts);
-    // Asked again, the same universes, and the same ones: read once.
-    assert!(std::ptr::eq(read, universes().unwrap()));
+    let read = universe_heads().expect("the heads are read");
+    assert!(Some(&read.text) == heads_of(UNIVERSES_TEXT).as_ref());
+    assert_eq!(read.starts.len(), starts.len());
+    // Asked again, the same heads, and the same ones: read once.
+    assert!(std::ptr::eq(read, universe_heads().unwrap()));
     // Beyond the last one, nothing, whatever the number.
     for index in [starts.len() as u32, starts.len() as u32 + 1, u32::MAX] {
         assert!(universe_text(index).is_none());
     }
 }
 
-/// `univers.txt.packed` is `univers.txt`: unpacked, the same bytes; and packing
-/// the text today gives the file, so that writing the catalogues again
-/// changes nothing that did not change.
+/// `univers.txt.packed` is `univers.txt`: packing the text today gives the
+/// file, so that writing the catalogues again changes nothing that did not
+/// change; what it gives back is held to the text by the test above.
 #[cfg(feature = "deflate")]
 #[test]
 fn the_packed_universes_are_the_text() {
     let again = WRITTEN_AGAIN;
-    let raw = unpacked(PACKED_UNIVERSES).expect("univers.txt.packed unpacks");
     assert!(
-        raw == UNIVERSES_TEXT.as_bytes(),
-        "univers.txt.packed is not univers.txt: {again}"
-    );
-    assert!(
-        packed_catalogue(UNIVERSES_TEXT.as_bytes()) == PACKED_UNIVERSES,
+        packed_universes(UNIVERSES_TEXT) == PACKED_UNIVERSES,
         "univers.txt.packed is not univers.txt as it is packed today: {again}"
     );
+    // The heads alone are what Color unpacks when it starts.
+    let heads = packed_universe_part(0).expect("the heads come first");
+    assert!(unpacked(heads).unwrap() == heads_of(UNIVERSES_TEXT).unwrap().as_bytes());
+    assert!(heads.len() * 20 < PACKED_UNIVERSES.len());
+    let count = ep_universe_count() as usize;
+    assert!(packed_universe_part(count).is_some());
+    assert!(packed_universe_part(count + 1).is_none());
+    assert!(packed_universe_part(usize::MAX).is_none());
     assert!(PACKED_UNIVERSES.len() * 3 < UNIVERSES_TEXT.len());
 }
 
