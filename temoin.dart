@@ -1,13 +1,28 @@
-import 'dart:io';
+import 'dart:async';
 import 'package:flutter/widgets.dart';
-
-void trace(String step) => File('${Directory.systemTemp.path}/trace.txt').writeAsStringSync(
-    '${DateTime.now().microsecondsSinceEpoch / 1000000} flutter $step\n', mode: FileMode.append, flush: true);
+import 'mark.dart';
 
 void main() {
-  trace('main');
-  final binding = WidgetsFlutterBinding.ensureInitialized();
-  trace('binding');
-  binding.waitUntilFirstFrameRasterized.then((_) => trace('fin'));
-  runApp(const ColoredBox(color: Color(0xff307eab)));
+  mark('main');
+  WidgetsFlutterBinding.ensureInitialized();
+  mark('binding');
+  watchFrames();
+  runApp(const Temoin());
+}
+class Temoin extends StatefulWidget {
+  const Temoin({super.key});
+  @override
+  State<Temoin> createState() => _TemoinState();
+}
+class _TemoinState extends State<Temoin> {
+  var _n = 0;
+  @override
+  void initState() {
+    super.initState();
+    mark('initState');
+    WidgetsBinding.instance.addPostFrameCallback((_) => ready());
+    Timer.periodic(const Duration(milliseconds: 30), (_) => setState(() => _n++));
+  }
+  @override
+  Widget build(BuildContext context) => ColoredBox(color: Color(0xff307e00 + _n % 200));
 }
