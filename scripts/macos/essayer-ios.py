@@ -146,24 +146,38 @@ def silent_start(journal, udid, label, start):
                 % (label, start, 'en marche' if code == 0 else 'arrêté', name))
 
 
+def said_by(udid, name, seconds):
+    """What the trial wrote in `name`, waited for `seconds` at most, and the
+    folder of Color. The folder is asked for until it is known: a Mac too
+    busy to tell it in two minutes was asked once only, and a trial that went
+    on well was then said to be mute (23 December 2026)."""
+    support = None
+    end = time.monotonic() + seconds
+    while True:
+        if support is None:
+            code, container, _ = output_apart(SIMCTL + ['get_app_container', udid, BUNDLE_ID, 'data'])
+            if code == 0 and container.strip():
+                support = Path(container.strip()) / 'Library' / 'Application Support'
+        said = read_json(support / name) if support else None
+        if said:
+            return said, support
+        if time.monotonic() > end:
+            return None, support
+        time.sleep(2)
+
+
 def after_an_update(journal, udid, label, trial_app, results):
     """Installs the trial build over itself, as an update does: the system
     gives Color a new folder, and the drawing saved before must be found
     there, by a card of Color 1.4.0 (Color 1.4.1)."""
     run(journal, 'simulateur', SIMCTL + ['install', udid, trial_app])
-    code, container, _ = output_apart(SIMCTL + ['get_app_container', udid, BUNDLE_ID, 'data'])
-    if code != 0:
+    before, support = said_by(udid, 'color-essai.json', 60)
+    if support is None:
         raise Failure('Le dossier de Color est introuvable après sa mise à jour.')
-    said = Path(container.strip()) / 'Library' / 'Application Support' / 'color-essai.json'
-    if said.exists():
-        said.unlink()
+    if before:
+        (support / 'color-essai.json').unlink()
     run(journal, 'simulateur', SIMCTL + ['launch', udid, BUNDLE_ID], check=False)
-    again = None
-    for _ in range(300):
-        time.sleep(2)
-        again = read_json(said)
-        if again:
-            break
+    again, _ = said_by(udid, 'color-essai.json', 600)
     (journal.folder / ('essai-mise-a-jour-%s.json' % label)).write_text(
         json.dumps(again, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
     device_log(journal, udid, label, 'mise-a-jour')
@@ -184,26 +198,23 @@ def trial_on(journal, udid, label, trial_app, normal_app):
     output(SIMCTL + ['uninstall', udid, BUNDLE_ID])
     run(journal, 'simulateur', SIMCTL + ['install', udid, trial_app])
     # A start that fails is told by the results and the log, below. The first
-    # one in a new simulator took up to six minutes where the next ones took
-    # twenty seconds (nine starts on the Macs of GitHub, 23 December 2026). One
-    # that has said nothing after eight minutes is started again, once, and it
-    # is told: why it said nothing is not known, and Color itself may be stuck.
+    # one in a new simulator is slow for any application: on the Macs of
+    # GitHub, three processors with hundreds of tasks waiting, an empty
+    # application of Apple's own parts takes 27 seconds before its first line
+    # where it takes 1.5 afterwards, as Color does (measured on 54 new
+    # simulators, 24 December 2026; Color was over after 292 seconds at the
+    # worst). One that has said nothing after eight minutes is started again,
+    # once, and it is told.
     results = done = None
     for start in (1, 2):
         run(journal, 'simulateur', SIMCTL + ['launch', udid, BUNDLE_ID], check=False)
-        code, container, _ = output_apart(SIMCTL + ['get_app_container', udid, BUNDLE_ID, 'data'])
-        support = Path(container.strip()) / 'Library' / 'Application Support'
-        for _ in range(240):
-            time.sleep(2)
-            if code == 0:
-                results = read_json(support / 'color-essai.json')
-            if results:
-                break
+        results, support = said_by(udid, 'color-essai.json', 480)
         if results:
             break
-        done = read_json(support / 'color-essai-etapes.json') if code == 0 else None
+        done = read_json(support / 'color-essai-etapes.json') if support else None
         journal.say('  Essai sans fin (lancement %d) ; étapes finies : %s' % (
-            start, ', '.join(name for name in done if name != 'system') if done else 'aucune'))
+            start, ', '.join(name for name in done if name != 'system') if done
+            else 'aucune' if support else 'inconnues, le simulateur ne dit pas où lire'))
         silent_start(journal, udid, label, start)
         output(SIMCTL + ['terminate', udid, BUNDLE_ID])
     (journal.folder / ('essai-integre-%s.json' % label)).write_text(
