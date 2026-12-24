@@ -267,6 +267,7 @@ final class SheetImages {
   /// alone, that passed inside [rubbed]. Whatever the length of the traits
   /// it touches, only what lies there is then painted again (Color 1.5).
   void changed({Rect? rubbed}) {
+    _rested = false;
     if (rubbed == null) {
       _changedOtherwise = true;
       _rubbed = null;
@@ -275,14 +276,15 @@ final class SheetImages {
     }
   }
 
-  // Where the passes of the eraser were laid since the images were last
-  // exact, in units of the drawing: there a smoothed edge may differ a
-  // little from the sheet painted whole.
+  // Where the elements that the eraser touched paint, in units of the
+  // drawing, since the images were last exact: a smoothed edge may differ
+  // there a little from the sheet painted whole, and a gradient by a level,
+  // an element with holes being painted apart.
   Rect? _rough;
   bool _rested = false;
 
-  /// The eraser was lifted: at the next frame the part of the sheet where it
-  /// passed is painted once more, exactly.
+  /// The eraser was lifted: at the next frame the elements that it touched
+  /// are painted once more, exactly.
   void rested() => _rested = true;
 
   /// Paints every sheet element by element, as without images: what the
@@ -397,6 +399,7 @@ final class SheetImages {
     // Under what is drawn alone: no element lies over it.
     final rubs =
         rubbed != null &&
+        !_rested &&
         change == _Change.local &&
         _view == view &&
         _over == null &&
@@ -421,7 +424,7 @@ final class SheetImages {
           _view == view &&
           (_over != null) == _overElements.isNotEmpty &&
           (rubs
-              ? _repaintRubbed(view, viewport, _dirty!.intersect(rubbed))
+              ? _repaintRubbed(view, viewport, rubbed)
               : _repaintRegion(view, viewport, _dirty!))) {
         // Only the part of the sheet that changed was painted again.
       } else if (change == _Change.none &&
@@ -436,6 +439,7 @@ final class SheetImages {
       final rough = _rough;
       if (settles && rough != null) {
         _rough = null;
+        _rested = false;
         if (!_repaintRegion(view, viewport, rough)) _bake(view, viewport);
       }
       drawSheetImage(canvas, _under!, pixelRatio);
@@ -608,22 +612,24 @@ final class SheetImages {
     );
   }
 
-  // Paints again what lies in [dirty], in units of the drawing, where the
+  // Paints again what lies in [rubbed], in units of the drawing, where the
   // eraser passed: an image of that part alone, laid over the image under.
   // A pass of the eraser is small and comes at every sample of the
   // pointer: it costs what lies under it, not the whole area twice as
   // [_repaintRegion] does to give the very pixels of the whole image. A
   // smoothed edge may differ a little from it until the eraser is lifted
   // ([rested]).
-  bool _repaintRubbed(_View view, DocumentViewport viewport, Rect dirty) {
+  bool _repaintRubbed(_View view, DocumentViewport viewport, Rect rubbed) {
+    final touched = _dirty!;
+    final dirty = touched.intersect(rubbed);
     final ratio = view.pixelRatio;
     // The edge of what is erased is smoothed over the next pixel.
     final margin = 2 / (ratio * view.scale);
     final region = _pixelsOf(view, dirty.inflate(margin));
     if (region == null) return true;
     final inUnits = _unitsOf(view, region);
-    _rough = _rough?.expandToInclude(inUnits) ?? inUnits;
-    _rested = false;
+    final painted = touched.expandToInclude(inUnits);
+    _rough = _rough?.expandToInclude(painted) ?? painted;
     final part = rasterizeSheet(region.width.toInt(), region.height.toInt(), (
       canvas,
     ) {
