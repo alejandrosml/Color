@@ -29,26 +29,47 @@ SETTINGS = Path(__file__).resolve().parent / 'outils.json'
 HDIUTIL = '/usr/bin/hdiutil'
 
 
-def _said(command):
+def _said(command, timeout=300):
     try:
         done = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                              universal_newlines=True, timeout=300)
+                              universal_newlines=True, timeout=timeout)
         return done.returncode, done.stdout.strip()
     except (OSError, subprocess.TimeoutExpired) as error:
         return 127, str(error)
 
 
 def _let_go(volume):
+    """Lets the image go; says whether it is closed."""
     # Something may still read there: the image then stays until it is
     # ejected in the Finder, or until the Mac stops. Nothing is forced.
     os.chdir('/')
+    if not volume.is_dir():
+        return True
     for _ in range(6):
         code, _said_so = _said([HDIUTIL, 'detach', str(volume), '-quiet'])
         if code == 0:
-            return
+            return True
         time.sleep(5)
     print('L’image des outils reste ouverte (« %s ») : l’éjecter dans le Finder avant de'
           ' débrancher le disque.' % volume.name)
+    return False
+
+
+def give_room_back(settings=SETTINGS):
+    """An image grows with what is written there, and keeps its size when
+    files go: once closed, it is made as small as what it holds. Says what
+    happened in a sentence, or None when the tools are in no image."""
+    if not Path(settings).is_file():
+        return None
+    said = json.loads(Path(settings).read_text(encoding='utf-8'))
+    if not said.get('image') or not Path(said['image']).exists():
+        return None
+    if not _let_go(Path(*Path(said['dossier']).parts[:3])):
+        return 'L’image des outils est encore utilisée : elle sera resserrée une autre fois.'
+    code, text = _said([HDIUTIL, 'compact', said['image'], '-batteryallowed'], timeout=3600)
+    if code != 0:
+        return 'L’image des outils n’a pas été resserrée : ' + text[-300:]
+    return 'L’image des outils est resserrée à ce qu’elle contient.'
 
 
 def local_build(settings=SETTINGS):
