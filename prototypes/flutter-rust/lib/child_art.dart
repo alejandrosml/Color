@@ -144,7 +144,8 @@ class ShapeMarkColours {
 }
 
 class _EduArtPainter extends CustomPainter {
-  const _EduArtPainter(this.art, [this.pixelRatio = 1]);
+  _EduArtPainter(this.art, [this.pixelRatio = 1])
+    : super(repaint: BakedPictures.arrivals);
   final EduArt art;
 
   /// The pixels of the screen per logical pixel: the picture of the core is

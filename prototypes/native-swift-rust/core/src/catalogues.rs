@@ -22,8 +22,10 @@
 //! A core with the `deflate` feature — those of the stores — carries them
 //! packed:
 //!
-//! - `univers.txt.packed` for `univers.txt`, a megabyte brought to a
-//!   quarter, `pages.bin.packed` for `pages.bin`, brought to two fifths,
+//! - `univers.txt.packed` for `univers.txt`, two megabytes brought to a
+//!   quarter, the first two lines of every universe apart from the rest of
+//!   each one, so that Color starts without unpacking them all
+//!   (`packed_universe_part`), `pages.bin.packed` for `pages.bin`, brought to two fifths,
 //!   `tampons.txt.packed` for `tampons.txt`, to a third,
 //!   and `interface.txt.packed` for `interface.txt` (Color 1.3: the hands
 //!   of the logo and of the companion made it twice as large), and
@@ -31,8 +33,8 @@
 //!   of the file as four bytes, little-endian, then the file in raw DEFLATE
 //!   (RFC 1951).
 //!
-//! That core unpacks each one once, at the first demand, and keeps it; a
-//! core without the feature, which has no dependency, carries the files as
+//! That core unpacks each one once, at the first demand, and keeps it — the
+//! universes, one at a time, are not kept; a core without the feature, which has no dependency, carries the files as
 //! they are. The files that are read and reviewed stay the first four; a
 //! test holds each packed one to its file.
 //!
@@ -43,6 +45,7 @@
 //! COLOR_REGENERATE_CATALOGUES=1 cargo test --offline catalogues
 //! ```
 use super::*;
+use std::borrow::Cow;
 use std::sync::OnceLock;
 
 /// Largest SVG text accepted from a caller.
@@ -92,51 +95,117 @@ fn unpacked(packed: &[u8]) -> Option<Vec<u8>> {
     project_v6::inflate(stream, length, raw).ok()
 }
 
-/// The universes of this core, read once: the text of `univers.txt` and
-/// where each universe begins in it, at its `U` line.
-struct Universes {
-    #[cfg(not(feature = "deflate"))]
-    text: &'static str,
-    #[cfg(feature = "deflate")]
+/// The heads of the universes — their first two lines, one universe after
+/// the other — and where each one begins, at its `U` line. All that Color
+/// reads of them when it starts: a core with the `deflate` feature unpacks
+/// the heads alone (Color 1.5), sixty kilobytes instead of two megabytes.
+struct Heads {
     text: String,
     starts: Vec<usize>,
 }
 
-/// The universes, read at the first demand and kept for the life of the
-/// process: a core with the `deflate` feature unpacks their text then.
-/// None only when the memory for them is missing; nothing is kept, and
-/// the next demand tries again.
-fn universes() -> Option<&'static Universes> {
-    static READ: OnceLock<Universes> = OnceLock::new();
-    if let Some(universes) = READ.get() {
-        return Some(universes);
-    }
-    #[cfg(not(feature = "deflate"))]
-    let text = UNIVERSES;
-    #[cfg(feature = "deflate")]
-    let text = String::from_utf8(unpacked(PACKED_UNIVERSES)?).ok()?;
-    let mut starts = Vec::new();
-    for (at, _) in text.match_indices("U ") {
-        if at == 0 || text.as_bytes()[at - 1] == b'\n' {
-            starts.try_reserve(1).ok()?;
-            starts.push(at);
+impl Heads {
+    fn read(text: String) -> Option<Heads> {
+        let mut starts = Vec::new();
+        for (at, _) in text.match_indices("U ") {
+            if at == 0 || text.as_bytes()[at - 1] == b'\n' {
+                starts.try_reserve(1).ok()?;
+                starts.push(at);
+            }
         }
+        Some(Heads { text, starts })
     }
+
+    #[cfg(feature = "deflate")]
+    fn of(&self, index: usize) -> Option<&str> {
+        let start = *self.starts.get(index)?;
+        let end = self.starts.get(index + 1).copied();
+        self.text.get(start..end.unwrap_or(self.text.len()))
+    }
+}
+
+/// The part number `part` of `univers.txt.packed`: first the heads, then
+/// what follows the head of each universe, in their order. Each part is
+/// packed alone, after its length as four bytes, little-endian.
+#[cfg(feature = "deflate")]
+fn packed_universe_part(part: usize) -> Option<&'static [u8]> {
+    let mut rest = PACKED_UNIVERSES;
+    let mut skipped = 0;
+    loop {
+        let (length, after) = rest.split_first_chunk::<4>()?;
+        let length = u32::from_le_bytes(*length) as usize;
+        if skipped == part {
+            return after.get(..length);
+        }
+        rest = after.get(length..)?;
+        skipped += 1;
+    }
+}
+
+/// The heads, read at the first demand and kept for the life of the
+/// process. None only when the memory for them is missing; nothing is
+/// kept, and the next demand tries again.
+fn universe_heads() -> Option<&'static Heads> {
+    static READ: OnceLock<Heads> = OnceLock::new();
+    if let Some(heads) = READ.get() {
+        return Some(heads);
+    }
+    #[cfg(feature = "deflate")]
+    let text = String::from_utf8(unpacked(packed_universe_part(0)?)?).ok()?;
+    #[cfg(not(feature = "deflate"))]
+    let text = heads_of(UNIVERSES)?;
+    let heads = Heads::read(text)?;
     // Two threads that ask first at the same moment both read; what one of
     // them read is kept, the other released.
-    Some(READ.get_or_init(|| Universes { text, starts }))
+    Some(READ.get_or_init(|| heads))
+}
+
+/// The heads of the universes of `text`, one after the other.
+#[cfg(any(test, not(feature = "deflate")))]
+fn heads_of(text: &str) -> Option<String> {
+    let mut heads = String::new();
+    for universe in universes_in(text) {
+        let head = head_of(universe);
+        heads.try_reserve(head.len()).ok()?;
+        heads.push_str(head);
+    }
+    Some(heads)
+}
+
+/// The universes of `text`, each from its `U` line to the line before the
+/// next one.
+#[cfg(any(test, not(feature = "deflate")))]
+fn universes_in(text: &str) -> impl Iterator<Item = &str> {
+    let mut rest = text;
+    std::iter::from_fn(move || {
+        if rest.is_empty() {
+            return None;
+        }
+        let end = rest.find("\nU ").map_or(rest.len(), |at| at + 1);
+        let (universe, after) = rest.split_at(end);
+        rest = after;
+        Some(universe)
+    })
 }
 
 /// The text of universe `index` in `univers.txt`: from its `U` line to the
-/// line before the next one.
-fn universe_text(index: u32) -> Option<&'static str> {
-    let universes = universes()?;
-    let start = *universes.starts.get(index as usize)?;
-    let end = match universes.starts.get(index as usize + 1) {
-        Some(&next) => next,
-        None => universes.text.len(),
-    };
-    universes.text.get(start..end)
+/// line before the next one. Read at each demand, and not kept: the
+/// interface asks for the universe that it wears or shows, once.
+fn universe_text(index: u32) -> Option<Cow<'static, str>> {
+    #[cfg(not(feature = "deflate"))]
+    {
+        universes_in(UNIVERSES).nth(index as usize).map(Cow::from)
+    }
+    #[cfg(feature = "deflate")]
+    {
+        let head = universe_heads()?.of(index as usize)?;
+        let body = unpacked(packed_universe_part((index as usize).checked_add(1)?)?)?;
+        let mut text = Vec::new();
+        text.try_reserve_exact(head.len() + body.len()).ok()?;
+        text.extend_from_slice(head.as_bytes());
+        text.extend_from_slice(&body);
+        String::from_utf8(text).ok().map(Cow::from)
+    }
 }
 
 /// The text of `interface.txt`. A core with the `deflate` feature unpacks
@@ -292,7 +361,7 @@ pub unsafe extern "C" fn ep_picture_from_svg(svg: *const u8, len: usize) -> *mut
 /// memory to read them is missing.
 #[no_mangle]
 pub extern "C" fn ep_universe_count() -> u32 {
-    universes().map_or(0, |universes| universes.starts.len() as u32)
+    universe_heads().map_or(0, |heads| heads.starts.len() as u32)
 }
 
 /// Returns universe `index` as owned, NUL-terminated ASCII text, or NULL for
@@ -311,7 +380,7 @@ pub extern "C" fn ep_universe_count() -> u32 {
 /// not. Release with ep_string_free only.
 #[no_mangle]
 pub extern "C" fn ep_universe(index: u32) -> *mut c_char {
-    universe_text(index).map_or(ptr::null_mut(), owned_text)
+    universe_text(index).map_or(ptr::null_mut(), |text| owned_text(&text))
 }
 
 /// Returns the first two lines of every universe, its `U` line and its `M`
@@ -322,25 +391,12 @@ pub extern "C" fn ep_universe(index: u32) -> *mut c_char {
 /// ep_universe, once it is worn or shown. Release with ep_string_free only.
 #[no_mangle]
 pub extern "C" fn ep_universe_heads() -> *mut c_char {
-    let Some(universes) = universes() else {
-        return ptr::null_mut();
-    };
-    let mut heads = String::new();
-    for index in 0..universes.starts.len() {
-        let Some(text) = universe_text(index as u32) else {
-            return ptr::null_mut();
-        };
-        let head = head_of(text);
-        if heads.try_reserve(head.len()).is_err() {
-            return ptr::null_mut();
-        }
-        heads.push_str(head);
-    }
-    owned_text(&heads)
+    universe_heads().map_or(ptr::null_mut(), |heads| owned_text(&heads.text))
 }
 
 /// The `U` line and the `M` line that begin the text of a universe, with
 /// their line feeds: all of it, were there no second line.
+#[cfg(any(test, not(feature = "deflate")))]
 fn head_of(text: &str) -> &str {
     let mut lines = text.match_indices('\n').map(|(at, _)| at + 1);
     match (lines.next(), lines.next()) {

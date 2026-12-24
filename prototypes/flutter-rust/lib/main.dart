@@ -17,7 +17,6 @@ import 'view_transform.dart';
 import 'color_palette.dart';
 import 'desktop_menu.dart';
 import 'project_storage.dart';
-import 'recovery_location.dart';
 import 'recovery_scheduler.dart';
 import 'studio_files.dart';
 import 'child_art.dart';
@@ -57,6 +56,7 @@ import 'error_watch.dart';
 import 'help_dialog.dart';
 import 'french.dart';
 import 'gallery_dialog.dart';
+import 'baked_pictures.dart';
 import 'gallery_storage.dart';
 import 'gallery_thumbnail.dart';
 import 'studio_questions.dart';
@@ -93,6 +93,7 @@ import 'drawing_ideas.dart';
 import 'drawing_to_page.dart';
 import 'drawing_to_stamp.dart';
 import 'image_choice.dart';
+import 'studio_start.dart';
 import 'studio_theme.dart';
 import 'symmetry.dart';
 
@@ -117,23 +118,40 @@ part 'studio_windows.dart';
 Future<void> main([List<String> arguments = const []]) async {
   WidgetsFlutterBinding.ensureInitialized();
   watchForErrors();
+  if (Platform.isMacOS) {
+    WidgetsBinding.instance.platformMenuDelegate = PatientMenuDelegate();
+  }
+  // What Color needs before its first image is asked for all at once: the
+  // files of its folder are read together, not one after the other, while
+  // the core is opened (Color 1.5).
+  //
   // A telephone is turned on its side, and the bars of the system give the
   // studio their room.
-  await prepareTouchScreen();
+  final turned = prepareTouchScreen();
   // The builds of trial of the launchers check the device first; a build
   // for the stores has nothing of it.
   if (deviceSelfTest) await runDeviceSelfTest();
+  final (opening, colours, childStamps, starting) = (
+    StudioOptionsStore.open(),
+    KeptColours.open(),
+    OwnStamps.open(),
+    StudioStart.open(const StudioFiles()),
+  );
+  final universes = UniverseCatalog.instance;
   // The options are read before the first frame: a studio set for a small
   // child never shows the whole interface first.
-  final options = await StudioOptionsStore.open();
+  final options = await opening;
   // And in the language they ask for, from the first frame.
   appLanguage.value = languageOf(options.value.language);
   // And in the universe they name: the first frame wears its colours.
-  final universe = UniverseCatalog.instance.named(options.value.universe);
+  final universe = universes.named(options.value.universe);
   studioLook.value = universe.look;
   wornUniverse = universe;
-  final kept = await KeptColours.open();
-  final stamps = await OwnStamps.open();
+  final kept = await colours;
+  final stamps = await childStamps;
+  final start = await starting;
+  await turned;
+  BakedPictures.letStudioComeFirst();
   runApp(
     EduPaintApp(
       options: options,
@@ -141,6 +159,7 @@ Future<void> main([List<String> arguments = const []]) async {
       voice: SystemVoice(),
       keptColours: kept,
       ownStamps: stamps,
+      start: start,
       openRequests: () => systemOpenRequests(arguments),
     ),
   );
@@ -169,6 +188,7 @@ class EduPaintApp extends StatelessWidget {
     this.countrySigns = readCountrySigns,
     this.keptColours,
     this.ownStamps,
+    this.start,
     this.clock,
     this.openRequests = systemOpenRequests,
   });
@@ -194,6 +214,11 @@ class EduPaintApp extends StatelessWidget {
   /// The stamps that the child made (« Mes tampons », Color 1.5); without
   /// them, those it makes last as long as the studio.
   final OwnStamps? ownStamps;
+
+  /// Where the studio keeps its drawings, when main() found it before the
+  /// first image and no drawing waits there to be taken up again; else the
+  /// studio looks for itself, once it is shown.
+  final StudioStart? start;
 
   /// What « Imprimer » asks: by default the print panel of the system.
   final StudioPrinter printer;
@@ -271,6 +296,7 @@ class EduPaintApp extends StatelessWidget {
       openRequests: openRequests,
       keptColours: keptColours,
       ownStamps: ownStamps,
+      start: start,
       clock: clock,
     ),
   );
@@ -288,6 +314,7 @@ class DrawingStudio extends StatefulWidget {
     this.countrySigns = readCountrySigns,
     this.keptColours,
     this.ownStamps,
+    this.start,
     this.clock,
     this.openRequests = systemOpenRequests,
   });
@@ -307,6 +334,7 @@ class DrawingStudio extends StatefulWidget {
   final Future<CountrySigns> Function() countrySigns;
   final KeptColours? keptColours;
   final OwnStamps? ownStamps;
+  final StudioStart? start;
   @override
   State<DrawingStudio> createState() => _DrawingStudioState();
 }

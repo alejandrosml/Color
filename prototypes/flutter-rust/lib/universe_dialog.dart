@@ -4,6 +4,8 @@
 // Under each universe that has a decor, the button « Regarder » shows that
 // decor on the whole screen (decor_gaze.dart), unless an adult took the
 // button away.
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'baked_pictures.dart';
@@ -197,7 +199,11 @@ class _UniverseCard extends StatelessWidget {
                     children: [
                       Positioned.fill(
                         child: CustomPaint(
-                          painter: _CornerPainter(universe, decorTime(now)),
+                          painter: _CornerPainter(
+                            universe,
+                            decorTime(now),
+                            pixelRatioOf(context),
+                          ),
                         ),
                       ),
                       Positioned(
@@ -351,11 +357,18 @@ class _PicturePainter extends CustomPainter {
 
 // The left corner of the decor of a universe, as tall as the card; the
 // backdrop of its look for a universe without a decor. Still: nothing
-// moves where the child chooses.
+// moves where the child chooses. Each decor is read and painted once, into
+// an image, one after the other (Color 1.5): the panel does not wait for
+// them all, and shows the colour of the wall until then.
 class _CornerPainter extends CustomPainter {
-  const _CornerPainter(this.universe, this.time);
+  _CornerPainter(this.universe, this.time, double pixelRatio)
+    : pixelRatio = math.min(pixelRatio, 2),
+      super(repaint: BakedPictures.arrivals);
   final Universe universe;
   final DateTime time;
+
+  /// Two pixels a unit at most: ten decors share the room of the images.
+  final double pixelRatio;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -367,6 +380,18 @@ class _CornerPainter extends CustomPainter {
       );
       return;
     }
+    BakedPictures.paint(
+      canvas,
+      (universe, DayMoment.at(time), time.hour, time.minute),
+      Offset.zero & size,
+      pixelRatio,
+      (canvas, size) => _paintCorner(canvas, size, decor),
+      meanwhile: (canvas, bounds) =>
+          canvas.drawRect(bounds, Paint()..color = decor.top),
+    );
+  }
+
+  void _paintCorner(Canvas canvas, Size size, Decor decor) {
     // A frame as wide as the decor at the height of the card: its left
     // part is what the card shows.
     final frame = Size(
@@ -402,5 +427,7 @@ class _CornerPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_CornerPainter old) =>
-      old.universe != universe || DayMoment.at(old.time) != DayMoment.at(time);
+      old.universe != universe ||
+      old.pixelRatio != pixelRatio ||
+      DayMoment.at(old.time) != DayMoment.at(time);
 }

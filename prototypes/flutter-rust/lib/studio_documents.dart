@@ -71,23 +71,38 @@ abstract class _StudioDocuments extends State<DrawingStudio> {
 
   // --- The files -----------------------------------------------------------
 
+  // Nothing to take up again, as main() found before the first image: the
+  // studio is ready at once (studio_start.dart).
+  void _startReady(StudioStart start) {
+    _storage = start.storage;
+    _gallery = start.gallery;
+    _busy = false;
+    _status = () => tr('Nouvelle feuille · récupération locale prête.');
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _listenToSystem();
+      unawaited(start.storage.tidy());
+    });
+  }
+
+  // What waits for the studio to be ready.
+  void _listenToSystem() {
+    if (_gallery?.own != null) {
+      _adoptTimer = Timer(_adoptAfter, () => unawaited(_adoptDrawings()));
+    }
+    // What the system asked to open meanwhile comes after the question
+    // of the recovery copy, never in its place.
+    _requests = widget.openRequests().listen(_openWhenFree);
+  }
+
   Future<void> _initializeRecovery() async {
     if (_document == null) return;
     try {
       _gallery = widget.gallery;
       if (widget.recoveryStorage == null) {
         final support = (await applicationSupportFolder()).path;
-        _storage = ProjectStorage(
-          recoveryDirectory: Directory(
-            recoveryDirectoryPath(support, windows: Platform.isWindows),
-          ),
-        );
-        _gallery ??= GalleryStorage(
-          directory: Directory(
-            galleryDirectoryPath(support, windows: Platform.isWindows),
-          ),
-          ownDrawings: await _ownDrawings(),
-        );
+        _storage = StudioStart.recoveryIn(support);
+        _gallery ??= await StudioStart.galleryIn(support, widget.files);
       } else {
         _storage = widget.recoveryStorage;
       }
@@ -169,23 +184,8 @@ abstract class _StudioDocuments extends State<DrawingStudio> {
         setState(() {
           _busy = false;
         });
-        if (_gallery?.own != null) {
-          _adoptTimer = Timer(_adoptAfter, () => unawaited(_adoptDrawings()));
-        }
-        // What the system asked to open meanwhile comes after the question
-        // of the recovery copy, never in its place.
-        _requests = widget.openRequests().listen(_openWhenFree);
+        _listenToSystem();
       }
-    }
-  }
-
-  // Null where there is no such folder, or none for the moment: the album
-  // is then what it is on a computer.
-  Future<Directory?> _ownDrawings() async {
-    try {
-      return await widget.files.ownDrawingsHere();
-    } catch (_) {
-      return null;
     }
   }
 

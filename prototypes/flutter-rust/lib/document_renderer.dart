@@ -501,6 +501,34 @@ final class RenderedElement {
   /// sheet_images.dart).
   Rect get paintBounds => _holedBounds;
 
+  /// Whether the element may paint inside [area], in units of the drawing: a
+  /// trait that goes round it does not, though its box holds it (Color 1.5).
+  /// Never false for an element that paints there.
+  bool mayPaintIn(Rect area) {
+    if (!paintBounds.overlaps(area)) return false;
+    if (data.kind != VectorKind.stroke || _transform != null) return true;
+    final c = data.coordinates;
+    if (c.length < 4) return true;
+    // The paint of a trait keeps to a distance of the straight lines that
+    // join its points.
+    final near = area.inflate(_paintReach(data));
+    var x = c[0];
+    var y = c[1];
+    for (var i = 2; i < c.length; i += 2) {
+      final nextX = c[i];
+      final nextY = c[i + 1];
+      if (math.max(x, nextX) >= near.left &&
+          math.min(x, nextX) <= near.right &&
+          math.max(y, nextY) >= near.top &&
+          math.min(y, nextY) <= near.bottom) {
+        return true;
+      }
+      x = nextX;
+      y = nextY;
+    }
+    return false;
+  }
+
   /// Where the element may paint, as the sheet shows it: the layer that
   /// its holes are taken out of. Its box, grown by how far its paint goes
   /// past its points, then turned.

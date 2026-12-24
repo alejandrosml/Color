@@ -54,6 +54,7 @@ abstract class _StudioCore extends _StudioDocuments
 
   @override
   void _leaveSheet() {
+    _sheetImages.changed();
     _view = null;
     _panning = false;
     _spaceHeld = false;
@@ -237,13 +238,25 @@ abstract class _StudioCore extends _StudioDocuments
       onPause: _keepWhenHidden,
     );
     WidgetsBinding.instance.addObserver(this);
+    BakedPictures.waiting.addListener(_paintSheetAgain);
     installNativeExitHandler(
       () => _requestExit(finalNativeDecision: true),
       onSessionEnd: _keepForNextStart,
     );
     unawaited(installNativeDiagnostics());
-    WidgetsBinding.instance.addPostFrameCallback((_) => _initializeRecovery());
+    final start = widget.start;
+    if (start != null && _document != null) {
+      _startReady(start);
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _initializeRecovery(),
+      );
+    }
   }
+
+  // The studio is shown: the image of the sheet is made now, so that the
+  // first trait of the child does not wait for it.
+  void _paintSheetAgain() => _canvasRepaint.value++;
 
   /// The device changed its languages while Color runs: with « Celle de
   /// l'appareil », Color speaks the new one at once, without a restart.
@@ -280,6 +293,7 @@ abstract class _StudioCore extends _StudioDocuments
     clearNativeDiagnostics();
     _lifecycle.dispose();
     WidgetsBinding.instance.removeObserver(this);
+    BakedPictures.waiting.removeListener(_paintSheetAgain);
     _focus.dispose();
     _canvasRepaint.dispose();
     _sheetImages.dispose();
@@ -342,7 +356,11 @@ abstract class _StudioCore extends _StudioDocuments
     if (_options.sounds) widget.sounds.play(sound);
   }
 
-  void _refreshAfterMutation({_HistoryChange change = _HistoryChange.edit}) {
+  void _refreshAfterMutation({
+    _HistoryChange change = _HistoryChange.edit,
+    Rect? rubbed,
+  }) {
+    _sheetImages.changed(rubbed: rubbed);
     // Keep monotonic work invalidation independent from the reversible save point.
     _documentRevision++;
     _changedUnderThePot();
