@@ -494,6 +494,83 @@ index b2000a1..ac21519 100644
    /// A recovery copy that does not read (Color 1.4.1): what is intact of it
    /// is offered, as for a damaged drawing, and the file goes aside. Until
    /// then it stayed in the way: the same message at each start, and no
+diff --git a/prototypes/flutter-rust/lib/studio_start.dart b/prototypes/flutter-rust/lib/studio_start.dart
+new file mode 100644
+index 0000000..f259ad3
+--- /dev/null
++++ b/prototypes/flutter-rust/lib/studio_start.dart
+@@ -0,0 +1,71 @@
++// SPDX-License-Identifier: MIT
++// Where the studio keeps its drawings, found before its first image (Color
++// 1.5): the folder of the recovery copy and « Mes dessins ». Most starts have
++// no drawing to take up again. Known beforehand, the studio is ready in its
++// first image; found out afterwards, that image showed every button greyed,
++// and everything was painted again a moment later.
++import 'dart:async';
++import 'dart:io';
++
++import 'app_folders.dart';
++import 'gallery_storage.dart';
++import 'project_storage.dart';
++import 'recovery_location.dart';
++import 'small_file.dart';
++import 'studio_files.dart';
++
++final class StudioStart {
++  const StudioStart({required this.storage, required this.gallery});
++
++  /// Holds no recovery copy: there is nothing to ask.
++  final ProjectStorage storage;
++  final GalleryStorage gallery;
++
++  /// Null when a drawing may wait to be taken up again, when a folder cannot
++  /// be reached, or when the disk takes too long: the studio then looks for
++  /// itself, once it is shown, and asks or says what is wrong.
++  static Future<StudioStart?> open(StudioFiles files) =>
++      _open(files).timeout(SmallFile.patience, onTimeout: () => null);
++
++  static Future<StudioStart?> _open(StudioFiles files) async {
++    try {
++      final support = (await applicationSupportFolder()).path;
++      final storage = recoveryIn(support);
++      if (await storage.mayHoldRecovery()) return null;
++      return StudioStart(
++        storage: storage,
++        gallery: await galleryIn(support, files),
++      );
++    } catch (_) {
++      return null;
++    }
++  }
++
++  /// The recovery copy of the studio whose own folder is [support].
++  static ProjectStorage recoveryIn(String support) => ProjectStorage(
++    recoveryDirectory: Directory(
++      recoveryDirectoryPath(support, windows: Platform.isWindows),
++    ),
++  );
++
++  /// « Mes dessins » of the studio whose own folder is [support].
++  static Future<GalleryStorage> galleryIn(
++    String support,
++    StudioFiles files,
++  ) async => GalleryStorage(
++    directory: Directory(
++      galleryDirectoryPath(support, windows: Platform.isWindows),
++    ),
++    ownDrawings: await _ownDrawings(files),
++  );
++
++  // Null where there is no such folder, or none for the moment: the album
++  // is then what it is on a computer.
++  static Future<Directory?> _ownDrawings(StudioFiles files) async {
++    try {
++      return await files.ownDrawingsHere();
++    } catch (_) {
++      return null;
++    }
++  }
++}
 diff --git a/prototypes/native-swift-rust/core/src/catalogues.rs b/prototypes/native-swift-rust/core/src/catalogues.rs
 index 68ffa8e..574855b 100644
 --- a/prototypes/native-swift-rust/core/src/catalogues.rs
