@@ -4,7 +4,7 @@ on:
   push:
     branches: [essai-panneaux]
 env:
-  SWITCHES: nobake nosheet nobake,nosheet nobake,nosheet,noshadow nodecor
+  SWITCHES: essai@toile essai@patient essai@toile,patient
 permissions:
   contents: read
 concurrency:

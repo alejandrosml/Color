@@ -49,7 +49,7 @@ def build(root, app, name, core):
 
 
 programs = {}
-patches = sorted(here.glob('*.patch'))
+patches = sorted(p for p in here.glob('*.patch') if not (mac and p.stem.endswith('-windows')))
 for name, patch in [('base', None)] + [(p.stem, p) for p in patches]:
     root = work / 'src' / name
     shutil.copytree(str(source), str(root), ignore=shutil.ignore_patterns('.git', 'panneaux'))
@@ -65,7 +65,17 @@ programs['vide'] = build(None, work / 'temoin', 'vide', None)
 
 
 for switches in [v for v in os.environ.get('SWITCHES', '').split(' ') if v]:
-    programs['base@' + switches] = programs['base']
+    if switches.partition('@')[0] in programs: programs[switches] = programs[switches.partition('@')[0]]
+
+
+for name in (['menus'] if mac else ['dessins']):
+    shutil.copy2(str(here / (name + '.dart')), str(work / 'temoin/lib' / (name + '.dart')))
+    run(flutter, 'build', system, '--release', '-t', 'lib/' + name + '.dart', cwd=str(work / 'temoin'))
+    if mac: program = next((work / 'temoin/build/macos/Build/Products/Release').glob('*.app/Contents/MacOS/*'))
+    else: program = next((work / 'temoin/build/windows').glob('*/runner/Release/*.exe'))
+    for more in ([{}, {'MENUS': 'tous'}] if mac else [{}, {}]):
+        try: print(subprocess.run([str(program)], env=dict(os.environ, **more), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding='utf-8', errors='replace', timeout=90).stdout, flush=True)
+        except subprocess.TimeoutExpired: print('RESULTAT trop long', name)
 
 
 def start(program, name):
@@ -86,7 +96,7 @@ def start(program, name):
 def table(title, seen):
     out = {n: {k: st.median(g[k] for g in v if k in g) for k in {k for g in v for k in g}} for n, v in seen.items()}
     steps = sorted({k for v in out.values() for k in v}, key=lambda k: min(v[k] for v in out.values() if k in v))
-    print('\nRESULTAT ' + title); print('RESULTAT %-16s' % 'ms' + ''.join('%12s' % n.replace('base@', '')[-11:] for n in out))
+    print('\nRESULTAT ' + title); print('RESULTAT %-16s' % 'ms' + ''.join('%12s' % n.replace('essai@', '')[-11:] for n in out))
     for k in steps: print('RESULTAT %-16s' % k + ''.join('%12s' % ('%.0f' % v[k] if k in v else '-') for v in out.values()))
     print('RESULTAT étendue ', {n: [round(g.get('frame0.shown', -1)) for g in v] for n, v in seen.items()}, flush=True)
 
