@@ -5,6 +5,8 @@ versions left goes, what is useful stays.
 
   ranger.py TRAVAIL              says what would go, and removes nothing
   ranger.py TRAVAIL --publiee    removes it: the newest version is published
+  ranger.py TRAVAIL --si-publiee asks the App Store first, and removes it only
+                                 if the newest version is the one it offers
 
 The rule of the owner (21 December 2026): each new version replaces the one
 before it on his disks. The newest is that of the newest folder
@@ -24,14 +26,16 @@ does not know is left alone, and is never followed through a link.
 Written for the Python that a Mac may have: 3.8 or later.
 """
 from pathlib import Path
+import json
 import os
 import re
 import shutil
 import stat
 import sys
+import urllib.request
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from outils import local_build  # noqa: E402
+from outils import give_room_back, local_build  # noqa: E402
 
 VERSION = r'(\d+)\.(\d+)\.(\d+)[+-](\d+)'
 SOURCES = re.compile(r'^Color-' + VERSION + r'-sources$')
@@ -39,6 +43,8 @@ HANDED = re.compile(r'^Color ' + VERSION + r' pour Mac(?: .*)?$')
 WORKING = re.compile(r'^macos-color-' + VERSION + r'-(work|release|diagnostic-release)$')
 RUST = re.compile(r'^(\d+)\.(\d+)\.(\d+)-[a-z0-9_]+-apple-darwin$')
 JOURNAL = re.compile(r'^\d{8}T\d{6}Z(?:-[a-z-]+)?$')
+# What anybody may ask of the App Store, without a key: the version it offers.
+STORE = 'https://itunes.apple.com/lookup?id=6827959212&country=fr'
 
 
 def version_of(match):
@@ -88,6 +94,15 @@ def what_goes(travail, local):
     return named, [child for child in goes if not child.is_symlink()]
 
 
+def offered(address=STORE):
+    """The version that the App Store offers, or None when it does not say."""
+    try:
+        with urllib.request.urlopen(address, timeout=30) as answer:
+            return json.loads(answer.read().decode('utf-8'))['results'][0]['version']
+    except (OSError, ValueError, LookupError):
+        return None
+
+
 def weight(folder):
     total = 0
     for place, _, names in os.walk(str(folder)):
@@ -113,11 +128,18 @@ def remove(folder):
 
 def main():
     arguments = [item for item in sys.argv[1:] if not item.startswith('--')]
-    if len(arguments) != 1 or set(sys.argv[1:]) - set(arguments) - {'--publiee'}:
-        sys.exit('Usage : ranger.py TRAVAIL [--publiee]')
+    if len(arguments) != 1 or set(sys.argv[1:]) - set(arguments) - {'--publiee', '--si-publiee'}:
+        sys.exit('Usage : ranger.py TRAVAIL [--publiee | --si-publiee]')
     travail, local = Path(arguments[0]).resolve(), local_build()
     newest, goes = what_goes(travail, local)
     published = '--publiee' in sys.argv
+    if '--si-publiee' in sys.argv and not published:
+        # Another place to ask is named only by the trial of this program.
+        said = offered(os.environ.get('COLOR_APP_STORE', STORE))
+        published = said == newest.split('+')[0]
+        print('L’App Store propose la %s.' % said if said else 'L’App Store n’a pas répondu.')
+        if not published:
+            print('La %s n’y est pas encore : rien ne part.' % newest)
     print('Color %s reste. %s' % (newest, 'Ce qui part :' if published else 'Partiraient :'))
     total = 0
     for folder in goes:
@@ -127,8 +149,12 @@ def main():
         if published:
             remove(folder)
     print('%s : %.2f Go.' % ('Place rendue' if published else 'Place à rendre', total / 1e9))
-    if not published:
-        print('Rien n’a été touché. Avec --publiee, une fois la version en ligne, tout cela part.')
+    if published:
+        said = give_room_back()
+        if said:
+            print(said)
+    else:
+        print('Rien n’a été touché. Une fois la version en ligne, tout cela part.')
 
 
 if __name__ == '__main__':

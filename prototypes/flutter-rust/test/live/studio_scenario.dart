@@ -52,7 +52,7 @@ import 'package:edupaint_flutter_study/studio_sounds.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -785,12 +785,12 @@ void main() {
         );
         final bytes = File(project).readAsBytesSync();
         saved = describe(bytes);
-        final elements = saved['elements']! as List;
+        final elements = saved['elements']! as List<Object?>;
         expect(elements, hasLength(8));
         // Version 6 of the format since 1.1.
         expect(saved['format_version'], 6);
         expect(
-          [for (final Map element in elements) element['kind']],
+          [for (final element in elements) (element! as Map)['kind']],
           [
             'stroke',
             'ellipse',

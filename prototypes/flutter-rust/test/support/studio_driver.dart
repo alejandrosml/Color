@@ -8,15 +8,18 @@ import 'package:edupaint_flutter_study/country_signs.dart';
 import 'package:edupaint_flutter_study/desktop_menu.dart';
 import 'package:edupaint_flutter_study/galets.dart';
 import 'package:edupaint_flutter_study/kept_colours.dart';
+import 'package:edupaint_flutter_study/own_stamps.dart';
 import 'package:edupaint_flutter_study/gallery_storage.dart';
 import 'package:edupaint_flutter_study/main.dart';
 import 'package:edupaint_flutter_study/options_dialog.dart';
 import 'package:edupaint_flutter_study/rust_document.dart';
+import 'package:edupaint_flutter_study/open_requests.dart';
 import 'package:edupaint_flutter_study/studio_options.dart';
 import 'package:edupaint_flutter_study/studio_printer.dart';
 import 'package:edupaint_flutter_study/studio_sounds.dart';
+import 'package:edupaint_flutter_study/voice.dart';
 import 'package:edupaint_flutter_study/view_transform.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'memory_files.dart';
@@ -31,8 +34,11 @@ class StudioDriver {
     this.printer,
     this.options,
     this.sounds,
+    this.voice,
     this.countrySigns = _inFrance,
     this.keptColours,
+    this.ownStamps,
+    this.openRequests,
   }) : files = files ?? MemoryFiles(),
        recovery = recovery ?? MemoryRecovery();
   final WidgetTester tester;
@@ -54,6 +60,9 @@ class StudioDriver {
   /// What hears the sounds. Without one the studio is silent.
   final SoundPlayer? sounds;
 
+  /// What « Color parle » says. Without one nothing is said.
+  final SpeakingVoice? voice;
+
   /// Where the device says it is: in France unless a test says otherwise,
   /// so that the paint pot closes small gaps.
   final Future<CountrySigns> Function() countrySigns;
@@ -61,16 +70,24 @@ class StudioDriver {
   /// The colours kept from an earlier session; none without them.
   final KeptColours? keptColours;
 
+  /// The stamps that the child made before; none without them.
+  final OwnStamps? ownStamps;
+
   static Future<CountrySigns> _inFrance() async =>
       CountrySigns(codes: const ['FR'], timeZones: const ['Europe/Paris']);
+
+  /// The drawings that the system asks Color to open; none without them.
+  final OpenRequests? openRequests;
 
   /// Whether the studio stands on a telephone's screen.
   bool phone = false;
 
   /// [phone]: the screen is a telephone's, of [size], which the studio fills
   /// but for the [padding] of the system, the notch or the island of an
-  /// iPhone and the bar at its foot.
+  /// iPhone and the bar at its foot. Without [settles], the studio is left
+  /// at its first frame: it opens a drawing at once.
   Future<void> start({
+    bool settles = true,
     Size size = const Size(1100, 760),
     double textScale = 1,
     bool phone = false,
@@ -107,11 +124,14 @@ class StudioDriver {
         printer: printer ?? printWithSystemPanel,
         options: options,
         sounds: sounds ?? const SilentSounds(),
+        voice: voice ?? const SilentVoice(),
         countrySigns: countrySigns,
         keptColours: keptColours,
+        ownStamps: ownStamps,
+        openRequests: openRequests ?? () => const Stream.empty(),
       ),
     );
-    await tester.pumpAndSettle();
+    if (settles) await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   }
 
@@ -142,6 +162,8 @@ class StudioDriver {
     'importImage',
     'exportImage',
     'printDrawing',
+    'drawingIdea',
+    'drawingToPage',
     'replayDrawing',
     'layersButton',
     'fitPage',
@@ -219,6 +241,11 @@ class StudioDriver {
   Future<void> pour([Offset at = Offset.zero]) async {
     await tester.tapAt(sheetCenter + at);
     await tester.pump();
+    await poured();
+  }
+
+  /// Waits for what the pot is pouring.
+  Future<void> poured() async {
     final pouring = find.byKey(const Key('pouring'));
     for (var attempt = 0; attempt < 300; attempt++) {
       if (pouring.evaluate().isEmpty) break;
@@ -242,6 +269,8 @@ class StudioDriver {
   /// What the studio says of the drawing, on the button « Mon dessin ».
   String get _pebbleCaption =>
       tester.widget<GaletButton>(find.byKey(const Key('myDrawing'))).label;
+
+  String get caption => _pebbleCaption;
 
   void expectCount(int count) {
     final said = count <= 1 ? '$count élément · ' : '$count éléments · ';
@@ -383,6 +412,8 @@ const _inMyDrawing = {
   'importImage',
   'exportImage',
   'printDrawing',
+  'drawingIdea',
+  'drawingToPage',
   'showHelp',
   'openOptions',
   'aboutColor',

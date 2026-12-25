@@ -8,7 +8,7 @@ import 'package:edupaint_flutter_study/desktop_menu.dart';
 import 'package:edupaint_flutter_study/main.dart';
 import 'package:edupaint_flutter_study/rust_document.dart';
 import 'package:edupaint_flutter_study/viewport.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -27,6 +27,20 @@ class _ImageFiles extends MemoryFiles {
   int openDialogs = 0;
   int exportDialogs = 0;
   int projectWrites = 0;
+
+  /// The photos of the device, as on an iPhone or an iPad.
+  String? photoPath;
+  bool photos = false;
+  int photoPanels = 0;
+
+  @override
+  bool get offersPhotos => photos;
+
+  @override
+  Future<String?> choosePhoto() async {
+    photoPanels++;
+    return photoPath;
+  }
 
   @override
   Future<String?> chooseImage() async {
@@ -240,6 +254,58 @@ Future<(_ImageFiles, MemoryRecovery)> _dirtyBackground(
 
 void main() {
   final available = Platform.environment['EDUPAINT_CORE_LIBRARY'] != null;
+
+  testWidgets('on an iPhone or an iPad the picture is a photo, or a file', (
+    tester,
+  ) async {
+    final files = _ImageFiles()
+      ..photos = true
+      ..photoPath = '/photos/plage.jpg'
+      ..images['/photos/plage.jpg'] = _fixture('jpeg-exif-orientation-6.jpg')
+      ..imagePath = '/images/source.png'
+      ..images['/images/source.png'] = _fixture('rgb-asymmetric.png');
+    await _mount(tester, files, MemoryRecovery());
+    Future<void> ask() async {
+      await _tap(tester, 'importImage');
+      await _until(
+        tester,
+        () => find.byKey(const Key('imageOriginDialog')).evaluate().isNotEmpty,
+        'the question',
+      );
+      await tester.pumpAndSettle();
+    }
+
+    // Put away: nothing is asked of the system, and nothing changes.
+    await ask();
+    await _idleAfterTap(tester, 'cancelImageOrigin');
+    expect(
+      (files.photoPanels, files.imageDialogs, files.imageReads),
+      (0, 0, 0),
+    );
+
+    await ask();
+    await tester.tap(find.byKey(const Key('imageFromPhotos')));
+    await _until(
+      tester,
+      () => files.imageReads == 1 && _idle(tester),
+      'the photo',
+    );
+    expect((files.photoPanels, files.imageDialogs), (1, 0));
+    expect(_viewport(tester).documentWidth, 24);
+    expect(_viewport(tester).documentHeight, 32);
+
+    await ask();
+    await tester.tap(find.byKey(const Key('imageFromFiles')));
+    // The photo is the drawing on the sheet, not yet saved.
+    await _until(
+      tester,
+      () => find.byKey(const Key('discardChanges')).evaluate().isNotEmpty,
+      'the question about the drawing',
+    );
+    await _idleAfterTap(tester, 'discardChanges');
+    expect((files.photoPanels, files.imageDialogs), (1, 1));
+    expect(_viewport(tester).documentWidth, 32);
+  }, skip: !available);
 
   for (final source in [
     (name: 'rgb-asymmetric.png', width: 32, height: 24, corner: [230, 35, 40]),

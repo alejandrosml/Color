@@ -10,6 +10,7 @@ import 'dart:ui';
 
 import 'package:flutter/widgets.dart' show StringCharacters;
 
+import 'language.dart';
 import 'rust_document.dart';
 
 /// Bundled DejaVu Sans (font 0 of the project format), declared in pubspec.
@@ -217,7 +218,10 @@ class TextLayout {
               TextStyle(
                 color: Color(0xff000000 | rgb),
                 fontFamily: face.family,
-                fontFamilyFallback: const [colorTextFontFamily],
+                fontFamilyFallback: [
+                  colorTextFontFamily,
+                  ...languagePack.fonts,
+                ],
                 fontSize: size,
                 height: face.lineHeight,
               ),

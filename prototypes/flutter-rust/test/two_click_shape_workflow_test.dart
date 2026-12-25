@@ -11,7 +11,7 @@ import 'package:edupaint_flutter_study/galets.dart';
 import 'package:edupaint_flutter_study/rust_document.dart';
 import 'package:edupaint_flutter_study/studio_painters.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -89,7 +89,7 @@ void main() {
 
   const waitingHelp = {
     'line': 'Clique maintenant là où ta ligne doit s’arrêter. Échap enlève le petit cercle.',
-    'rectangle': 'Clique maintenant le coin d’en face de ton rectangle. Échap enlève le petit cercle.',
+    'rectangle': 'Clique maintenant sur le coin d’en face de ton rectangle. Échap enlève le petit cercle.',
     'ellipse': 'Clique maintenant plus loin, en biais : ton ovale se placera entre tes deux clics. Échap enlève le petit cercle.',
   };
 

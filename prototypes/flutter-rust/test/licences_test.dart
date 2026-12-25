@@ -2,6 +2,7 @@
 // The licences shown from « À propos » : those of the libraries of the Rust
 // core and the credits of its recorded sounds, as the real core carries them,
 // and that of the font of the sheet.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -10,7 +11,7 @@ import 'package:edupaint_flutter_study/licences.dart';
 import 'package:edupaint_flutter_study/rust_document.dart';
 import 'package:edupaint_flutter_study/studio_questions.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -186,7 +187,9 @@ void main() {
         ),
       ),
     );
-    showAboutColorDialog(context, hasGallery: true, version: '0.7.1 (32)');
+    unawaited(
+      showAboutColorDialog(context, hasGallery: true, version: '0.7.1 (32)'),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Color 0.7.1 (32)'), findsOneWidget);
     await tester.tap(find.byKey(const Key('aboutLicences')));
@@ -218,7 +221,7 @@ void main() {
         ),
       ),
     );
-    showAboutColorDialog(context, hasGallery: false, version: '');
+    unawaited(showAboutColorDialog(context, hasGallery: false, version: ''));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('aboutVersion')), findsNothing);
     expect(find.byKey(const Key('aboutLicences')), findsOneWidget);

@@ -3,7 +3,7 @@
 // says about itself. Each returns an answer; the studio acts on it.
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'color_identity.dart';
 import 'fit_to_screen.dart';
@@ -203,7 +203,7 @@ Future<void> showAboutColorDialog(
                     hasGallery
                         ? touchFirst
                               ? trf(
-                                  'Mes dessins montre tous les dessins enregistrés dans le dossier de Color sur {0}. Un dessin retiré n’est pas effacé : il reste dans « Dessins retirés ».{1}\n\n',
+                                  '« Mes dessins » montre tous les dessins enregistrés dans le dossier de Color sur {0}. Un dessin retiré n’est pas effacé : il reste dans « Dessins retirés ».{1}\n\n',
                                   [
                                     thisDevice,
                                     Platform.isIOS
@@ -214,7 +214,7 @@ Future<void> showAboutColorDialog(
                                   ],
                                 )
                               : trf(
-                                  'Mes dessins range, dans le dossier de Color sur {0}, une petite image et une copie de chaque dessin enregistré. Retirer une carte les enlève ; ton fichier enregistré reste à sa place.\n\n',
+                                  '« Mes dessins » range, dans le dossier de Color sur {0}, une petite image et une copie de chaque dessin enregistré. Retirer une carte les enlève ; ton fichier enregistré reste à sa place.\n\n',
                                   [thisDevice],
                                 )
                         : '',

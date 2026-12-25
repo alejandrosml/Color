@@ -36,11 +36,11 @@ void main() {
   test('Dart, the header and the program of the iPhone name the same '
       'functions', () {
     final declared = _declared();
-    expect(declared, hasLength(103));
+    expect(declared, hasLength(115));
     expect(coreFunctionNames.toSet(), declared);
     expect(coreFunctionNames, hasLength(declared.length));
     // Every function that the bindings look up is one of them.
-    final bindings = File('lib/rust_document.dart').readAsStringSync();
+    final bindings = File('lib/core_bindings.dart').readAsStringSync();
     final looked = {
       for (final match in RegExp(
         r">\('(ep_[a-z_0-9]+)'\)",
@@ -80,4 +80,29 @@ void main() {
     // And again: a refused library is not taken for a checked one.
     expect(() => openCoreLibrary(other), throwsStateError);
   }, skip: !Platform.isLinux);
+
+  test('the bridge to the core needs Dart alone', () {
+    // The recipes run it with `dart run`, which has no Flutter: one import of
+    // it, however far, stops them.
+    final seen = <String>{};
+    void read(String name, List<String> from) {
+      if (!seen.add(name)) return;
+      final source = File('lib/$name').readAsStringSync();
+      for (final match in RegExp(
+        r"^(?:import|export) '([^']+)'",
+        multiLine: true,
+      ).allMatches(source)) {
+        final imported = match[1]!;
+        expect(
+          imported,
+          isNot(matches(RegExp('^(dart:ui|package:(flutter|material_ui))'))),
+          reason: [...from, name].join(' → '),
+        );
+        if (!imported.contains(':')) read(imported, [...from, name]);
+      }
+    }
+
+    read('rust_document.dart', const []);
+    expect(seen, contains('stamp_drawings.dart'));
+  });
 }

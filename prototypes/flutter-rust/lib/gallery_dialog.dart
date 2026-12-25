@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
+import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'fit_to_screen.dart';
 import 'french.dart';
 import 'gallery_storage.dart';
+import 'screen_keyboard.dart';
 import 'slideshow.dart';
 import 'studio_colors.dart';
 import 'language.dart';
@@ -18,6 +20,8 @@ import 'studio_theme.dart';
 /// [ready] completes when the cards of the saves just made are written: the
 /// album is read after it, so that a drawing saved a moment ago is there.
 /// [changes] says that cards came by themselves: the album is read again.
+/// [onExportAll] is told that « Tout exporter » was pressed, and the dialog
+/// closes: the studio does it. Without it the button is not there.
 Future<GalleryEntry?> showGalleryDialog(
   BuildContext context, {
   required GalleryStorage storage,
@@ -25,6 +29,8 @@ Future<GalleryEntry?> showGalleryDialog(
   Future<void>? ready,
   Listenable? changes,
   bool opensFiles = true,
+  bool screenKeyboard = false,
+  VoidCallback? onExportAll,
 }) => showDialog<GalleryEntry>(
   context: context,
   builder: (_) => FitDialog(
@@ -34,6 +40,8 @@ Future<GalleryEntry?> showGalleryDialog(
       ready: ready,
       changes: changes,
       opensFiles: opensFiles,
+      screenKeyboard: screenKeyboard,
+      onExportAll: onExportAll,
     ),
   ),
 );
@@ -69,6 +77,10 @@ String cardTitle(String fileName) {
   return title.trim().isEmpty ? fileName : title;
 }
 
+/// The name of a drawing in the album: the one that the child gave it, else
+/// that of its file.
+String entryTitle(GalleryEntry entry) => entry.given ?? cardTitle(entry.name);
+
 class GalleryDialog extends StatefulWidget {
   const GalleryDialog({
     super.key,
@@ -77,6 +89,8 @@ class GalleryDialog extends StatefulWidget {
     this.ready,
     this.changes,
     this.opensFiles = true,
+    this.screenKeyboard = false,
+    this.onExportAll,
   });
   final GalleryStorage storage;
   final DateTime Function() now;
@@ -85,6 +99,10 @@ class GalleryDialog extends StatefulWidget {
 
   /// The interface offers « Ouvrir » : a sentence may send the child there.
   final bool opensFiles;
+
+  /// A name is written with keys to click.
+  final bool screenKeyboard;
+  final VoidCallback? onExportAll;
 
   @override
   State<GalleryDialog> createState() => _GalleryDialogState();
@@ -98,6 +116,9 @@ class _GalleryDialogState extends State<GalleryDialog> {
   List<GalleryEntry> _removed = const [];
   bool _showsRemoved = false;
   bool _failed = false;
+
+  /// Only the drawings with a heart.
+  bool _lovedOnly = false;
 
   /// The cards shown at first, and added by « D'autres dessins » : an album
   /// of hundreds never decodes all its pictures at once.
@@ -156,6 +177,7 @@ class _GalleryDialogState extends State<GalleryDialog> {
         _entries = entries;
         _removed = removed;
         if (removed.isEmpty) _showsRemoved = false;
+        if (!entries.any((entry) => entry.loved)) _lovedOnly = false;
         _failed = false;
       });
     } catch (_) {
@@ -171,7 +193,7 @@ class _GalleryDialogState extends State<GalleryDialog> {
         child: AlertDialog(
           key: const Key('galleryForgetDialog'),
           title: Text(
-            trf('Retirer « {0} » de la galerie ?', [cardTitle(entry.name)]),
+            trf('Retirer « {0} » de la galerie ?', [entryTitle(entry)]),
           ),
           content: Text(
             widget.storage.own == null
@@ -209,7 +231,7 @@ class _GalleryDialogState extends State<GalleryDialog> {
     } catch (_) {
       // The list below shows what is really left.
     }
-    _thumbnails.remove(entry.id);
+    unawaited(_thumbnails.remove(entry.id));
     await _load();
   }
 
@@ -222,6 +244,99 @@ class _GalleryDialogState extends State<GalleryDialog> {
     await _load();
   }
 
+  Future<void> _love(GalleryEntry entry) async {
+    try {
+      await widget.storage.love(entry, !entry.loved);
+    } catch (_) {
+      // The list below shows whether the heart is there.
+    }
+    await _load();
+  }
+
+  Future<void> _rename(GalleryEntry entry) async {
+    final name = await showDialog<String>(
+      context: context,
+      builder: (_) => FitDialog(
+        child: _RenameDialog(
+          entry: entry,
+          screenKeyboard: widget.screenKeyboard,
+        ),
+      ),
+    );
+    if (name == null || !mounted) return;
+    try {
+      // Its own name, or none: that of its file.
+      await widget.storage.rename(
+        entry,
+        name.trim() == cardTitle(entry.name) ? '' : name,
+      );
+    } catch (_) {
+      // The list below shows the name it has.
+    }
+    await _load();
+  }
+
+  /// A few drawings are found at a glance; from this many on, they are under
+  /// the title of their month.
+  static const _manyDrawings = 9;
+
+  List<Widget> _byMonth(List<GalleryEntry> cards) {
+    final many = cards.length >= _manyDrawings;
+    final months = <String, List<GalleryEntry>>{};
+    for (final entry in cards) {
+      months
+          .putIfAbsent(many ? monthName(entry.savedAt.toLocal()) : '', () => [])
+          .add(entry);
+    }
+    return [
+      for (final MapEntry(key: month, value: drawn) in months.entries) ...[
+        if (months.length > 1)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(2, 6, 2, 8),
+            child: Semantics(
+              header: true,
+              child: Text(
+                month,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        Wrap(
+          spacing: 12,
+          runSpacing: 4,
+          children: [for (final entry in drawn) _card(entry)],
+        ),
+      ],
+    ];
+  }
+
+  Widget _action({
+    required String name,
+    required String label,
+    required IconData icon,
+    required VoidCallback onPressed,
+    Color? color,
+    bool? chosen,
+  }) => Tooltip(
+    message: label,
+    excludeFromSemantics: true,
+    child: IconButton(
+      key: Key(name),
+      isSelected: chosen,
+      constraints: const BoxConstraints.tightFor(width: 56, height: 48),
+      onPressed: onPressed,
+      icon: Icon(
+        icon,
+        size: 22,
+        color: color ?? studioInk,
+        semanticLabel: label,
+      ),
+    ),
+  );
+
   static const _nameStyle = TextStyle(
     fontSize: 13,
     fontWeight: FontWeight.w700,
@@ -229,7 +344,7 @@ class _GalleryDialogState extends State<GalleryDialog> {
 
   Widget _card(GalleryEntry entry) {
     final out = entry.removed;
-    final title = cardTitle(entry.name);
+    final title = entryTitle(entry);
     final saved = savedMoment(entry.savedAt.toLocal(), now: widget.now());
     final thumbnail = _thumbnails.putIfAbsent(
       entry.id,
@@ -340,17 +455,34 @@ class _GalleryDialogState extends State<GalleryDialog> {
                       ]),
                     ),
                   )
-                : TextButton.icon(
-                    key: Key('gallery-forget-${entry.id}'),
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                    ),
-                    onPressed: () => _remove(entry),
-                    icon: const Icon(Icons.close, size: 18),
-                    label: Text(
-                      tr('Retirer'),
-                      semanticsLabel: trf('Retirer {0} de la galerie', [title]),
-                    ),
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _action(
+                        name: 'gallery-love-${entry.id}',
+                        label: entry.loved
+                            ? trf('Enlever le cœur de {0}', [title])
+                            : trf('Mettre un cœur à {0}', [title]),
+                        icon: entry.loved
+                            ? Icons.favorite
+                            : Icons.favorite_border,
+                        color: entry.loved ? const Color(0xffd13a4b) : null,
+                        chosen: entry.loved,
+                        onPressed: () => _love(entry),
+                      ),
+                      _action(
+                        name: 'gallery-rename-${entry.id}',
+                        label: trf('Donner un nom à {0}', [title]),
+                        icon: Icons.edit_outlined,
+                        onPressed: () => _rename(entry),
+                      ),
+                      _action(
+                        name: 'gallery-forget-${entry.id}',
+                        label: trf('Retirer {0} de la galerie', [title]),
+                        icon: Icons.close,
+                        onPressed: () => _remove(entry),
+                      ),
+                    ],
                   ),
           ),
         ],
@@ -361,7 +493,14 @@ class _GalleryDialogState extends State<GalleryDialog> {
   @override
   Widget build(BuildContext context) {
     final entries = _entries;
-    final cards = _showsRemoved ? _removed : entries ?? const <GalleryEntry>[];
+    final all = _showsRemoved ? _removed : entries ?? const <GalleryEntry>[];
+    final loved = !_showsRemoved && all.any((entry) => entry.loved);
+    final cards = loved && _lovedOnly
+        ? [
+            for (final entry in all)
+              if (entry.loved) entry,
+          ]
+        : all;
     return AlertDialog(
       key: const Key('galleryDialog'),
       scrollable: true,
@@ -408,14 +547,40 @@ class _GalleryDialogState extends State<GalleryDialog> {
                         'Tes dessins enregistrés sont rangés ici. Choisis-en un pour le reprendre.',
                       ),
               ),
+              if (loved) ...[
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final only in const [false, true])
+                      ChoiceChip(
+                        key: Key(only ? 'galleryLoved' : 'galleryAll'),
+                        avatar: only
+                            ? const Icon(
+                                Icons.favorite,
+                                size: 18,
+                                color: Color(0xffd13a4b),
+                              )
+                            : null,
+                        showCheckmark: false,
+                        label: Text(only ? tr('Mes préférés') : tr('Tous')),
+                        labelStyle: const TextStyle(fontSize: 15),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 10,
+                        ),
+                        selected: _lovedOnly == only,
+                        onSelected: (_) => setState(() {
+                          _lovedOnly = only;
+                          _shown = _step;
+                        }),
+                      ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 16),
-              Wrap(
-                spacing: 12,
-                runSpacing: 4,
-                children: [
-                  for (final entry in cards.take(_shown)) _card(entry),
-                ],
-              ),
+              ..._byMonth(cards.take(_shown).toList()),
               if (cards.length > _shown)
                 Center(
                   child: TextButton.icon(
@@ -461,10 +626,24 @@ class _GalleryDialogState extends State<GalleryDialog> {
             onPressed: () => showSlideshow(
               context,
               storage: widget.storage,
-              entries: entries,
+              entries: loved && _lovedOnly ? cards : entries,
             ),
             icon: const Icon(Icons.slideshow),
             label: Text(tr('Diaporama')),
+          ),
+        if (widget.onExportAll != null &&
+            entries != null &&
+            entries.isNotEmpty &&
+            !_showsRemoved)
+          TextButton.icon(
+            key: const Key('galleryExportAll'),
+            style: TextButton.styleFrom(minimumSize: const Size(88, 48)),
+            onPressed: () {
+              widget.onExportAll!();
+              Navigator.pop(context);
+            },
+            icon: const Icon(Icons.inventory_2_outlined),
+            label: Text(tr('Tout exporter')),
           ),
         FilledButton(
           key: const Key('closeGallery'),
@@ -477,4 +656,85 @@ class _GalleryDialogState extends State<GalleryDialog> {
       ],
     );
   }
+}
+
+/// The name of a drawing in the album. Nothing written gives back that of
+/// its file.
+class _RenameDialog extends StatefulWidget {
+  const _RenameDialog({required this.entry, required this.screenKeyboard});
+  final GalleryEntry entry;
+  final bool screenKeyboard;
+
+  @override
+  State<_RenameDialog> createState() => _RenameDialogState();
+}
+
+class _RenameDialogState extends State<_RenameDialog> {
+  late final _name = TextEditingController(text: entryTitle(widget.entry))
+    ..selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: entryTitle(widget.entry).length,
+    );
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _keep() => Navigator.pop(context, _name.text);
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    key: const Key('galleryRenameDialog'),
+    scrollable: true,
+    title: Text(tr('Quel est son nom ?')),
+    content: SizedBox(
+      width: widget.screenKeyboard ? ScreenKeyboard.width : 380,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            key: const Key('galleryName'),
+            controller: _name,
+            autofocus: true,
+            maxLength: GalleryStorage.longestName,
+            textCapitalization: TextCapitalization.sentences,
+            style: const TextStyle(fontSize: 18),
+            onSubmitted: (_) => _keep(),
+          ),
+          if (widget.screenKeyboard) ...[
+            const SizedBox(height: 8),
+            ScreenKeyboard(
+              controller: _name,
+              limit: GalleryStorage.longestName,
+            ),
+          ],
+          const SizedBox(height: 8),
+          Text(
+            tr(
+              'C’est le nom qu’il a dans « Mes dessins ». Son fichier garde le sien.',
+            ),
+            style: const TextStyle(fontSize: 13, height: 1.3),
+          ),
+        ],
+      ),
+    ),
+    actionsPadding: const EdgeInsets.all(16),
+    actions: [
+      TextButton(
+        key: const Key('cancelGalleryName'),
+        style: TextButton.styleFrom(minimumSize: const Size(88, 48)),
+        onPressed: () => Navigator.pop(context),
+        child: Text(tr('Annuler')),
+      ),
+      FilledButton(
+        key: const Key('keepGalleryName'),
+        style: FilledButton.styleFrom(minimumSize: const Size(88, 48)),
+        onPressed: _keep,
+        child: Text(tr('Valider')),
+      ),
+    ],
+  );
 }

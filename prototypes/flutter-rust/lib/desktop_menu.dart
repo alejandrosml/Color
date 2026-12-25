@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -285,9 +287,9 @@ class _EduPaintDesktopMenuState extends State<EduPaintDesktopMenu> {
         label: tr('Édition'),
         menus: [
           PlatformMenuItem(
-            // « Annuler » undoes here; in English that is « Undo », not the
-            // « Cancel » of the dialogs.
-            label: inEnglish ? 'Undo' : 'Annuler',
+            // « Annuler » undoes here; in the other languages that is not
+            // the word of the dialogs, « Cancel ».
+            label: languagePack.undo,
             onSelected: _command((menu) => menu.onUndo),
             shortcut: const SingleActivator(
               LogicalKeyboardKey.keyZ,
@@ -373,5 +375,47 @@ class _EduPaintDesktopMenuState extends State<EduPaintDesktopMenu> {
         ],
       ),
     ];
+  }
+}
+
+/// Hands the menus to the Mac a moment after they change, and the first ones
+/// once the studio is shown (Color 1.5). While Color opens, macOS holds the
+/// thread that draws a fifth of a second to make them, where it takes a few
+/// milliseconds afterwards; and what a trait changes in them, « Annuler »
+/// that lights up, waits for its last image. Until then the menus of before
+/// go on: a key that they do not answer yet is answered by the studio.
+class PatientMenuDelegate extends DefaultPlatformMenuDelegate {
+  PatientMenuDelegate({super.channel});
+
+  /// How long after the first image of the studio its menus come.
+  static const first = Duration(milliseconds: 500);
+
+  /// How long after a change they come again.
+  static const later = Duration(milliseconds: 80);
+
+  List<PlatformMenuItem>? _waiting;
+  bool _studioShown = false;
+  bool _watching = false;
+  Timer? _timer;
+
+  @override
+  void setMenus(List<PlatformMenuItem> topLevelMenus) {
+    _waiting = topLevelMenus;
+    if (_studioShown) {
+      _timer ??= Timer(later, _hand);
+    } else if (!_watching) {
+      _watching = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _studioShown = true;
+        _timer ??= Timer(first, _hand);
+      });
+    }
+  }
+
+  void _hand() {
+    _timer = null;
+    final menus = _waiting;
+    _waiting = null;
+    if (menus != null) super.setMenus(menus);
   }
 }

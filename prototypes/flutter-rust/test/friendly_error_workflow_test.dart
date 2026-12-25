@@ -6,7 +6,7 @@ import 'package:edupaint_flutter_study/desktop_menu.dart';
 import 'package:edupaint_flutter_study/main.dart';
 import 'package:edupaint_flutter_study/rust_document.dart';
 import 'package:edupaint_flutter_study/studio_problem.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -31,6 +31,7 @@ class _Files extends MemoryFiles {
   @override
   Future<Uint8List> read(String path) async {
     if (readBarrier != null) return readBarrier!.future;
+    // ignore: only_throw_errors
     if (readError != null) throw readError!;
     return super.read(path);
   }

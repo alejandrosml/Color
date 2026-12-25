@@ -85,8 +85,18 @@ def main():
         expect(all((root / name).exists() for name in STAYS + GOES), 'et tout est encore là')
         code, said = run('--publie')
         expect(code != 0 and all((root / name).exists() for name in GOES), 'une option mal écrite n’ôte rien')
-        code, said = run('--publiee')
-        expect(code == 0, 'avec --publiee, il range' + ('' if code == 0 else ' : ' + said[-400:]))
+        store = root / 'magasin.json'
+        os.environ['COLOR_APP_STORE'] = store.as_uri()
+        code, said = run('--si-publiee')
+        expect(code == 0 and 'n’a pas répondu' in said and all((root / name).exists() for name in GOES),
+               'l’App Store muet : rien ne part')
+        store.write_text(json.dumps({'results': [{'version': '1.4.0'}]}), encoding='utf-8')
+        code, said = run('--si-publiee')
+        expect(code == 0 and 'pas encore' in said and all((root / name).exists() for name in GOES),
+               'l’App Store propose encore l’ancienne : rien ne part')
+        store.write_text(json.dumps({'results': [{'version': '1.4.1'}]}), encoding='utf-8')
+        code, said = run('--si-publiee')
+        expect(code == 0 and 'propose la 1.4.1' in said, 'l’App Store la propose : il range' + ('' if code == 0 else ' : ' + said[-400:]))
         for name in GOES:
             expect(not (root / name).exists(), 'parti : ' + name)
         for name in STAYS:
@@ -110,6 +120,29 @@ def main():
             expect(False, 'le disque absent est dit')
         except SystemExit as stopped:
             expect('« Disque Absent »' in str(stopped) and 'pas branché' in str(stopped), 'le disque absent est dit')
+        # The image is closed, then made smaller; still in use, it is left as it is.
+        fake, calls = root / 'hdiutil', root / 'appels.txt'
+        image = root / 'Outils.sparsebundle'
+        image.mkdir()
+        settings.write_text(json.dumps({'dossier': '/Volumes/Color-absent/build', 'image': str(image)}),
+                            encoding='utf-8')
+        kept = outils.HDIUTIL, outils.time.sleep, outils._let_go
+        outils.HDIUTIL, outils.time.sleep = str(fake), lambda _seconds: None
+        fake.write_text('#!/bin/sh\necho "$@" >> "%s"\n' % calls, encoding='utf-8')
+        fake.chmod(0o755)
+        said = outils.give_room_back(settings)
+        expect('resserrée à ce' in said and calls.read_text().startswith('compact ' + str(image)),
+               'l’image fermée est resserrée')
+        calls.unlink()
+        expect(outils._let_go(root / 'L') and calls.read_text().startswith('detach ' + str(root / 'L')),
+               'une image ouverte est d’abord fermée')
+        outils._let_go = lambda _volume: False
+        calls.unlink()
+        said = outils.give_room_back(settings)
+        expect('encore utilisée' in said and not calls.exists(), 'une image encore utilisée est laissée')
+        outils.HDIUTIL, outils.time.sleep, outils._let_go = kept
+        settings.write_text(json.dumps({'dossier': str(root / 'L')}), encoding='utf-8')
+        expect(outils.give_room_back(settings) is None, 'sans image, rien à resserrer')
         os.environ.clear()
         os.environ.update(named)
     print('\n%s' % ('Tout est rangé comme prévu.' if not failures else '%d échec(s).' % len(failures)))

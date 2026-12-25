@@ -137,4 +137,46 @@ void main() {
       TargetPlatform.windows,
     }),
   );
+
+  testWidgets('the menu bar is handed to the system after the first image, '
+      'and once for changes that come together', (tester) async {
+    const channel = MethodChannel('menus of the test');
+    final handed = <int>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+      call,
+    ) async {
+      if (call.method == 'Menu.setMenus') {
+        handed.add(((call.arguments as Map)['0'] as List).length);
+      }
+      return null;
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      ),
+    );
+    final delegate = PatientMenuDelegate(channel: channel);
+    List<PlatformMenuItem> menus(int count) => [
+      for (var index = 0; index < count; index++)
+        PlatformMenu(label: 'Menu $index', menus: const []),
+    ];
+    delegate.setMenus(menus(1));
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(handed, isEmpty);
+    delegate.setMenus(menus(2));
+    await tester.pump(PatientMenuDelegate.first ~/ 2);
+    expect(handed, isEmpty);
+    await tester.pump(PatientMenuDelegate.first);
+    expect(handed, [2]);
+    // Later, a moment after the last of several changes at once.
+    delegate.setMenus(menus(3));
+    delegate.setMenus(menus(1));
+    delegate.setMenus(menus(4));
+    expect(handed, [2]);
+    await tester.pump(PatientMenuDelegate.later);
+    expect(handed, [2, 4]);
+    await tester.pump(const Duration(seconds: 2));
+    expect(handed, [2, 4]);
+  });
 }

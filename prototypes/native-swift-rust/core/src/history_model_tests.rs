@@ -356,7 +356,11 @@ pub(crate) fn run_on(doc: Owned, seed: u64, steps: usize, with_active: bool) {
             }
             4 => {
                 let c = [random_point(&mut rng, w, h), random_point(&mut rng, w, h)];
-                let id = rng.below(ep_stamp_count() as usize + 1) as u32;
+                // The first stamps, which the older versions keep, and none.
+                let id = match rng.below(FIRST_STAMPS + 1) {
+                    FIRST_STAMPS => ep_stamp_count(),
+                    id => id as u32,
+                };
                 let status = doc.stamp(c, id, 0x477fb2);
                 description = format!("stamp {id} {c:?} -> {status}");
                 assert!(status == 0 || status == INVALID, "{context}: {description}");

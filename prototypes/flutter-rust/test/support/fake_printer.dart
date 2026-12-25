@@ -5,7 +5,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:edupaint_flutter_study/studio_printer.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// One image handed to the panel of the system.
@@ -45,6 +45,7 @@ class FakePrinter {
     final open = panel;
     if (open != null) await open.future;
     final thrown = failure;
+    // ignore: only_throw_errors
     if (thrown != null) throw thrown;
     return outcome;
   }

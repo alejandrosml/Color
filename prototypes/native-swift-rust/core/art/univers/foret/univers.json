@@ -144,10 +144,10 @@
     "picture": "papillon",
     "anchor": "left",
     "at": [
-     189.14,
-     269.14,
-     5.72,
-     5.72
+     184,
+     264,
+     16,
+     16
     ],
     "move": {
      "name": "papillon",
@@ -162,10 +162,10 @@
     "picture": "rougegorge",
     "anchor": "right",
     "at": [
-     892.4,
-     365.6,
-     11.2,
-     11.2
+     889,
+     359.6,
+     17,
+     17
     ],
     "move": {
      "name": "sautille",
@@ -191,10 +191,10 @@
     "key": "epicea",
     "anchor": "left",
     "at": [
-     194,
-     198,
-     64,
-     152
+     191.4,
+     196.0,
+     69.2,
+     156.0
     ],
     "name": "L’épicéa",
     "text": "Il garde ses aiguilles vertes tout l’hiver. C’est parfois lui, le sapin de Noël.",
@@ -230,10 +230,10 @@
     "key": "ecureuil",
     "anchor": "left",
     "at": [
-     128.8,
-     385.5,
-     17.7,
-     18.5
+     122.0,
+     375.4,
+     34.0,
+     29.6
     ],
     "name": "L’écureuil",
     "text": "Il grimpe aux arbres à toute vitesse et cache des provisions pour l’hiver.",
@@ -243,10 +243,10 @@
     "key": "amanite",
     "anchor": "left",
     "at": [
-     191.5,
-     374,
-     50.3,
-     21
+     203.0,
+     372.9,
+     17.0,
+     18.1
     ],
     "name": "L’amanite tue-mouches",
     "text": "Très jolie avec son chapeau rouge à pois blancs, mais on n’y goûte pas : elle rend malade.",
@@ -256,10 +256,10 @@
     "key": "coquelicot",
     "anchor": "left",
     "at": [
-     233.5,
-     364,
-     27,
-     41.8
+     224.2,
+     360.0,
+     37.6,
+     45.0
     ],
     "name": "Le coquelicot",
     "text": "Une fleur rouge aux pétales fins comme du papier de soie.",
@@ -269,10 +269,10 @@
     "key": "marguerite",
     "anchor": "left",
     "at": [
-     156.8,
-     366.2,
-     30.7,
-     39.8
+     154.0,
+     362.1,
+     38.0,
+     42.9
     ],
     "name": "La marguerite",
     "text": "Des pétales blancs autour d’un cœur jaune. Elle fleurit dans les prés, du printemps à l’été.",
@@ -282,10 +282,10 @@
     "key": "herisson",
     "anchor": "left",
     "at": [
-     97.2,
-     393,
-     21,
-     12.5
+     89.7,
+     384.0,
+     30.5,
+     21.0
     ],
     "name": "Le hérisson",
     "text": "Quand il a peur, il se roule en boule sous ses piquants. Il sort surtout la nuit.",
@@ -295,10 +295,10 @@
     "key": "jacinthe",
     "anchor": "right",
     "at": [
-     809,
-     377.5,
-     17,
-     24.5
+     804.0,
+     378.1,
+     26.0,
+     25.9
     ],
     "name": "La jacinthe des bois",
     "text": "Au printemps, ses clochettes bleues couvrent le sol de certaines forêts.",
@@ -308,10 +308,10 @@
     "key": "rougegorge",
     "anchor": "right",
     "at": [
-     891.5,
-     365,
-     13,
-     12
+     890.6,
+     359.8,
+     13.7,
+     16.7
     ],
     "name": "Le rouge-gorge",
     "text": "Un petit oiseau curieux à la poitrine orange, qui chante même en hiver.",
@@ -334,10 +334,10 @@
     "key": "papillon",
     "anchor": "left",
     "at": [
-     185,
-     265,
-     14,
-     12
+     184.2,
+     266.0,
+     15.7,
+     12.0
     ],
     "name": "Le papillon",
     "text": "Avant d’avoir des ailes, il était une chenille.",

@@ -13,8 +13,9 @@ import 'package:edupaint_flutter_study/sheet_hint.dart';
 import 'package:edupaint_flutter_study/studio_tool.dart';
 import 'package:edupaint_flutter_study/tool_pointer.dart';
 import 'package:edupaint_flutter_study/viewport.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:edupaint_flutter_study/symmetry.dart';
 
 const _frame = Size(500, 300);
 
@@ -106,11 +107,11 @@ void main() {
 
     // The mirror draws twice: the same dot in the mirror of the middle of
     // the sheet, which is at x = 250.
-    hint.preview = const DotPreview(
-      at: Offset(200, 150),
+    hint.preview = DotPreview(
+      at: const Offset(200, 150),
       width: 30,
       rgb: sun,
-      mirrored: true,
+      copies: symmetryOf(Magic.mirror, 400, 300),
     );
     bytes = await _painted(tester, hint);
     expect(_at(bytes, 200, 150), 0xff000000 | sun);

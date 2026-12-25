@@ -614,37 +614,28 @@ fn the_chimney_and_the_ground_of_the_house_lose_what_the_file_paints_over() {
         .enumerate()
         .find_map(|(id, ((key, _), page))| (*key == "maison").then_some((id, page)))
         .unwrap();
-    assert_eq!(index, 7);
-    // The chimney, a rectangle from 676,212 to 748,356, goes down into the
+    assert_eq!(index, 12);
+    // The chimney, a rectangle from 646,170 to 712,300, goes down into the
     // sloped roof drawn after it: three sides of it are left, joined across
     // the start of its outline, shorter on the left than down the right slope.
-    assert_eq!(
-        page.objects[11].points,
-        [ep(676.0, 212.0), ep(748.0, 356.0)]
-    );
-    let [chimney] = &pieces(&page, 11)[..] else {
+    let id = page
+        .objects
+        .iter()
+        .position(|object| object.points == [ep(646.0, 170.0), ep(712.0, 300.0)])
+        .unwrap();
+    let [chimney] = &pieces(&page, id)[..] else {
         panic!("one piece of three sides");
     };
     assert_eq!(chimney.len(), 4);
     assert_eq!(
         (chimney[1], chimney[2]),
-        (ep(676.0, 212.0), ep(748.0, 212.0))
+        (ep(646.0, 170.0), ep(712.0, 170.0))
     );
-    assert_eq!((chimney[0].x, chimney[3].x), (676.0, 748.0));
-    assert!(chimney[0].y > 220.0 && chimney[0].y < chimney[3].y && chimney[3].y < 290.0);
-    // The ground, the sloped roof and the walls under it stay whole: the
-    // shapes that meet them only touch their outline.
-    assert!(whole(&page, 0) && whole(&page, 12) && whole(&page, 16));
-    // The star of the sun loses its middle under the disc drawn over it
-    // (centre 180,150, radius 58), leaving its eight rays around the circle.
-    let rays = pieces(&page, 2);
-    assert_eq!(rays.len(), 8);
-    for ray in &rays {
-        for end in [ray.first().unwrap(), ray.last().unwrap()] {
-            let radius = ((end.x - 180.0).hypot(end.y - 150.0) - 58.0).abs();
-            assert!(radius <= 0.3, "{end:?}: {radius}");
-        }
-    }
+    assert_eq!((chimney[0].x, chimney[3].x), (646.0, 712.0));
+    assert!(chimney[0].y > 172.0 && chimney[0].y < chimney[3].y && chimney[3].y < 230.0);
+    // The star of the sun and its disc stay whole: the disc drawn over the
+    // star does not reach its outline.
+    assert!(whole(&page, 0) && whole(&page, 1));
 }
 
 #[test]

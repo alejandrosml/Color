@@ -70,6 +70,15 @@ class RecoveryScheduler {
     _startIfReady();
   }
 
+  /// Writes what was requested now, and completes once nothing is left to
+  /// write: the session of the person ends.
+  Future<void> flushAndWait() async {
+    flushNow();
+    while (_active != null) {
+      await _active;
+    }
+  }
+
   void _startIfReady() {
     if (_disposed || _active != null || !_requested || !_due) return;
     _requested = false;

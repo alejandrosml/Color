@@ -2,8 +2,8 @@
 import 'dart:io';
 
 import 'package:edupaint_flutter_study/main.dart';
-import 'package:flutter/cupertino.dart' show CupertinoLocalizations;
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoLocalizations;
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/memory_files.dart';

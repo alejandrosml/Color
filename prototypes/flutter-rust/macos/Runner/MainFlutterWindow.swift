@@ -61,6 +61,45 @@ enum EduPaintAtomicFileWriter {
   }
 }
 
+/// The drawings that the person chose in a panel, kept within reach from one
+/// start of Color to the next (Color 1.5). The sandbox of macOS forgets them
+/// when Color ends, unless Color keeps a bookmark of the file: « Mes dessins »
+/// holds it with the card. The other side is lib/file_access.dart.
+private final class EduPaintFileAccess {
+  /// What was opened by a bookmark, until Color ends: a drawing taken from
+  /// « Mes dessins » is saved again in its file.
+  private var opened: [URL] = []
+
+  static func bookmark(path: String) -> Data? {
+    guard path.hasPrefix("/"), !path.utf8.contains(0) else { return nil }
+    return try? URL(fileURLWithPath: path).bookmarkData(options: [.withSecurityScope],
+                                                        includingResourceValuesForKeys: nil,
+                                                        relativeTo: nil)
+  }
+
+  /// Where the file of `bookmark` is now, even moved or renamed, ready to be
+  /// read and written; nil when it is gone, thrown away, or on a disk that is
+  /// not there: nothing is mounted and nothing is asked for it.
+  func regain(bookmark: Data) -> String? {
+    var stale = false
+    guard let url = try? URL(resolvingBookmarkData: bookmark,
+                             options: [.withSecurityScope, .withoutUI, .withoutMounting],
+                             relativeTo: nil, bookmarkDataIsStale: &stale),
+          url.isFileURL,
+          !url.pathComponents.contains(where: { $0 == ".Trash" || $0 == ".Trashes" }) else {
+      return nil
+    }
+    if !opened.contains(url), url.startAccessingSecurityScopedResource() {
+      opened.append(url)
+    }
+    return FileManager.default.isReadableFile(atPath: url.path) ? url.path : nil
+  }
+
+  deinit {
+    for url in opened { url.stopAccessingSecurityScopedResource() }
+  }
+}
+
 /// One request to print a drawing: the print panel of macOS, as a sheet on
 /// Color's window. Nothing goes to a printer unless the person confirms it
 /// there.
@@ -181,9 +220,17 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
   private var lifecycleChannel: FlutterMethodChannel?
   private var printChannel: FlutterMethodChannel?
   private var soundChannel: FlutterMethodChannel?
+  private var voiceChannel: FlutterMethodChannel?
+  private var filmChannel: FlutterMethodChannel?
   private var foldersChannel: FlutterMethodChannel?
   private var countryChannel: FlutterMethodChannel?
+  private var openChannel: FlutterMethodChannel?
+  // The drawings asked for before the studio listens; nil once it does.
+  private var drawingsToOpen: [[String: Any]]? = []
   private let sounds = EduPaintSounds()
+  private let voice = ColorVoice()
+  private let film = ColorFilm()
+  private let fileAccess = EduPaintFileAccess()
   private var printJob: EduPaintPrintJob?
   private var diagnostics: EduPaintDiagnostics?
   private var lifecycleHandlerReady = false
@@ -205,7 +252,9 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
 
   func requestExitDecision(_ completion: @escaping (Bool) -> Void) {
     guard lifecycleHandlerReady, let channel = lifecycleChannel else {
-      completion(false)
+      // No studio yet, or none any more: no drawing to ask about. A Color that
+      // does not start must still let itself be closed.
+      completion(true)
       return
     }
     channel.invokeMethod("requestExit", arguments: nil) { response in
@@ -213,6 +262,32 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
       let reply = response as? [String: Any]
       let shouldExit = reply?["response"] as? String == "exit"
       DispatchQueue.main.async { completion(shouldExit) }
+    }
+  }
+
+  /// Hands the drawings asked for in the Finder to the studio
+  /// (lib/open_requests.dart). macOS lets Color read and write them, as if
+  /// they had been chosen in its panel.
+  func openDrawings(_ urls: [URL]) {
+    for url in urls where url.isFileURL && url.pathExtension.lowercased() == "edupaint" {
+      let request: [String: Any] = ["path": url.path, "copy": false]
+      if drawingsToOpen == nil {
+        openChannel?.invokeMethod("open", arguments: request)
+      } else {
+        drawingsToOpen?.append(request)
+      }
+    }
+  }
+
+  /// The session of the person ends: Dart keeps the drawing for the next
+  /// start, then `done`. Without Dart there is nothing to wait for.
+  func keepForNextStart(_ done: @escaping () -> Void) {
+    guard lifecycleHandlerReady, let channel = lifecycleChannel else {
+      DispatchQueue.main.async(execute: done)
+      return
+    }
+    channel.invokeMethod("sessionEnds", arguments: nil) { _ in
+      DispatchQueue.main.async(execute: done)
     }
   }
 
@@ -299,8 +374,28 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     let channel = FlutterMethodChannel(name: "org.edupaint/files",
                                       binaryMessenger: flutterViewController.engine.binaryMessenger)
     let writeQueue = fileWriteQueue
-    channel.setMethodCallHandler { call, result in
-      guard call.method == "writeAtomic" else {
+    channel.setMethodCallHandler { [weak self] call, result in
+      switch call.method {
+      case "writeAtomic": break
+      case "keepAccess":
+        let path = (call.arguments as? [String: Any])?["path"] as? String
+        result(path.flatMap(EduPaintFileAccess.bookmark(path:)).map(FlutterStandardTypedData.init(bytes:)))
+        return
+      case "readablePicture":
+        guard let path = (call.arguments as? [String: Any])?["path"] as? String else {
+          result(nil)
+          return
+        }
+        DispatchQueue.global(qos: .userInitiated).async {
+          let bytes = ColorPictures.readable(path: path)
+          DispatchQueue.main.async { result(bytes.map(FlutterStandardTypedData.init(bytes:))) }
+        }
+        return
+      case "regainAccess":
+        let kept = (call.arguments as? [String: Any])?["access"] as? FlutterStandardTypedData
+        result(kept.flatMap { self?.fileAccess.regain(bookmark: $0.data) })
+        return
+      default:
         result(FlutterMethodNotImplemented)
         return
       }
@@ -337,6 +432,17 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
       }
     }
     foldersChannel = folders
+    let drawings = FlutterMethodChannel(name: "org.edupaint/open",
+                                        binaryMessenger: flutterViewController.engine.binaryMessenger)
+    drawings.setMethodCallHandler { [weak self] call, result in
+      guard call.method == "ready" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      result(self?.drawingsToOpen ?? [])
+      self?.drawingsToOpen = nil
+    }
+    openChannel = drawings
     // What the Mac says of its country, for the paint pot
     // (lib/country_signs.dart), at once: the region of the settings and the
     // time zone. The country of the App Store, which may be slow, is asked
@@ -414,6 +520,24 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
         }
       }
       result(window.sounds.play(id: id, wav: wav))
+    }
+    voiceChannel = FlutterMethodChannel(name: "org.edupaint/voice",
+                                        binaryMessenger: flutterViewController.engine.binaryMessenger)
+    voiceChannel?.setMethodCallHandler { [weak self] call, result in
+      guard let window = self else {
+        result(false)
+        return
+      }
+      window.voice.answer(call, result)
+    }
+    filmChannel = FlutterMethodChannel(name: "org.edupaint/film",
+                                       binaryMessenger: flutterViewController.engine.binaryMessenger)
+    filmChannel?.setMethodCallHandler { [weak self] call, result in
+      guard let window = self else {
+        result(false)
+        return
+      }
+      window.film.answer(call, result)
     }
 
     super.awakeFromNib()

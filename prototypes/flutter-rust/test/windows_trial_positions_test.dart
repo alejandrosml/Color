@@ -12,7 +12,7 @@ import 'dart:io';
 
 import 'package:edupaint_flutter_study/language.dart';
 import 'package:edupaint_flutter_study/studio_printer.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_printer.dart';
@@ -58,7 +58,11 @@ void main() {
         await tester.tapAt(myDrawing);
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('galetPanel-drawing')), findsOneWidget);
-        expect(inside('printDrawing').contains(printTile), isTrue);
+        expect(
+          inside('printDrawing').contains(printTile),
+          isTrue,
+          reason: '${tester.getCenter(find.byKey(const Key('printDrawing')))}',
+        );
         await tester.tapAt(printTile);
       }
 

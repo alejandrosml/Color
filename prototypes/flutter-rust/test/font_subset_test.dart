@@ -5,7 +5,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -17,6 +17,9 @@ const _samples = [
   'azertyuiop qsdfghjklm wxcvbn’-., ?!:;()+=♥★ -×÷<>€%"/@',
   // The English keyboard of Color 1.1.
   r'qwertyuiop asdfghjkl’ zxcvbnm-., $ £',
+  // The Spanish and the Portuguese ones of Color 1.5.
+  'qwertyuiop asdfghjklñ zxcvbnm ¿Qué? ¡Sí! ÁÍÓÚÜÑ',
+  'coração, à mão, às três, põe, avó, ÃÕÂÊÔÀÇ',
   'Ελληνικά: αβγδε ΑΒΓΔΕ ἀρχή',
   'Кириллица: привет мир ЖЩЮЯ',
   '← ↑ → ↓ ⇒ ∞ ≠ ≤ ≥ ∑ √ ■ □ ● ○ ☺ ☼ ✓ ✔ ✿ ❤',

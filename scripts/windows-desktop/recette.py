@@ -45,7 +45,7 @@ import time
 import zipfile
 
 from fenetres import (IDCANCEL, WM_COMMAND, client_size, close_first_run_screens, dialogs_of, enlarge_screen,
-                      keep_on_top, main_window, picture, resize_client, stop, user32)
+                      keep_on_top, main_window, picture, resize_client, screen_pixels, stop, user32)
 
 parser = argparse.ArgumentParser()
 parser.add_argument('source')
@@ -81,6 +81,14 @@ record = {
 
 class Stop(Exception):
     pass
+
+
+# The window of a recipe may not know every letter of a report: a sentence
+# with « ? » in it is worth more than a recipe that stops on its own words.
+for stream in (sys.stdout, sys.stderr):
+    stream.reconfigure(errors='replace')
+# And what the Python scripts of the recipe say is read back in UTF-8.
+os.environ['PYTHONIOENCODING'] = 'utf-8'
 
 
 def write_record(status):
@@ -227,7 +235,7 @@ try:
     # ---- The interface. ---------------------------------------------------
     phase('flutter-pub-get', [flutter, 'pub', 'get', '--enforce-lockfile'], cwd=app, env=flutter_environment())
     phase('flutter-analyze', [flutter, 'analyze', '--no-pub'], cwd=app, env=flutter_environment())
-    phase('dart-rust-bridge', [dart, 'run', 'lib/rust_document.dart', '--self-test', str(bundled_core)], cwd=app,
+    phase('dart-rust-bridge', [dart, 'run', 'tool/verifier_le_pont.dart', '--self-test', str(bundled_core)], cwd=app,
           env=flutter_environment())
     if not arguments.sans_tests_interface:
         # Said « informative » only so that what failed is counted and named below before the recipe stops.
@@ -329,6 +337,57 @@ try:
     record['launch'] = launch
     if not window or not launch['survived_12_seconds_more'] or not all(launch.get('modules', {'x': False}).values()):
         raise Stop('launch')
+
+    # ---- A drawing opened by its file (Color 1.5): with the program, as a
+    # double-click starts it, then with a second start, which hands its
+    # drawing to the first one and ends. Told by the colours of the sheet. --
+    print('open-by-file', flush=True)
+
+    def share_of(colour):
+        """The part of the screen, one point in 64, that has this colour."""
+        seen = screen_pixels()
+        if seen is None:
+            return 0.0
+        width, height, raw = seen
+        found = total = 0
+        for y in range(0, height, 8):
+            for x in range(0, width, 8):
+                at = (y * width + x) * 4
+                total += 1
+                found += all(abs(raw[at + 2 - k] - colour[k]) <= 6 for k in range(3))
+        return found / total
+
+    def comes(colour, seconds=40):
+        limit = time.monotonic() + seconds
+        while time.monotonic() < limit:
+            if share_of(colour) > .02:
+                return True
+            time.sleep(1)
+        return False
+
+    drawings = report / 'Dessins à ouvrir'
+    drawings.mkdir()
+    fixtures = core / 'test-fixtures' / 'project-v6'
+    first, second = drawings / 'Premier dessin.edupaint', drawings / 'Deuxième.edupaint'
+    shutil.copyfile(fixtures / 'riche.edupaint', first)
+    shutil.copyfile(fixtures / 'sur-image.edupaint', second)
+    process = subprocess.Popen([str(bundle / 'color.exe'), str(first)], cwd=bundle, env=flutter_environment(),
+                               stdout=(report / 'open-by-file.log').open('w'), stderr=subprocess.STDOUT)
+    opened = {'with_the_program': comes((255, 238, 204))}
+    window = main_window(process.pid)
+    if window:
+        keep_on_top(window['handle'])
+    picture(report / 'open-by-file-1.png')
+    other = subprocess.run([str(bundle / 'color.exe'), str(second)], cwd=bundle, env=flutter_environment(),
+                           timeout=60)
+    opened.update(second_start_ended_with=other.returncode, by_a_second_start=comes((40, 180, 70)),
+                  first_one_still_runs=process.poll() is None)
+    picture(report / 'open-by-file-2.png')
+    stop(process)
+    record['open_by_file'] = opened
+    if not (opened['with_the_program'] and opened['by_a_second_start'] and opened['first_one_still_runs']
+            and other.returncode == 0):
+        raise Stop('open-by-file: ' + json.dumps(opened))
 
     # ---- The scenario of the studio, in its real window. ------------------
     if not arguments.sans_scenario:

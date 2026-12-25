@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 // What Color says does not send the child to a function that the chosen
 // interface does not show.
+import 'dart:async';
+
 import 'package:edupaint_flutter_study/studio_options.dart';
 import 'package:edupaint_flutter_study/studio_questions.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -31,12 +33,12 @@ void main() {
     '« Garder les modifications ? » speaks of exports where they are',
     (tester) async {
       final context = await page(tester);
-      showKeepChangesDialog(context);
+      unawaited(showKeepChangesDialog(context));
       await tester.pumpAndSettle();
       expect(shown(tester), contains('Une image exportée'));
       Navigator.of(context).pop();
       await tester.pumpAndSettle();
-      showKeepChangesDialog(context, exports: false);
+      unawaited(showKeepChangesDialog(context, exports: false));
       await tester.pumpAndSettle();
       expect(shown(tester), contains('Enregistre un projet Color'));
       expect(shown(tester), isNot(contains('export')));
@@ -51,19 +53,21 @@ void main() {
     final context = await page(tester);
     for (final level in InterfaceLevel.values) {
       final options = StudioOptions(level: level);
-      showAboutColorDialog(
-        context,
-        hasGallery: true,
-        version: '',
-        exports: options.exports,
-        layers: options.layers,
-        images: options.opensFiles,
+      unawaited(
+        showAboutColorDialog(
+          context,
+          hasGallery: true,
+          version: '',
+          exports: options.exports,
+          layers: options.layers,
+          images: options.opensFiles,
+        ),
       );
       await tester.pumpAndSettle();
       final text = shown(tester);
       final where = level.code;
       expect(text, contains('Enregistrer permet de reprendre'), reason: where);
-      expect(text, contains('Mes dessins range'), reason: where);
+      expect(text, contains('« Mes dessins » range'), reason: where);
       expect(text.contains('Exporter crée'), options.exports, reason: where);
       expect(text.contains('calque caché'), options.layers, reason: where);
       expect(

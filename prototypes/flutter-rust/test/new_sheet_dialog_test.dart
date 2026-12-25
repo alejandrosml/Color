@@ -1,5 +1,6 @@
 import 'package:edupaint_flutter_study/new_sheet_dialog.dart';
-import 'package:flutter/material.dart';
+import 'package:edupaint_flutter_study/sheet_paper.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -201,8 +202,10 @@ void main() {
       expect(focused.bottom, lessThanOrEqualTo(viewport.bottom));
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
       await tester.pumpAndSettle();
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      // The papers, « Annuler », then « Créer ».
+      for (var i = 0; i < SheetPaper.values.length + 2; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      }
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(results, [NewSheetShape.portrait]);

@@ -26,8 +26,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 
 import 'decor.dart';
@@ -37,6 +36,7 @@ import 'french.dart';
 import 'galets.dart';
 import 'language.dart';
 import 'studio_colors.dart';
+import 'voice.dart';
 
 /// The time of the device, for the decor that follows it; a test gives its
 /// own, and flutter_test_config.dart a fixed one for every test: a picture
@@ -877,12 +877,15 @@ class DecorNameLayer extends StatelessWidget {
           top: top,
           bottom: bottom,
           width: width,
-          child: _NameCard(
-            name: shown,
-            onClose: onClose,
-            look: look ?? studioLook.value,
-            point: towards,
-            along: along,
+          child: Spoken(
+            text: '${tr(shown.frenchName)}. ${tr(shown.frenchText)}',
+            child: _NameCard(
+              name: shown,
+              onClose: onClose,
+              look: look ?? studioLook.value,
+              point: towards,
+              along: along,
+            ),
           ),
         );
       }
@@ -1067,8 +1070,3 @@ class _NameCard extends StatelessWidget {
     );
   }
 }
-
-/// What kind of pointer [kind] is for a decor: a finger asks by a long
-/// touch as well as by two.
-bool decorAsksByHolding(PointerDeviceKind kind) =>
-    kind == PointerDeviceKind.touch || kind == PointerDeviceKind.stylus;

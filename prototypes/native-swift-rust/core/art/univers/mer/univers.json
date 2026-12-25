@@ -185,10 +185,10 @@
     "key": "meduse",
     "anchor": "left",
     "at": [
-     170,
-     34,
-     56,
-     62
+     176.8,
+     35.1,
+     42.3,
+     53.8
     ],
     "name": "La méduse",
     "text": "Elle se laisse porter par l’eau. Attention : ses longs filaments piquent.",
@@ -198,10 +198,10 @@
     "key": "clown",
     "anchor": "left",
     "at": [
-     58,
-     138,
-     66,
-     66
+     59.3,
+     155.8,
+     63.4,
+     30.3
     ],
     "name": "Le poisson-clown",
     "text": "Il habite au milieu d’une anémone de mer, qui le protège avec ses tentacules.",
@@ -224,10 +224,10 @@
     "key": "hippocampe",
     "anchor": "left",
     "at": [
-     164,
-     260,
-     32,
-     70
+     158.7,
+     258.0,
+     42.7,
+     72.0
     ],
     "name": "L’hippocampe",
     "text": "On l’appelle aussi le cheval de mer. Chez lui, c’est le papa qui porte les bébés.",
@@ -250,10 +250,10 @@
     "key": "crabe",
     "anchor": "left",
     "at": [
-     108,
-     376,
-     40,
-     30
+     106.9,
+     368.0,
+     44.3,
+     36.0
     ],
     "name": "Le crabe",
     "text": "Il marche le plus souvent de côté et se défend avec ses deux pinces.",
@@ -263,10 +263,10 @@
     "key": "anemone",
     "anchor": "left",
     "at": [
-     146,
-     358,
-     40,
-     38
+     144.0,
+     358.0,
+     46.0,
+     36.0
     ],
     "name": "L’anémone de mer",
     "text": "On dirait une fleur, mais c’est un animal aux tentacules qui piquent.",
@@ -276,10 +276,10 @@
     "key": "etoile",
     "anchor": "left",
     "at": [
-     181,
-     350,
-     31,
-     32
+     180.0,
+     350.1,
+     34.0,
+     30.9
     ],
     "name": "L’étoile de mer",
     "text": "Elle a le plus souvent cinq bras. Si elle en perd un, il repousse !",
@@ -289,10 +289,10 @@
     "key": "ancre",
     "anchor": "left",
     "at": [
-     218,
-     331,
-     40,
-     44
+     212.0,
+     323.3,
+     48.0,
+     54.7
     ],
     "name": "L’ancre",
     "text": "Les bateaux la jettent au fond de l’eau pour ne pas dériver. Celle-ci a été oubliée.",
@@ -302,10 +302,10 @@
     "key": "coffre",
     "anchor": "right",
     "at": [
-     806,
-     354,
-     66,
-     46
+     806.7,
+     342.0,
+     62.6,
+     60.0
     ],
     "name": "Le coffre au trésor",
     "text": "Un vieux coffre tombé d’un navire, il y a très longtemps…"
@@ -340,10 +340,10 @@
     "key": "papillon",
     "anchor": "right",
     "at": [
-     842,
-     202,
-     52,
-     52
+     843.0,
+     208.4,
+     49.9,
+     39.3
     ],
     "name": "Le poisson-papillon",
     "text": "Un poisson tout plat et très coloré, qui vit près des coraux.",
@@ -353,10 +353,10 @@
     "key": "tortue",
     "anchor": "right",
     "at": [
-     850,
-     96,
-     76,
-     60
+     853.5,
+     91.5,
+     69.1,
+     73.0
     ],
     "name": "La tortue de mer",
     "text": "Elle nage très loin dans les océans et revient pondre ses œufs sur la plage où elle est née, ou tout près.",
@@ -366,10 +366,10 @@
     "key": "dauphin",
     "anchor": "right",
     "at": [
-     918,
-     34,
-     118,
-     53
+     939.3,
+     26.0,
+     75.3,
+     76.0
     ],
     "name": "Les dauphins",
     "text": "Ce ne sont pas des poissons : ils remontent respirer à la surface et se parlent en sifflant.",
@@ -379,10 +379,10 @@
     "key": "pieuvre",
     "anchor": "right",
     "at": [
-     981,
-     319,
-     62,
-     47
+     980.8,
+     300.0,
+     64.4,
+     68.0
     ],
     "name": "La pieuvre",
     "text": "Elle a huit bras et sait changer de couleur pour se cacher. Elle est très maligne.",

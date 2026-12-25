@@ -13,7 +13,7 @@ import 'dart:ui' as ui;
 import 'package:edupaint_flutter_study/studio_tool.dart';
 import 'package:edupaint_flutter_study/tool_pointer.dart';
 import 'package:edupaint_flutter_study/vector_art.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The pixels of [pointer] painted so that it acts at (20, 20) of an image

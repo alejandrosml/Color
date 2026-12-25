@@ -8,7 +8,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use std::alloc::{alloc, Layout};
-use std::ffi::{c_char, CString};
+use std::ffi::{c_char, CStr, CString};
 use std::fmt::Write;
 use std::ptr;
 use std::slice;
@@ -43,6 +43,12 @@ mod resize;
 pub use resize::*;
 mod sound;
 pub use sound::*;
+// « Color parle » (Color 1.5): the voice of the device.
+mod voice;
+pub use voice::*;
+// The film of a drawing as an animated picture (Color 1.5).
+mod film;
+pub use film::*;
 mod print;
 pub use print::*;
 mod stamps;
@@ -65,6 +71,8 @@ mod marks;
 pub use marks::*;
 // The mixer, as paint mixes, and the gradients through Oklab.
 mod colours;
+// The patterns of the paint pot (Color 1.5).
+mod motifs;
 pub use colours::*;
 // The new shapes in their box, and the magnet shapes.
 mod shapes;
@@ -124,6 +132,7 @@ const LAYERED_OBJECT_BYTES: usize = 36;
 const MAX_LAYERS: usize = 16;
 const MAX_TEXT_BYTES: usize = 2048;
 const MAX_TEXT_LINES: usize = 32;
+// The texts of a drawing and, since Color 1.5, the child's own stamps.
 const MAX_TOTAL_TEXT_BYTES: usize = 1 << 20;
 const MAX_RETAINED_TEXT_BYTES: usize = 2 << 20;
 const MIN_TEXT_SIZE: f32 = 4.0;
@@ -201,8 +210,9 @@ pub struct EpObjectLook {
     /// The seed of the scattered marks of chalk, airbrush, grass and
     /// confetti; zero for every other tool.
     pub seed: u32,
-    /// 0 none, 1 linear, 2 radial: only for a filled rectangle, ellipse or
-    /// contour, whose fill colour is the gradient's first colour.
+    /// 0 none, 1 linear, 2 radial, 3 to 8 a pattern (motifs.rs, Color 1.5):
+    /// only for a filled rectangle, ellipse or contour, whose fill colour is
+    /// the gradient's first colour, or the ground of the pattern.
     pub gradient: u32,
     /// The second colour of the gradient, 0x00RRGGBB; zero without one.
     pub gradient_rgb: u32,
@@ -318,7 +328,13 @@ fn valid_look(kind: u32, fill_enabled: u32, look: &EpObjectLook) -> bool {
                 && look.gradient_points.iter().all(|v| (0.0..=1.0).contains(v))
                 && (x0 != x1 || y0 != y1)
         }
-        _ => false,
+        // A pattern, which has no points to choose.
+        pattern => {
+            motifs::motif(pattern).is_some()
+                && fill_enabled == 1
+                && look.gradient_rgb <= 0x00ff_ffff
+                && look.gradient_points == motifs::POINTS
+        }
     };
     turned && look.mirror <= 3 && tool && gradient
 }
@@ -454,9 +470,15 @@ fn valid_width(kind: u32, width: f32) -> bool {
 fn valid_param(kind: u32, param: u32) -> bool {
     match kind {
         KIND_TEXT => param < FONT_COUNT,
-        KIND_STAMP => (param as usize) < STAMPS.len(),
+        KIND_STAMP => (param as usize) < STAMP_COUNT || param == OWN_STAMP,
         _ => param == 0,
     }
+}
+
+// A text holds its characters, a stamp of the child's own its drawing; no
+// other object holds bytes.
+fn carries_text(kind: u32, param: u32) -> bool {
+    kind == KIND_TEXT || (kind == KIND_STAMP && param == OWN_STAMP)
 }
 
 struct Stroke {
@@ -473,7 +495,8 @@ struct Stroke {
     // Stable identifier of the owning layer, not its position in the stack.
     layer: u8,
     param: u32,
-    // Validated UTF-8 of a text object; empty (never allocated) otherwise.
+    // Validated UTF-8 of a text object, or the drawing of a stamp of the
+    // child's own (stamps.rs); empty (never allocated) otherwise.
     text: Vec<u8>,
     // What version 6 adds: look, pressures, rings, fineness.
     extras: Extras,
@@ -497,10 +520,18 @@ impl Stroke {
         }
     }
 
+    // What Color 1.4 does not know: a pattern of the paint pot, a stamp of the
+    // later ones. Its project is of version 8.
+    fn newer(&self) -> bool {
+        self.extras.look.gradient >= motifs::FIRST
+            || (self.style.kind == KIND_STAMP && self.param as usize >= FIRST_STAMPS)
+    }
+
     // What only a project of version 6 can keep: a look, pressures, the
     // rings of a contour with holes, a font other than DejaVu Sans.
     fn needs_v6(&self) -> bool {
-        self.extras.look != PLAIN_LOOK
+        self.newer()
+            || self.extras.look != PLAIN_LOOK
             || !self.extras.pressures.is_empty()
             || !self.extras.rings.is_empty()
             || (self.style.kind == KIND_TEXT && self.param != 0)
@@ -1357,7 +1388,7 @@ fn valid_new_object(
         && rgb <= 0x00ff_ffff
         && valid_width(style.kind, width)
         && valid_param(style.kind, param)
-        && (style.kind == KIND_TEXT) != text.is_empty()
+        && carries_text(style.kind, param) != text.is_empty()
         && points.iter().all(|point| {
             point.x.is_finite()
                 && point.y.is_finite()
@@ -1698,6 +1729,8 @@ unsafe fn new_object_of(object: &EpNewObject) -> Option<NewObject<'_>> {
     let points = unsafe { slice::from_raw_parts(object.points, object.count) };
     let text: &[u8] = if object.style.kind == KIND_TEXT {
         unsafe { text::checked_text(object.text, object.text_length) }?
+    } else if carries_text(object.style.kind, object.param) {
+        unsafe { stamps::checked_drawing(object.text, object.text_length) }?
     } else if object.text.is_null() && object.text_length == 0 {
         &[]
     } else {
@@ -2282,7 +2315,7 @@ fn svg_capacity(doc: &EpDocument) -> Option<usize> {
     for stroke in &doc.strokes {
         capacity = capacity.checked_add(match stroke.style.kind {
             KIND_TEXT => text_svg_bytes(&stroke.text),
-            KIND_STAMP => stamp_svg_bytes(stroke.param),
+            KIND_STAMP => stamp_svg_bytes(stroke.param, &stroke.text),
             _ => 0,
         })?;
         // A transform, a gradient, the rings of a contour; the marks of a
@@ -2375,6 +2408,21 @@ pub(crate) fn visible_box(stroke: &Stroke) -> (EpPoint, EpPoint) {
 // as SVG's objectBoundingBox units are. Its colours come through Oklab.
 fn write_gradient_svg(result: &mut String, stroke: &Stroke, index: usize) -> Option<()> {
     let look = &stroke.extras.look;
+    if let Some(motif) = motifs::motif(look.gradient) {
+        let (low, _) = visible_box(stroke);
+        writeln!(
+            result,
+            "<defs><pattern id=\"degrade-{}\" patternUnits=\"userSpaceOnUse\" x=\"{}\" y=\"{}\" width=\"{tile}\" height=\"{tile}\"><rect width=\"{tile}\" height=\"{tile}\" fill=\"#{:06x}\"/><path d=\"{motif}\" fill=\"#{:06x}\"/></pattern></defs>",
+            index + 1,
+            low.x,
+            low.y,
+            stroke.style.fill_rgb,
+            look.gradient_rgb,
+            tile = motifs::TILE,
+        )
+        .ok()?;
+        return Some(());
+    }
     let [x0, y0, x1, y1] = look.gradient_points;
     result.push_str("<defs>");
     if look.gradient == 1 {
@@ -2536,7 +2584,11 @@ fn write_plain_object_svg(result: &mut String, stroke: &Stroke, index: usize) ->
                 stroke.param,
             )
         } else {
-            write_stamp_svg(result, stroke.param, stroke.rgb, x, y, width, height)
+            let drawing = StampDrawing {
+                id: stroke.param,
+                own: &stroke.text,
+            };
+            write_stamp_svg(result, drawing, stroke.rgb, x, y, width, height)
         };
     }
     if stroke.style.kind != 0 {
@@ -3386,6 +3438,7 @@ fn validate_project(bytes: &[u8]) -> Result<ProjectHeader, i32> {
             || (!listed && count != 2)
             || !valid_width(style.kind, width)
             || !valid_param(style.kind, record.param)
+            || (style.kind == KIND_STAMP && record.param as usize >= FIRST_STAMPS)
             // Versions 4 and 5 have one font, DejaVu Sans.
             || (style.kind == KIND_TEXT && record.param != 0)
             || !header.layers[..header.layer_count]
@@ -3445,7 +3498,7 @@ fn validate_project(bytes: &[u8]) -> Result<ProjectHeader, i32> {
 
 fn load_project(bytes: &[u8]) -> Result<EpDocument, i32> {
     if bytes.get(..8) == Some(PROJECT_MAGIC.as_slice())
-        && [project_v6::VERSION, project_v6::HOLES_VERSION]
+        && project_v6::VERSIONS
             .iter()
             .any(|version| bytes.get(8..10) == Some(version.to_le_bytes().as_slice()))
     {

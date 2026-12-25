@@ -61,6 +61,7 @@ class MemoryGallery extends GalleryStorage {
     required int elementCount,
     DateTime? savedAt,
     bool ifAbsent = false,
+    Uint8List? access,
   }) async {
     // Like the real album: nothing of its own folder gets a card.
     if (owns(sourcePath)) throw ArgumentError('Carte de galerie invalide.');
@@ -69,6 +70,7 @@ class MemoryGallery extends GalleryStorage {
     if (failRemember) throw const FileSystemException('Simulated full disk');
     final id = GalleryStorage.idFor(sourcePath);
     final keepsCopy = project.isNotEmpty && project.length <= maxCopyBytes;
+    final before = _entries[id];
     _entries[id] = GalleryEntry(
       id: id,
       name: name,
@@ -79,6 +81,9 @@ class MemoryGallery extends GalleryStorage {
       elementCount: elementCount,
       copyBytes: keepsCopy ? project.length : 0,
       thumbnailBytes: thumbnailPng.length,
+      loved: before?.loved ?? false,
+      given: before?.given,
+      access: access,
     );
     _thumbnails[id] = Uint8List.fromList(thumbnailPng);
     if (keepsCopy) {
@@ -111,19 +116,43 @@ class MemoryGallery extends GalleryStorage {
   @override
   Future<void> restore(GalleryEntry entry) async => _mark(entry, false);
 
-  void _mark(GalleryEntry entry, bool removed) =>
-      _entries[entry.id] = GalleryEntry(
-        id: entry.id,
-        name: entry.name,
-        sourcePath: entry.sourcePath,
-        savedAt: entry.savedAt,
-        width: entry.width,
-        height: entry.height,
-        elementCount: entry.elementCount,
-        copyBytes: 0,
-        thumbnailBytes: entry.thumbnailBytes,
-        removed: removed,
+  void _mark(GalleryEntry entry, bool removed) => _entries[entry.id] =
+      _entries[entry.id]!.copyWith(copyBytes: 0, removed: removed);
+
+  @override
+  Future<void> love(GalleryEntry entry, bool loved) async =>
+      _entries[entry.id] = _entries[entry.id]!.copyWith(loved: loved);
+
+  @override
+  Future<void> rename(GalleryEntry entry, String name) async =>
+      _entries[entry.id] = _entries[entry.id]!.copyWith(
+        given: () => name.trim().isEmpty ? null : name.trim(),
       );
+
+  @override
+  Future<void> follow(GalleryEntry entry, String path, String name) async {
+    final id = GalleryStorage.idFor(path);
+    final was = _entries.remove(entry.id);
+    final thumbnail = _thumbnails.remove(entry.id);
+    final copy = _copies.remove(entry.id);
+    if (was == null || _entries.containsKey(id)) return;
+    _entries[id] = GalleryEntry(
+      id: id,
+      name: name,
+      sourcePath: path,
+      savedAt: was.savedAt,
+      width: was.width,
+      height: was.height,
+      elementCount: was.elementCount,
+      copyBytes: was.copyBytes,
+      thumbnailBytes: was.thumbnailBytes,
+      loved: was.loved,
+      given: was.given,
+      access: was.access,
+    );
+    _thumbnails[id] = thumbnail!;
+    if (copy != null) _copies[id] = copy;
+  }
 
   @override
   Future<void> forget(GalleryEntry entry) async {

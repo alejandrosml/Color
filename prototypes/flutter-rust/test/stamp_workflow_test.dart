@@ -6,7 +6,7 @@ import 'package:edupaint_flutter_study/galets.dart';
 import 'package:edupaint_flutter_study/main.dart';
 import 'package:edupaint_flutter_study/rust_document.dart';
 import 'package:edupaint_flutter_study/stamp_catalog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -78,14 +78,24 @@ void main() {
       expect(find.byKey(const Key('stampDialog')), findsOneWidget);
       expect(find.text('Choisis un tampon'), findsOneWidget);
       final catalog = StampCatalog.instance;
-      expect(catalog.stamps, hasLength(24));
-      for (final stamp in catalog.stamps) {
-        expect(
-          find.byKey(Key('stamp-${stamp.key}'), skipOffstage: false),
-          findsOneWidget,
-          reason: stamp.key,
-        );
+      expect(catalog.stamps, hasLength(123));
+      // Theme by theme, every stamp once.
+      final seen = <String>[];
+      for (final theme in StampTheme.values) {
+        await tester.tap(find.byKey(Key('stampTheme-${theme.name}')));
+        await tester.pumpAndSettle();
+        for (final stamp in theme.of(catalog)) {
+          expect(
+            find.byKey(Key('stamp-${stamp.key}'), skipOffstage: false),
+            findsOneWidget,
+            reason: stamp.key,
+          );
+          seen.add(stamp.key);
+        }
       }
+      expect(seen, unorderedEquals([for (final s in catalog.stamps) s.key]));
+      await tester.tap(find.byKey(const Key('stampTheme-yours')));
+      await tester.pumpAndSettle();
       // The current stamp is announced as selected.
       expect(
         tester
@@ -243,7 +253,9 @@ void main() {
       // A corner of the box, where the star is not painted, still selects it.
       await studio.click(studio.at(486, 286));
       expect(
-        find.text('Glisse pour déplacer. Clique une couleur pour le colorier.'),
+        find.text(
+          'Glisse pour déplacer. Clique sur une couleur pour le colorier.',
+        ),
         findsOneWidget,
       );
       // A chosen stamp keeps its size and its drawing: neither control shows.
@@ -410,7 +422,9 @@ void main() {
     await studio.tap('tool-select');
     await studio.click(studio.at(530, 330));
     expect(
-      find.text('Glisse pour déplacer. Clique une couleur pour le colorier.'),
+      find.text(
+        'Glisse pour déplacer. Clique sur une couleur pour le colorier.',
+      ),
       findsOneWidget,
     );
     await studio.finish();

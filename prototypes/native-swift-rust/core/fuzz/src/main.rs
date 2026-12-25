@@ -22,7 +22,8 @@
 //!   -C llvm-args=-sanitizer-coverage-trace-compares" \
 //! cargo run --release --offline --manifest-path fuzz/Cargo.toml -- \
 //!   --seconds 1800 --corpus fuzz/corpus \
-//!   test-fixtures/import-project test-fixtures/project-v6
+//!   test-fixtures/import-project test-fixtures/project-v6 \
+//!   test-fixtures/project-v7 test-fixtures/project-v8
 //! ```
 //!
 //! Every input that reaches new code is kept in the corpus folder, named
@@ -289,8 +290,7 @@ fn crc32(bytes: &[u8]) -> u32 {
 /// (Color 1.3, version 6 with the holes of the eraser): its blocks have
 /// CRCs of their own, and its header one too.
 fn is_v6(input: &[u8]) -> bool {
-    input.len() >= 36
-        && (input[8..10] == 6u16.to_le_bytes() || input[8..10] == 7u16.to_le_bytes())
+    input.len() >= 36 && (input[8..10] == 6u16.to_le_bytes() || input[8..10] == 7u16.to_le_bytes())
 }
 
 // The layout of version 6, as docs/FORMAT-PROJET.md describes it.
@@ -480,7 +480,9 @@ fn written_back(document: *mut EpDocument) {
 
 /// What the reader of damaged files saves of [input]: a sound drawing,
 /// with only lost layers it has; when it lost nothing, the drawing that the
-/// file holds once its last CRC is made right.
+/// file holds once its last CRC is made right — but for a file cut or grown,
+/// whose length is not the one it says: it may be saved whole (Color 1.4.1),
+/// and stays one that the other reader refuses.
 fn rescued(input: &[u8]) {
     let mut lost = 99u32;
     let mut status = 99i32;
@@ -506,7 +508,10 @@ fn rescued(input: &[u8]) {
     let same = unsafe { written_v6(again, false) };
     unsafe { ep_document_free(again) };
     assert_eq!(same, stored, "a rescued drawing written twice differs");
-    if lost == 0 {
+    let says = input
+        .get(12..16)
+        .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize);
+    if lost == 0 && says == Some(input.len()) {
         let mut whole = input.to_vec();
         let end = whole.len() - 4;
         let crc = crc32(&whole[..end]);

@@ -3,7 +3,7 @@
 // of the inspector. They read prepared elements and never touch the document.
 import 'dart:ui' as ui show Image;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'child_art.dart' show ShapeMarkColours;
 import 'document_renderer.dart';
@@ -11,6 +11,7 @@ import 'draft_stroke.dart';
 import 'drawing_gesture.dart';
 import 'rust_document.dart';
 import 'sheet_images.dart';
+import 'symmetry.dart';
 import 'studio_colors.dart';
 import 'viewport.dart';
 
@@ -105,9 +106,8 @@ final class SheetDraft {
     live = null;
   }
 
-  /// The width of the sheet when the trait is drawn twice, the second time
-  /// in the mirror of the middle of the sheet; null otherwise.
-  double? mirrorWidth;
+  /// Where a magic draws the same trait again (symmetry.dart).
+  List<SymmetryCopy> copies = const [];
 
   /// The shape of 1.1 being drawn in its box (kind contour).
   NewShape? shape;
@@ -120,7 +120,7 @@ final class SheetDraft {
     marks.clear();
     markedSegments = 0;
     forgetLive();
-    mirrorWidth = null;
+    copies = const [];
     shape = null;
   }
 }
@@ -382,11 +382,10 @@ class DocumentPainter extends CustomPainter {
         }
 
         trait();
-        final mirror = drawn.mirrorWidth;
-        if (mirror != null) {
-          canvas.save();
-          canvas.translate(mirror, 0);
-          canvas.scale(-1, 1);
+        for (final copy in drawn.copies) {
+          canvas
+            ..save()
+            ..transform(copy.matrix);
           trait();
           canvas.restore();
         }

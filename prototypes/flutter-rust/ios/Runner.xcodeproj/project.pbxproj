@@ -16,6 +16,9 @@
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		C010A0000000000000000002 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C010A0000000000000000001 /* PrivacyInfo.xcprivacy */; };
+		C010A0000000000000000014 /* ColorFilm.swift in Sources */ = {isa = PBXBuildFile; fileRef = C010A0000000000000000011 /* ColorFilm.swift */; };
+		C010A0000000000000000015 /* ColorPictures.swift in Sources */ = {isa = PBXBuildFile; fileRef = C010A0000000000000000012 /* ColorPictures.swift */; };
+		C010A0000000000000000016 /* ColorVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = C010A0000000000000000013 /* ColorVoice.swift */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 /* End PBXBuildFile section */
 
@@ -61,6 +64,9 @@
 		97C147001CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		C010A0000000000000000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		C010A0000000000000000011 /* ColorFilm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorFilm.swift; sourceTree = "<group>"; };
+		C010A0000000000000000012 /* ColorPictures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorPictures.swift; sourceTree = "<group>"; };
+		C010A0000000000000000013 /* ColorVoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorVoice.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -100,6 +106,7 @@
 			children = (
 				9740EEB11CF90186004384FC /* Flutter */,
 				97C146F01CF9000F007C117D /* Runner */,
+				C010A0000000000000000010 /* Apple */,
 				97C146EF1CF9000F007C117D /* Products */,
 				331C8082294A63A400263BE5 /* RunnerTests */,
 			);
@@ -130,6 +137,17 @@
 			);
 			path = Runner;
 			sourceTree = "<group>";
+		};
+		C010A0000000000000000010 /* Apple */ = {
+			isa = PBXGroup;
+			children = (
+				C010A0000000000000000011 /* ColorFilm.swift */,
+				C010A0000000000000000012 /* ColorPictures.swift */,
+				C010A0000000000000000013 /* ColorVoice.swift */,
+			);
+			name = Apple;
+			path = ../apple;
+			sourceTree = SOURCE_ROOT;
 		};
 /* End PBXGroup section */
 
@@ -288,6 +306,9 @@
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
+				C010A0000000000000000014 /* ColorFilm.swift in Sources */,
+				C010A0000000000000000015 /* ColorPictures.swift in Sources */,
+				C010A0000000000000000016 /* ColorVoice.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

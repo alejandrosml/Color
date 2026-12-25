@@ -3,10 +3,11 @@
 // applies at once, behind the dialog, and is kept for the next launches.
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'decor_motion.dart';
+import 'error_journal_dialog.dart';
 import 'fit_to_screen.dart';
 import 'studio_colors.dart';
 import 'studio_options.dart';
@@ -14,10 +15,11 @@ import 'platform_words.dart';
 import 'touch_calibration.dart';
 import 'language.dart';
 import 'universe.dart';
+import 'voice.dart';
 
 /// How the options were left: closed, or towards one of the two dialogs
 /// that the simplest interface no longer shows in its header.
-enum OptionsExit { closed, help, about }
+enum OptionsExit { closed, help, about, scribble }
 
 Future<OptionsExit> showOptionsDialog(
   BuildContext context, {
@@ -46,6 +48,16 @@ class OptionsDialog extends StatefulWidget {
 class _OptionsDialogState extends State<OptionsDialog> {
   StudioOptionsStore get store => widget.store;
   bool _ready = false;
+
+  // Fourteen languages would push the rest of the options out of sight: that
+  // of the device and the chosen one first, and the others when asked for.
+  // They stay until the dialog closes, so that nothing moves under a pointer.
+  bool _allLanguages = false;
+  late final _firstLanguage = store.value.language;
+
+  /// « Color parle » was switched on, and the device has no voice for the
+  /// language of the interface.
+  bool _voiceless = false;
   Timer? _settling;
 
   @override
@@ -60,6 +72,24 @@ class _OptionsDialogState extends State<OptionsDialog> {
   void dispose() {
     _settling?.cancel();
     super.dispose();
+  }
+
+  // Switched on, Color says so: the adult hears the voice, or reads why there
+  // is none.
+  Future<void> _speaks(bool on, StudioOptions options) async {
+    unawaited(store.change(options.copyWith(speaks: on)));
+    final voice = context.findAncestorWidgetOfExactType<VoiceGuide>()?.voice;
+    if (!on || voice == null) return setState(() => _voiceless = false);
+    final language = appLanguage.value;
+    final ready = await voice.ready(language);
+    if (!mounted || !store.value.speaks) return;
+    setState(() => _voiceless = !ready);
+    if (ready) {
+      voice.say(
+        tr('Bonjour ! Maintenant, je dis le nom des boutons.'),
+        language,
+      );
+    }
   }
 
   static const _heading = TextStyle(fontSize: 16, fontWeight: FontWeight.w700);
@@ -292,6 +322,46 @@ class _OptionsDialogState extends State<OptionsDialog> {
     ];
   }
 
+  /// One choice among a few, each a chip large enough for any hand.
+  Widget _choice<T extends Enum>({
+    required String title,
+    required String subtitle,
+    required List<T> values,
+    required T chosen,
+    required String name,
+    required String Function(T value) label,
+    required ValueChanged<T> onChosen,
+  }) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: const TextStyle(fontSize: 16)),
+        const SizedBox(height: 2),
+        Text(subtitle, style: const TextStyle(fontSize: 13, height: 1.3)),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final value in values)
+              ChoiceChip(
+                key: Key('$name-${value.name}'),
+                label: Text(label(value)),
+                labelStyle: const TextStyle(fontSize: 15),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 10,
+                ),
+                selected: value == chosen,
+                onSelected: (_) => onChosen(value),
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => Focus(
     // Keys are swallowed while the dialog settles, wherever the focus is;
@@ -333,22 +403,40 @@ class _OptionsDialogState extends State<OptionsDialog> {
               runSpacing: 8,
               children: [
                 for (final choice in LanguageChoice.values)
-                  ChoiceChip(
-                    key: Key('language-${choice.key}'),
-                    label: Text(switch (choice) {
-                      LanguageChoice.device => tr('Celle de l’appareil'),
+                  if (_allLanguages ||
+                      choice == LanguageChoice.device ||
+                      choice == _firstLanguage ||
+                      choice == options.language)
+                    ChoiceChip(
+                      key: Key('language-${choice.key}'),
                       // Each language named in itself.
-                      LanguageChoice.french => 'Français',
-                      LanguageChoice.english => 'English',
-                    }),
+                      label: Text(
+                        choice.language?.ownName ?? tr('Celle de l’appareil'),
+                        locale: choice.language?.locale,
+                      ),
+                      labelStyle: TextStyle(
+                        fontSize: 15,
+                        fontFamilyFallback: choice.language?.pack.fonts,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 10,
+                      ),
+                      selected: options.language == choice,
+                      onSelected: (_) =>
+                          store.change(options.copyWith(language: choice)),
+                    ),
+                if (!_allLanguages)
+                  ActionChip(
+                    key: const Key('allLanguages'),
+                    avatar: Icon(Icons.expand_more, color: studioGreen),
+                    label: Text(tr('Toutes les langues')),
                     labelStyle: const TextStyle(fontSize: 15),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
                       vertical: 10,
                     ),
-                    selected: options.language == choice,
-                    onSelected: (_) =>
-                        store.change(options.copyWith(language: choice)),
+                    onPressed: () => setState(() => _allLanguages = true),
                   ),
               ],
             ),
@@ -356,6 +444,44 @@ class _OptionsDialogState extends State<OptionsDialog> {
             Text(tr('L’interface'), style: _heading),
             const SizedBox(height: 8),
             for (final level in InterfaceLevel.values) _level(level, options),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tr('Gribouille, dès 2 ans'),
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          tr(
+                            'Toute la surface dessine, avec tous les doigts, la souris ou le clavier, et aucun bouton à toucher par erreur. Pour en sortir, un adulte garde le doigt sur le cadenas.',
+                          ),
+                          style: const TextStyle(fontSize: 13, height: 1.3),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  OutlinedButton(
+                    key: const Key('startScribble'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(88, 48),
+                    ),
+                    onPressed: () =>
+                        Navigator.pop(context, OptionsExit.scribble),
+                    child: Text(tr('Commencer')),
+                  ),
+                ],
+              ),
+            ),
             const SizedBox(height: 8),
             Text(tr('Ce que Color propose'), style: _heading),
             _switch(
@@ -373,6 +499,19 @@ class _OptionsDialogState extends State<OptionsDialog> {
               value: options.sounds,
               onChanged: (value) =>
                   store.change(options.copyWith(sounds: value)),
+            ),
+            _switch(
+              key: const Key('optionSpeaks'),
+              title: tr('Color parle'),
+              subtitle: _voiceless
+                  ? tr(
+                      'Cet appareil n’a pas de voix pour cette langue. On en ajoute une dans ses réglages, puis on rallume cette option.',
+                    )
+                  : tr(
+                      'Pour qui ne lit pas encore : la voix de l’appareil dit le nom des boutons et des couleurs, le conseil de l’outil, les questions et les fiches du décor. Rien ne sort de l’appareil.',
+                    ),
+              value: options.speaks,
+              onChanged: (value) => _speaks(value, options),
             ),
             _switch(
               key: const Key('optionCompanion'),
@@ -425,6 +564,47 @@ class _OptionsDialogState extends State<OptionsDialog> {
               onChanged: (value) =>
                   store.change(options.copyWith(steadyHand: value)),
             ),
+            _choice(
+              title: tr('Cliquer en s’arrêtant'),
+              subtitle: tr(
+                'Le pointeur clique tout seul quand il reste sur un bouton ou sur la feuille : pour une commande oculaire, une souris de tête, une main qui ne peut pas appuyer. À côté, il se repose. Il faut une souris, ou ce qui en tient lieu.',
+              ),
+              values: DwellTime.values,
+              chosen: options.dwell,
+              name: 'dwell',
+              label: (time) => time.label,
+              onChosen: (time) => store.change(options.copyWith(dwell: time)),
+            ),
+            _choice(
+              title: tr('Contacteurs'),
+              subtitle: switch (options.switches) {
+                SwitchMode.two => tr(
+                  'Espace passe au bouton suivant, Entrée le choisit. Sur la feuille, une rose des vents mène le pinceau.',
+                ),
+                _ => tr(
+                  'Les boutons s’éclairent l’un après l’autre ; Espace ou Entrée choisit celui qui est éclairé. Sur la feuille, une rose des vents mène le pinceau.',
+                ),
+              },
+              values: SwitchMode.values,
+              chosen: options.switches,
+              name: 'switches',
+              label: (mode) => mode.label,
+              onChosen: (mode) =>
+                  store.change(options.copyWith(switches: mode)),
+            ),
+            if (options.switches != SwitchMode.off)
+              _choice(
+                title: tr('Allure des contacteurs'),
+                subtitle: tr(
+                  'Le temps passé sur chaque bouton, et la vitesse du pinceau.',
+                ),
+                values: SwitchPace.values,
+                chosen: options.switchPace,
+                name: 'switchPace',
+                label: (pace) => pace.label,
+                onChosen: (pace) =>
+                    store.change(options.copyWith(switchPace: pace)),
+              ),
             ListTile(
               key: const Key('optionTouchShift'),
               contentPadding: const EdgeInsets.symmetric(horizontal: 4),
@@ -454,10 +634,12 @@ class _OptionsDialogState extends State<OptionsDialog> {
                 onPressed: () async {
                   final shift = await showTouchCalibration(context);
                   if (shift == null) return;
-                  store.change(
-                    store.value.copyWith(
-                      touchShiftX: shift.dx,
-                      touchShiftY: shift.dy,
+                  unawaited(
+                    store.change(
+                      store.value.copyWith(
+                        touchShiftX: shift.dx,
+                        touchShiftY: shift.dy,
+                      ),
                     ),
                   );
                 },
@@ -478,7 +660,7 @@ class _OptionsDialogState extends State<OptionsDialog> {
               key: const Key('optionScreenKeyboard'),
               title: tr('Clavier à l’écran'),
               subtitle: forTouch(
-                tr('Des touches à cliquer pour écrire un texte.'),
+                tr('Des touches à l’écran, pour écrire un texte en cliquant.'),
               ),
               value: options.screenKeyboard,
               onChanged: (value) =>
@@ -495,6 +677,16 @@ class _OptionsDialogState extends State<OptionsDialog> {
               value: options.guarded,
               onChanged: (value) =>
                   store.change(options.copyWith(guarded: value)),
+            ),
+            ListTile(
+              key: const Key('optionErrorJournal'),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+              title: Text(
+                tr('Journal des erreurs'),
+                style: const TextStyle(fontSize: 15),
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => showErrorJournal(context),
             ),
             if (store.unsaved)
               Padding(

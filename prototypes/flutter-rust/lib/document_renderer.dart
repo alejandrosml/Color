@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
+import 'pot_motifs.dart';
 import 'rust_document.dart';
 import 'stamp_catalog.dart';
 import 'text_layout.dart';
@@ -87,6 +88,8 @@ Paint insidePaint(StrokeData data, Rect box) {
     ..isAntiAlias = true;
   final look = data.look;
   if (!look.hasGradient || box.width == 0 || box.height == 0) return paint;
+  // A pattern is painted on this ground: see RenderedElement.
+  if (look.gradient.motif != null) return paint;
   final colours = _gradientColours(data.fillRgb!, look.gradientRgb);
   final stops = [
     for (var i = 0; i < gradientStops; i++) i / (gradientStops - 1),
@@ -498,6 +501,34 @@ final class RenderedElement {
   /// sheet_images.dart).
   Rect get paintBounds => _holedBounds;
 
+  /// Whether the element may paint inside [area], in units of the drawing: a
+  /// trait that goes round it does not, though its box holds it (Color 1.5).
+  /// Never false for an element that paints there.
+  bool mayPaintIn(Rect area) {
+    if (!paintBounds.overlaps(area)) return false;
+    if (data.kind != VectorKind.stroke || _transform != null) return true;
+    final c = data.coordinates;
+    if (c.length < 4) return true;
+    // The paint of a trait keeps to a distance of the straight lines that
+    // join its points.
+    final near = area.inflate(_paintReach(data));
+    var x = c[0];
+    var y = c[1];
+    for (var i = 2; i < c.length; i += 2) {
+      final nextX = c[i];
+      final nextY = c[i + 1];
+      if (math.max(x, nextX) >= near.left &&
+          math.min(x, nextX) <= near.right &&
+          math.max(y, nextY) >= near.top &&
+          math.min(y, nextY) <= near.bottom) {
+        return true;
+      }
+      x = nextX;
+      y = nextY;
+    }
+    return false;
+  }
+
   /// Where the element may paint, as the sheet shows it: the layer that
   /// its holes are taken out of. Its box, grown by how far its paint goes
   /// past its points, then turned.
@@ -542,9 +573,28 @@ final class RenderedElement {
     }
     final path = _path!;
     final fill = _fill;
-    if (fill != null) canvas.drawPath(path, fill);
+    if (fill != null) _paintInside(canvas, path, fill);
     canvas.drawPath(path, _stroke!);
   }
+
+  void _paintInside(Canvas canvas, Path path, Paint fill) {
+    canvas.drawPath(path, fill);
+    final motif = _motif;
+    if (motif == null) return;
+    canvas.save();
+    canvas.clipPath(path);
+    canvas.drawPath(motif, _motifPaint);
+    canvas.restore();
+  }
+
+  /// The pattern of its inside (Color 1.5), made once, on the first paint.
+  late final Path? _motif = switch (data.look.gradient.motif) {
+    final motif? when data.fillRgb != null => motifOver(motif, controlBounds),
+    _ => null,
+  };
+  late final Paint _motifPaint = Paint()
+    ..color = Color(0xff000000 | data.look.gradientRgb)
+    ..isAntiAlias = true;
 
   /// The share of its time that a filled shape spends on its outline; its
   /// inside appears during the rest.

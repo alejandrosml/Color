@@ -14,315 +14,13 @@ import 'file_operation_cleanup_exception.dart';
 import 'object_look.dart';
 import 'bounded_project_reader.dart';
 import 'borrowed_isolate_job.dart';
+import 'stamp_drawings.dart';
 
 export 'object_look.dart';
 
-/// Bound of layered v4 and v5; v1/v2/v3 retain their smaller native bounds.
-const int maxProjectBytes = 95_228_985;
-const int maxBackgroundBytes = 68 * 1024 * 1024;
-const int maxBackgroundDimension = 8192;
-const int maxBackgroundPixels = 16 * 1024 * 1024;
-
-/// Native limits of text objects: UTF-8 bytes, lines and size in document units.
-const int maxTextBytes = 2048;
-const int maxTextLines = 32;
-const double minTextSize = 4;
-const double maxTextSize = 2048;
-const int maxLayers = 16;
-
-/// The fonts a text may have (EpNewObject.param of a text).
-const int textFontCount = 5;
-
-/// Points kept exact by [RustDocument.addObject] (EpNewObject.quant 255);
-/// 0 to 10 round them to 1/2^quant of a unit.
-const int exactPoints = 255;
-
-/// Colour of the sheet of a new document.
-const int whitePaper = 0xffffff;
-
-/// Newest project format that this version of Color reads and writes:
-/// version 5 brought locked layers and closed contours, those of the
-/// colouring pages; version 6, of Color 1.1, compressed blocks each with its
-/// check, and what objects gained (turn, mirror, tools, pressures, gradients,
-/// fonts, holes); version 7, of Color 1.3, the passes of the eraser, written
-/// only for a drawing that has some, so that one never erased stays
-/// readable by Color 1.1 and 1.2.
-const int newestProjectVersion = 7;
-
-/// The format version announced by the first bytes of a Color project, or
-/// null when they are not the beginning of one. Only a hint to explain a
-/// refusal: the core alone decides what is a valid project.
-int? announcedProjectVersion(List<int> bytes) {
-  const magic = [0x45, 0x44, 0x55, 0x50, 0x41, 0x49, 0x4e, 0x54]; // EDUPAINT
-  if (bytes.length < 12) return null;
-  for (var index = 0; index < magic.length; index++) {
-    if (bytes[index] != magic[index]) return null;
-  }
-  // The two bytes after the version are flags that every version leaves at 0.
-  if (bytes[10] != 0 || bytes[11] != 0) return null;
-  return bytes[8] | bytes[9] << 8;
-}
-
-/// A project that the core refused and that announces a newer format: most
-/// likely written by a later version of Color. Nothing was loaded from it.
-class NewerProjectException extends FormatException {
-  NewerProjectException(this.version)
-    : super(
-        'Ce projet Color annonce le format $version ; cette version de Color '
-        'lit les formats 1 à $newestProjectVersion.',
-      );
-  final int version;
-}
-
-// What to throw when the core refuses project bytes.
-FormatException _projectRefusal(List<int> bytes) {
-  final version = announcedProjectVersion(bytes);
-  return version != null && version > newestProjectVersion
-      ? NewerProjectException(version)
-      : const FormatException(
-          'Ce fichier n’est pas un projet Color valide ou sa version est inconnue.',
-        );
-}
-
-/// The index of each value is the native object kind.
-enum VectorKind {
-  stroke,
-  line,
-  rectangle,
-  ellipse,
-  text,
-  stamp,
-
-  /// A closed polygon of three points or more, the last joined to the
-  /// first: the zones and the lines of a colouring page. No tool draws one;
-  /// a page or a project of version 5 brings them.
-  contour;
-
-  /// Text and stamps are boxes without an outline width.
-  bool get isBoxObject => this == text || this == stamp;
-
-  /// Rectangles, ovals and contours may have an inside, of its own colour.
-  bool get canFill => this == rectangle || this == ellipse || this == contour;
-}
-
-final class _EpDocument extends Opaque {}
-
-final class _EpExportSnapshot extends Opaque {}
-
-final class _EpLiveStroke extends Opaque {}
-
-final class _EpPoint extends Struct {
-  @Float()
-  external double x;
-  @Float()
-  external double y;
-}
-
-/// One hole of the eraser of Color 1.3, as ep_copy_holes gives it.
-final class _EpHole extends Struct {
-  @Float()
-  external double radius;
-  @Uint32()
-  external int order;
-  @Uint32()
-  external int pointCount;
-}
-
-final class _EpStrokeInfo extends Struct {
-  @Uint32()
-  external int rgb;
-  @Float()
-  external double width;
-  @Size()
-  external int pointCount;
-}
-
-final class _EpObjectStyle extends Struct {
-  @Uint32()
-  external int kind;
-  @Uint32()
-  external int fillEnabled;
-  @Uint32()
-  external int fillRgb;
-}
-
-final class _EpBackgroundInfo extends Struct {
-  @Uint32()
-  external int width;
-  @Uint32()
-  external int height;
-  @Size()
-  external int byteCount;
-}
-
-final class _EpLayerInfo extends Struct {
-  @Uint32()
-  external int id;
-  @Uint32()
-  external int visible;
-  @Size()
-  external int objectCount;
-}
-
-final class _EpObjectExtra extends Struct {
-  @Uint32()
-  external int layer;
-  @Uint32()
-  external int param;
-  @Size()
-  external int textBytes;
-}
-
-final class _EpObjectLook extends Struct {
-  @Float()
-  external double rotation;
-  @Uint32()
-  external int mirror;
-  @Uint32()
-  external int tool;
-  @Uint32()
-  external int seed;
-  @Uint32()
-  external int gradient;
-  @Uint32()
-  external int gradientRgb;
-  @Array(4)
-  external Array<Float> gradientPoints;
-}
-
-final class _EpNewObject extends Struct {
-  external Pointer<_EpPoint> points;
-  @Size()
-  external int count;
-  external _EpObjectStyle style;
-  @Uint32()
-  external int rgb;
-  @Float()
-  external double width;
-  @Uint32()
-  external int param;
-  external Pointer<Uint8> text;
-  @Size()
-  external int textLength;
-  external _EpObjectLook look;
-  external Pointer<Uint8> pressures;
-  external Pointer<Uint32> rings;
-  @Size()
-  external int ringCount;
-  @Uint32()
-  external int quant;
-  @Uint32()
-  external int placement;
-  @Size()
-  external int above;
-}
-
-final class _EpMark extends Struct {
-  @Uint32()
-  external int shape;
-  @Uint32()
-  external int rgb;
-  @Uint32()
-  external int alpha;
-  @Uint32()
-  external int group;
-  @Uint32()
-  external int first;
-  @Uint32()
-  external int count;
-  @Float()
-  external double radius;
-}
-
-/// The core's tool number of a zone poured by the paint pot.
-const _zoneTool = 32;
-
-void _writeLook(_EpObjectLook target, ObjectLook look) {
-  target.rotation = look.rotation;
-  target.mirror = look.mirrorBits;
-  target.tool = look.zone ? _zoneTool : look.tool.code;
-  target.seed = look.seed;
-  target.gradient = look.gradient.index;
-  target.gradientRgb = look.gradientRgb;
-  for (var i = 0; i < 4; i++) {
-    target.gradientPoints[i] = look.gradientPoints.length == 4
-        ? look.gradientPoints[i]
-        : 0;
-  }
-}
-
-ObjectLook? _readLook(_EpObjectLook source) {
-  final zone = source.tool == _zoneTool;
-  final tool = zone ? BrushTool.round : BrushTool.fromCode(source.tool);
-  if (tool == null ||
-      source.mirror < 0 ||
-      source.mirror > 3 ||
-      source.gradient < 0 ||
-      source.gradient >= GradientKind.values.length ||
-      !source.rotation.isFinite) {
-    return null;
-  }
-  return ObjectLook(
-    rotation: source.rotation,
-    mirrorX: source.mirror & 1 != 0,
-    mirrorY: source.mirror & 2 != 0,
-    tool: tool,
-    zone: zone,
-    seed: source.seed,
-    gradient: GradientKind.values[source.gradient],
-    gradientRgb: source.gradientRgb,
-    gradientPoints: List<double>.unmodifiable([
-      for (var i = 0; i < 4; i++) source.gradientPoints[i],
-    ]),
-  );
-}
-
-/// One layer of the stack, bottom first. [id] is stable within a document.
-class LayerData {
-  const LayerData({
-    required this.id,
-    required this.visible,
-    required this.objectCount,
-    this.locked = false,
-  });
-  final int id;
-  final bool visible;
-  final int objectCount;
-
-  /// A layer of a colouring page. The core keeps it whole: it is never the
-  /// active layer, never removed nor moved, and its objects never change,
-  /// except the colour of a fill that one already has (the paint pot's). It
-  /// may be hidden and shown.
-  final bool locked;
-
-  @override
-  bool operator ==(Object other) =>
-      other is LayerData &&
-      other.id == id &&
-      other.visible == visible &&
-      other.objectCount == objectCount &&
-      other.locked == locked;
-  @override
-  int get hashCode => Object.hash(id, visible, objectCount, locked);
-}
-
-/// Immutable metadata; reading this does not copy the embedded PNG.
-class BackgroundInfo {
-  const BackgroundInfo({
-    required this.width,
-    required this.height,
-    required this.byteCount,
-  });
-  final int width;
-  final int height;
-  final int byteCount;
-}
-
-class DocumentPoint {
-  const DocumentPoint(this.x, this.y);
-  final double x;
-  final double y;
-}
+part 'core_bindings.dart';
+part 'document_data.dart';
+part 'document_jobs.dart';
 
 /// The points of an element as the core keeps them: x then y of each point,
 /// in single precision, one after the other in [coordinates]. Eight bytes a
@@ -378,1292 +76,6 @@ final class DocumentPoints extends ListBase<DocumentPoint> {
   @override
   void operator []=(int index, DocumentPoint value) =>
       throw UnsupportedError('Les points d’un élément ne changent pas.');
-}
-
-/// A pass of the eraser over an element (Color 1.3): the points within
-/// [radius] of its line — of its point, for a press without a move — are no
-/// longer painted. Where the sheet shows the element before its turn and
-/// mirror, as its own points, in units of the sheet.
-class ObjectHole {
-  const ObjectHole(this.radius, this.order, this.coordinates);
-
-  final double radius;
-
-  /// The number of elements the drawing had when the eraser passed: the
-  /// film shows the hole once it has revealed that many.
-  final int order;
-
-  /// x then y of each point of its line.
-  final Float32List coordinates;
-
-  int get pointCount => coordinates.length >> 1;
-
-  /// Whether [position], where the sheet shows the element before its
-  /// turn, is taken away by this pass.
-  bool covers(double x, double y) {
-    final c = coordinates;
-    if (c.length == 2) {
-      final dx = x - c[0], dy = y - c[1];
-      return dx * dx + dy * dy <= radius * radius;
-    }
-    for (var i = 2; i < c.length; i += 2) {
-      final ax = c[i - 2], ay = c[i - 1];
-      final dx = c[i] - ax, dy = c[i + 1] - ay;
-      final length = dx * dx + dy * dy;
-      var t = length == 0 ? 0.0 : ((x - ax) * dx + (y - ay) * dy) / length;
-      t = t.clamp(0.0, 1.0);
-      final ex = x - (ax + t * dx), ey = y - (ay + t * dy);
-      if (ex * ex + ey * ey <= radius * radius) return true;
-    }
-    return false;
-  }
-}
-
-class StrokeData {
-  StrokeData(
-    List<DocumentPoint> points,
-    this.rgb,
-    this.width, {
-    this.kind = VectorKind.stroke,
-    this.fillRgb,
-    this.layer = 0,
-    this.text,
-    this.stamp,
-    this.look = ObjectLook.plain,
-    this.pressures,
-    this.rings,
-    this.font = 0,
-    ObjectMarks? marks,
-    this.holes = const [],
-  }) : points = DocumentPoints.of(points),
-       marks = marks ?? ObjectMarks.empty;
-  final DocumentPoints points;
-
-  /// The passes of the eraser over the element (Color 1.3), oldest first:
-  /// where it is no longer painted. Empty for an element never erased.
-  final List<ObjectHole> holes;
-
-  /// Turn, mirror, tool and gradient (Color 1.1).
-  final ObjectLook look;
-
-  /// The pressure of each point of a freehand stroke drawn with a stylus,
-  /// 1 to 255 (the width there is width × p / 255); null otherwise.
-  final Uint8List? pressures;
-
-  /// The point count of each ring of a contour with holes (the zone of the
-  /// paint pot), filled by the even-odd rule; null for a single ring.
-  final Uint32List? rings;
-
-  /// The font of a text: 0 DejaVu Sans, 1 Atkinson Hyperlegible, 2 Comic
-  /// Neue, 3 Fredoka, 4 Playwrite France Traditionnelle.
-  final int font;
-
-  /// What the screen paints for a stroke of a tool of Color 1.1, or of a
-  /// stylus: empty for a stroke painted as a line, as in 1.0.
-  final ObjectMarks marks;
-
-  /// x then y of each point, in single precision: what loops over every
-  /// point read. See [DocumentPoints].
-  Float32List get coordinates => points.coordinates;
-  final int rgb;
-
-  /// Outline width; the size of a text; always 1 for a stamp.
-  final double width;
-  final VectorKind kind;
-
-  /// Colour of the inside of a rectangle, an oval or a contour; null for an
-  /// element without one.
-  final int? fillRgb;
-
-  /// Identifier of the owning layer.
-  final int layer;
-
-  /// Characters of a text object, lines separated by a line feed.
-  final String? text;
-
-  /// Catalogue identifier of a stamp object.
-  final int? stamp;
-
-  /// Half of the painted outline around the control points.
-  double get outlineRadius => kind.isBoxObject ? 0 : width / 2;
-
-  /// Whether it has an inside of another colour than white: a zone of a
-  /// colouring page, white when the page is made, once the paint pot has
-  /// coloured it.
-  bool get colouredInside => fillRgb != null && fillRgb != whitePaper;
-}
-
-/// Everything a new object is, for [RustDocument.addObjects].
-class NewObject {
-  NewObject(
-    this.kind,
-    this.points, {
-    required this.rgb,
-    required this.width,
-    this.fillRgb,
-    this.look = ObjectLook.plain,
-    this.pressures,
-    this.rings,
-    this.param = 0,
-    this.text,
-    this.quant = exactPoints,
-    this.bottom = false,
-    this.above,
-  });
-  final VectorKind kind;
-  final List<DocumentPoint> points;
-  final int rgb;
-  final double width;
-  final int? fillRgb;
-  final ObjectLook look;
-  final Uint8List? pressures;
-  final List<int>? rings;
-  final int param;
-  final String? text;
-  final int quant;
-
-  /// At the bottom of the active layer, under what it holds; else on top.
-  final bool bottom;
-
-  /// Just above this object of the active layer, whatever [bottom] says: an
-  /// object added alone, as the paint pot pours a zone over an earlier one.
-  final int? above;
-
-  bool get valid =>
-      points.isNotEmpty &&
-      points.length <= 100000 &&
-      rgb >= 0 &&
-      rgb <= 0xffffff &&
-      width.isFinite &&
-      points.every((p) => p.x.isFinite && p.y.isFinite) &&
-      (fillRgb == null || (fillRgb! >= 0 && fillRgb! <= 0xffffff)) &&
-      (pressures == null || pressures!.length == points.length) &&
-      (text == null ||
-          (text!.isNotEmpty && utf8.encode(text!).length <= maxTextBytes)) &&
-      (quant == exactPoints || (quant >= 0 && quant <= 10)) &&
-      (above == null || above! >= 0);
-
-  // Fills [target], borrowing from [arena] what lives as long as the call.
-  void _write(_EpNewObject target, Arena arena) {
-    final buffer = arena<_EpPoint>(points.length);
-    for (var i = 0; i < points.length; i++) {
-      buffer[i].x = points[i].x;
-      buffer[i].y = points[i].y;
-    }
-    target.points = buffer;
-    target.count = points.length;
-    target.style.kind = kind.index;
-    target.style.fillEnabled = fillRgb == null ? 0 : 1;
-    target.style.fillRgb = fillRgb ?? 0;
-    target.rgb = rgb;
-    target.width = width;
-    target.param = param;
-    final encoded = text == null ? null : utf8.encode(text!);
-    if (encoded != null) {
-      final bytes = arena<Uint8>(encoded.length);
-      bytes.asTypedList(encoded.length).setAll(0, encoded);
-      target.text = bytes;
-      target.textLength = encoded.length;
-    } else {
-      target.text = nullptr;
-      target.textLength = 0;
-    }
-    _writeLook(target.look, look);
-    final pressed = pressures;
-    if (pressed != null) {
-      final bytes = arena<Uint8>(pressed.length);
-      bytes.asTypedList(pressed.length).setAll(0, pressed);
-      target.pressures = bytes;
-    } else {
-      target.pressures = nullptr;
-    }
-    final kept = rings;
-    if (kept != null && kept.isNotEmpty) {
-      final counts = arena<Uint32>(kept.length);
-      counts.asTypedList(kept.length).setAll(0, kept);
-      target.rings = counts;
-      target.ringCount = kept.length;
-    } else {
-      target.rings = nullptr;
-      target.ringCount = 0;
-    }
-    target.quant = quant;
-    final over = above;
-    target.placement = over != null ? 2 : (bottom ? 1 : 0);
-    target.above = over ?? 0;
-  }
-}
-
-/// The most corners of a magnet shape.
-const int maxShapeCorners = 12;
-
-/// The shapes of Color 1.1 drawn in a box; the index is the core's number.
-enum NewShape { triangle, star, heart, diamond, hexagon, arrow }
-
-/// What a stroke of the magnet tool became: a line (its ends), a broken line
-/// (kind stroke, its corners), a rectangle or an ellipse (its box's corners,
-/// an ellipse turned by [rotation]), or a polygon (contour, its corners).
-class RecognisedShape {
-  const RecognisedShape(this.kind, this.points, this.rotation);
-  final VectorKind kind;
-  final List<DocumentPoint> points;
-  final double rotation;
-}
-
-/// What a damaged project gave: its [document], the layers that were lost
-/// (bit i for the layer at position i of its table, emptied) and whether its
-/// image was lost.
-class DamagedProjectRescue {
-  const DamagedProjectRescue(
-    this.document, {
-    required this.lostLayers,
-    required this.lostImage,
-  });
-  final RustDocument document;
-  final int lostLayers;
-  final bool lostImage;
-
-  /// Whether the drawing had an image, lost or not.
-  bool get hadImage => lostImage || document.backgroundInfo != null;
-
-  /// How many layers were emptied.
-  int get lostLayerCount {
-    var count = 0;
-    for (var bits = lostLayers; bits != 0; bits >>= 1) {
-      count += bits & 1;
-    }
-    return count;
-  }
-}
-
-/// What the paint pot fills: nothing (the point is on ink), the sheet's own
-/// colour (no line closes anything), or the rings of a zone, in pixels of
-/// the mask: the outer one and those of its holes, filled even-odd.
-class FillZone {
-  const FillZone.onInk() : points = null, rings = null, wholeSheet = false;
-  const FillZone.wholeSheet() : points = null, rings = null, wholeSheet = true;
-  const FillZone.rings(DocumentPoints this.points, Uint32List this.rings)
-    : wholeSheet = false;
-  final DocumentPoints? points;
-  final Uint32List? rings;
-  final bool wholeSheet;
-  bool get onInk => points == null && !wholeSheet;
-}
-
-class RustCoreException implements Exception {
-  const RustCoreException(this.operation, this.code);
-  final String operation;
-  final int code;
-  @override
-  String toString() => code == -2
-      ? 'Mémoire insuffisante pour $operation. Le dessin précédent est conservé.'
-      : 'Le cœur a refusé $operation (code $code) : une limite du dessin est atteinte, ou la demande n’est pas valide. Le dessin précédent est conservé.';
-}
-
-/// The characters of a text exactly as the core holds them. The decoder
-/// drops a byte-order mark at the very beginning; the core counts it as a
-/// character like any other, and what is cached here must be what it stores.
-String _decodeText(Uint8List bytes) {
-  final text = utf8.decode(bytes);
-  final marked =
-      bytes.length >= 3 &&
-      bytes[0] == 0xef &&
-      bytes[1] == 0xbb &&
-      bytes[2] == 0xbf;
-  return marked ? '\ufeff$text' : text;
-}
-
-class _Bindings {
-  _Bindings(this.library, this.path);
-  final DynamicLibrary library;
-  final String path;
-  late final create = library
-      .lookupFunction<
-        Pointer<_EpDocument> Function(Uint32, Uint32),
-        Pointer<_EpDocument> Function(int, int)
-      >('ep_document_new');
-  late final snapshotNew = library
-      .lookupFunction<
-        Pointer<_EpExportSnapshot> Function(
-          Pointer<_EpDocument>,
-          Pointer<Int32>,
-        ),
-        Pointer<_EpExportSnapshot> Function(
-          Pointer<_EpDocument>,
-          Pointer<Int32>,
-        )
-      >('ep_export_snapshot_new');
-  late final snapshotFree = library
-      .lookupFunction<
-        Void Function(Pointer<_EpExportSnapshot>),
-        void Function(Pointer<_EpExportSnapshot>)
-      >('ep_export_snapshot_free');
-  late final snapshotProjectSize = library
-      .lookupFunction<
-        Size Function(Pointer<_EpExportSnapshot>),
-        int Function(Pointer<_EpExportSnapshot>)
-      >('ep_export_snapshot_project_size');
-  late final snapshotCopyProject = library
-      .lookupFunction<
-        Int32 Function(Pointer<_EpExportSnapshot>, Pointer<Uint8>, Size),
-        int Function(Pointer<_EpExportSnapshot>, Pointer<Uint8>, int)
-      >('ep_export_snapshot_copy_project');
-  late final snapshotSvg = library
-      .lookupFunction<
-        Pointer<Utf8> Function(Pointer<_EpExportSnapshot>),
-        Pointer<Utf8> Function(Pointer<_EpExportSnapshot>)
-      >('ep_export_snapshot_export_svg');
-  late final free = library
-      .lookupFunction<
-        Void Function(Pointer<_EpDocument>),
-        void Function(Pointer<_EpDocument>)
-      >('ep_document_free');
-  late final width = library
-      .lookupFunction<
-        Uint32 Function(Pointer<_EpDocument>),
-        int Function(Pointer<_EpDocument>)
-      >('ep_document_width');
-  late final height = library
-      .lookupFunction<
-        Uint32 Function(Pointer<_EpDocument>),
-        int Function(Pointer<_EpDocument>)
-      >('ep_document_height');
-  late final count = library
-      .lookupFunction<
-        Size Function(Pointer<_EpDocument>),
-        int Function(Pointer<_EpDocument>)
-      >('ep_stroke_count');
-  late final objectRevision = library
-      .lookupFunction<
-        Uint64 Function(Pointer<_EpDocument>, Size),
-        int Function(Pointer<_EpDocument>, int)
-      >('ep_object_revision');
-  late final undoCount = library
-      .lookupFunction<
-        Size Function(Pointer<_EpDocument>),
-        int Function(Pointer<_EpDocument>)
-      >('ep_undo_count');
-  late final moveObject = library
-      .lookupFunction<
-        Int32 Function(Pointer<_EpDocument>, Size, Float, Float),
-        int Function(Pointer<_EpDocument>, int, double, double)
-      >('ep_move_object');
-  late final constrainObjectMovement = library
-      .lookupFunction<
-        Int32 Function(
-          Pointer<_EpDocument>,
-          Size,
-          Float,
-          Float,
-          Pointer<_EpPoint>,
-        ),
-        int Function(
-          Pointer<_EpDocument>,
-          int,
-          double,
-          double,
-          Pointer<_EpPoint>,
-        )
-      >('ep_constrain_object_movement');
-  late final reorderObject = library
-      .lookupFunction<
-        Int32 Function(Pointer<_EpDocument>, Size, Size),
-        int Function(Pointer<_EpDocument>, int, int)
-      >('ep_reorder_object');
-  late final removeObject = library
-      .lookupFunction<
-        Int32 Function(Pointer<_EpDocument>, Size),
-        int Function(Pointer<_EpDocument>, int)
-      >('ep_remove_object');
-  late final duplicateObject = library
-      .lookupFunction<
-        Int32 Function(Pointer<_EpDocument>, Size, Float, Float),
-        int Function(Pointer<_EpDocument>, int, double, double)
-      >('ep_duplicate_object');
-  late final setObjectStyle = library
-      .lookupFunction<
-        Int32 Function(
-          Pointer<_EpDocument>,
-          Size,
-          Uint32,
-          Float,
-          Uint32,
-          Uint32,
-        ),
-        int Function(Pointer<_EpDocument>, int, int, double, int, int)
-      >('ep_set_object_style');
-  late final redoCount = library
-      .lookupFunction<
-        Size Function(Pointer<_EpDocument>),
-        int Function(Pointer<_EpDocument>)
-      >('ep_redo_count');
-  late final add = library
-      .lookupFunction<
-        Int32 Function(
-          Pointer<_EpDocument>,
-          Pointer<_EpPoint>,
-          Size,
-          Uint32,
-          Float,
-        ),
-        int Function(Pointer<_EpDocument>, Pointer<_EpPoint>, int, int, double)
-      >('ep_add_stroke');
-  late final addShape = library
-      .lookupFunction<
-        Int32 Function(
-          Pointer<_EpDocument>,
-          Pointer<_EpPoint>,
-          Pointer<_EpObjectStyle>,
-          Uint32,
-          Float,
-        ),
-        int Function(
-          Pointer<_EpDocument>,
-          Pointer<_EpPoint>,
-          Pointer<_EpObjectStyle>,
-          int,
-          double,
-        )
-      >('ep_add_shape');
-  late final style = library
-      .lookupFunction<
-        Int32 Function(Pointer<_EpDocument>, Size, Pointer<_EpObjectStyle>),
-        int Function(Pointer<_EpDocument>, int, Pointer<_EpObjectStyle>)
-      >('ep_object_style');
-  late final undo = library
-      .lookupFunction<
-        Int32 Function(Pointer<_EpDocument>),
-        int Function(Pointer<_EpDocument>)
-      >('ep_undo');
-  late final redo = library
-      .lookupFunction<
-        Int32 Function(Pointer<_EpDocument>),
-        int Function(Pointer<_EpDocument>)
-      >('ep_redo');
-  late final info = library
-      .lookupFunction<
-        Int32 Function(Pointer<_EpDocument>, Size, Pointer<_EpStrokeInfo>),
-        int Function(Pointer<_EpDocument>, int, Pointer<_EpStrokeInfo>)
-      >('ep_stroke_info');
-  late final copyPoints = library
-      .lookupFunction<
-        Size Function(Pointer<_EpDocument>, Size, Pointer<_EpPoint>, Size),
-        int Function(Pointer<_EpDocument>, int, Pointer<_EpPoint>, int)
-      >('ep_copy_points');
-  late final export = library
-      .lookupFunction<
-        Pointer<Utf8> Function(Pointer<_EpDocument>),
-        Pointer<Utf8> Function(Pointer<_EpDocument>)
-      >('ep_export_svg');
-  late final freeString = library
-      .lookupFunction<
-        Void Function(Pointer<Utf8>),
-        void Function(Pointer<Utf8>)
-      >('ep_string_free');
-  late final projectSize = library
-      .lookupFunction<
-        Size Function(Pointer<_EpDocument>),
-        int Function(Pointer<_EpDocument>)
-      >('ep_project_size');
-  late final copyProject = library
-      .lookupFunction<
-        Int32 Function(Pointer<_EpDocument>, Pointer<Uint8>, Size),
-        int Function(Pointer<_EpDocument>, Pointer<Uint8>, int)
-      >('ep_copy_project');
-  late final fromProject = library
-      .lookupFunction<
-        Pointer<_EpDocument> Function(Pointer<Uint8>, Size, Pointer<Int32>),
-        Pointer<_EpDocument> Function(Pointer<Uint8>, int, Pointer<Int32>)
-      >('ep_document_from_project');
-  late final loadProject = library
-      .lookupFunction<
-        Int32 Function(Pointer<_EpDocument>, Pointer<Uint8>, Size),
-        int Function(Pointer<_EpDocument>, Pointer<Uint8>, int)
-      >('ep_document_load_project');
-  late final fromBackgroundPng = library
-      .lookupFunction<
-        Pointer<_EpDocument> Function(Pointer<Uint8>, Size, Pointer<Int32>),
-        Pointer<_EpDocument> Function(Pointer<Uint8>, int, Pointer<Int32>)
-      >('ep_document_from_background_png');
-  late final backgroundInfo = library
-      .lookupFunction<
-        Int32 Function(Pointer<_EpDocument>, Pointer<_EpBackgroundInfo>),
-        int Function(Pointer<_EpDocument>, Pointer<_EpBackgroundInfo>)
-      >('ep_background_info');
-  late final copyBackgroundPng = library
-      .lookupFunction<
-        Size Function(Pointer<_EpDocument>, Pointer<Uint8>, Size),
-        int Function(Pointer<_EpDocument>, Pointer<Uint8>, int)
-      >('ep_copy_background_png');
-  late final addText = library
-      .lookupFunction<
-        Int32 Function(
-          Pointer<_EpDocument>,
-          Pointer<_EpPoint>,
-          Uint32,
-          Float,
-          Uint32,
-          Pointer<Uint8>,
-          Size,
-        ),
-        int Function(
-          Pointer<_EpDocument>,
-          Pointer<_EpPoint>,
-          int,
-          double,
-          int,
-          Pointer<Uint8>,
-          int,
-        )
-      >('ep_add_text');
-  late final setText = library
-      .lookupFunction<
-        Int32 Function(
-          Pointer<_EpDocument>,
-          Size,
-          Pointer<_EpPoint>,
-          Uint32,
-          Float,
-          Uint32,
-          Pointer<Uint8>,
-          Size,
-        ),
-        int Function(
-          Pointer<_EpDocument>,
-          int,
-          Pointer<_EpPoint>,
-          int,
-          double,
-          int,
-          Pointer<Uint8>,
-          int,
-        )
-      >('ep_set_text');
-  late final copyObjectText = library
-      .lookupFunction<
-        Size Function(Pointer<_EpDocument>, Size, Pointer<Uint8>, Size),
-        int Function(Pointer<_EpDocument>, int, Pointer<Uint8>, int)
-      >('ep_copy_object_text');
-  late final objectExtra = library
-      .lookupFunction<
-        Int32 Function(Pointer<_EpDocument>, Size, Pointer<_EpObjectExtra>),
-        int Function(Pointer<_EpDocument>, int, Pointer<_EpObjectExtra>)
-      >('ep_object_extra');
-  late final stampCount = library
-      .lookupFunction<Uint32 Function(), int Function()>('ep_stamp_count');
-  late final stampCatalog = library
-      .lookupFunction<Pointer<Utf8> Function(), Pointer<Utf8> Function()>(
-        'ep_stamp_catalog',
-      );
-  late final addStamp = library
-      .lookupFunction<
-        Int32 Function(Pointer<_EpDocument>, Pointer<_EpPoint>, Uint32, Uint32),
-        int Function(Pointer<_EpDocument>, Pointer<_EpPoint>, int, int)
-      >('ep_add_stamp');
-  late final layerCount = library
-      .lookupFunction<
-        Size Function(Pointer<_EpDocument>),
-        int Function(Pointer<_EpDocument>)
-      >('ep_layer_count');
-  late final layerInfo = library
-      .lookupFunction<
-        Int32 Function(Pointer<_EpDocument>, Size, Pointer<_EpLayerInfo>),
-        int Function(Pointer<_EpDocument>, int, Pointer<_EpLayerInfo>)
-      >('ep_layer_info');
-  late final layerLocked = library
-      .lookupFunction<
-        Int32 Function(Pointer<_EpDocument>, Size),
-        int Function(Pointer<_EpDocument>, int)
-      >('ep_layer_locked');
-  late final activeLayer = library
-      .lookupFunction<
-        Uint32 Function(Pointer<_EpDocument>),
-        int Function(Pointer<_EpDocument>)
-      >('ep_active_layer');
-  late final setActiveLayer = library
-      .lookupFunction<
-        Int32 Function(Pointer<_EpDocument>, Uint32),
-        int Function(Pointer<_EpDocument>, int)
-      >('ep_set_active_layer');
-  late final addLayer = library
-      .lookupFunction<
-        Int32 Function(Pointer<_EpDocument>),
-        int Function(Pointer<_EpDocument>)
-      >('ep_add_layer');
-  late final removeLayer = library
-      .lookupFunction<
-        Int32 Function(Pointer<_EpDocument>, Size),
-        int Function(Pointer<_EpDocument>, int)
-      >('ep_remove_layer');
-  late final reorderLayer = library
-      .lookupFunction<
-        Int32 Function(Pointer<_EpDocument>, Size, Size),
-        int Function(Pointer<_EpDocument>, int, int)
-      >('ep_reorder_layer');
-  late final setLayerVisible = library
-      .lookupFunction<
-        Int32 Function(Pointer<_EpDocument>, Size, Uint32),
-        int Function(Pointer<_EpDocument>, int, int)
-      >('ep_set_layer_visible');
-  late final setObjectLayer = library
-      .lookupFunction<
-        Int32 Function(Pointer<_EpDocument>, Size, Uint32),
-        int Function(Pointer<_EpDocument>, int, int)
-      >('ep_set_object_layer');
-  late final paperColor = library
-      .lookupFunction<
-        Uint32 Function(Pointer<_EpDocument>),
-        int Function(Pointer<_EpDocument>)
-      >('ep_paper_color');
-  late final setPaperColor = library
-      .lookupFunction<
-        Int32 Function(Pointer<_EpDocument>, Uint32),
-        int Function(Pointer<_EpDocument>, int)
-      >('ep_set_paper_color');
-  late final scaleObject = library
-      .lookupFunction<
-        Int32 Function(Pointer<_EpDocument>, Size, Float, Float),
-        int Function(Pointer<_EpDocument>, int, double, double)
-      >('ep_scale_object');
-  late final artCount = library
-      .lookupFunction<Uint32 Function(), int Function()>('ep_art_count');
-  late final artCatalog = library
-      .lookupFunction<Pointer<Utf8> Function(), Pointer<Utf8> Function()>(
-        'ep_art_catalog',
-      );
-  late final universeCount = library
-      .lookupFunction<Uint32 Function(), int Function()>('ep_universe_count');
-  late final universe = library
-      .lookupFunction<
-        Pointer<Utf8> Function(Uint32),
-        Pointer<Utf8> Function(int)
-      >('ep_universe');
-  late final universeHeads = library
-      .lookupFunction<Pointer<Utf8> Function(), Pointer<Utf8> Function()>(
-        'ep_universe_heads',
-      );
-  late final pictureFromSvg = library
-      .lookupFunction<
-        Pointer<Utf8> Function(Pointer<Uint8>, Size),
-        Pointer<Utf8> Function(Pointer<Uint8>, int)
-      >('ep_picture_from_svg');
-  late final pageCount = library
-      .lookupFunction<Uint32 Function(), int Function()>('ep_page_count');
-  late final pageCatalog = library
-      .lookupFunction<Pointer<Utf8> Function(), Pointer<Utf8> Function()>(
-        'ep_page_catalog',
-      );
-  late final fromPage = library
-      .lookupFunction<
-        Pointer<_EpDocument> Function(Uint32),
-        Pointer<_EpDocument> Function(int)
-      >('ep_document_from_page');
-  late final soundCount = library
-      .lookupFunction<Uint32 Function(), int Function()>('ep_sound_count');
-  late final soundNames = library
-      .lookupFunction<Pointer<Utf8> Function(), Pointer<Utf8> Function()>(
-        'ep_sound_names',
-      );
-  late final soundWavSize = library
-      .lookupFunction<Size Function(Uint32), int Function(int)>(
-        'ep_sound_wav_size',
-      );
-  late final copySoundWav = library
-      .lookupFunction<
-        Size Function(Uint32, Pointer<Uint8>, Size),
-        int Function(int, Pointer<Uint8>, int)
-      >('ep_copy_sound_wav');
-  late final soundPlay = library
-      .lookupFunction<Int32 Function(Uint32), int Function(int)>(
-        'ep_sound_play',
-      );
-  late final printStart = library
-      .lookupFunction<
-        Int32 Function(Pointer<Uint8>, Uint32, Uint32, Pointer<Utf8>),
-        int Function(Pointer<Uint8>, int, int, Pointer<Utf8>)
-      >('ep_print_start');
-  late final printResult = library
-      .lookupFunction<
-        Int32 Function(Pointer<Uint32>),
-        int Function(Pointer<Uint32>)
-      >('ep_print_result');
-  late final thirdPartyNotices = library
-      .lookupFunction<Pointer<Utf8> Function(), Pointer<Utf8> Function()>(
-        'ep_third_party_notices',
-      );
-  late final syncPath = library
-      .lookupFunction<
-        Int32 Function(Pointer<Utf8>, Uint32),
-        int Function(Pointer<Utf8>, int)
-      >('ep_sync_path');
-
-  // Color 1.1.
-  late final projectBound = library
-      .lookupFunction<
-        Size Function(Pointer<_EpDocument>),
-        int Function(Pointer<_EpDocument>)
-      >('ep_project_bound');
-  late final writeProject = library
-      .lookupFunction<
-        Int32 Function(
-          Pointer<_EpDocument>,
-          Pointer<Uint8>,
-          Size,
-          Uint32,
-          Pointer<Size>,
-        ),
-        int Function(
-          Pointer<_EpDocument>,
-          Pointer<Uint8>,
-          int,
-          int,
-          Pointer<Size>,
-        )
-      >('ep_write_project');
-  late final snapshotProjectBound = library
-      .lookupFunction<
-        Size Function(Pointer<_EpExportSnapshot>),
-        int Function(Pointer<_EpExportSnapshot>)
-      >('ep_export_snapshot_project_bound');
-  late final snapshotWriteProject = library
-      .lookupFunction<
-        Int32 Function(
-          Pointer<_EpExportSnapshot>,
-          Pointer<Uint8>,
-          Size,
-          Uint32,
-          Pointer<Size>,
-        ),
-        int Function(
-          Pointer<_EpExportSnapshot>,
-          Pointer<Uint8>,
-          int,
-          int,
-          Pointer<Size>,
-        )
-      >('ep_export_snapshot_write_project');
-  late final fromDamagedProject = library
-      .lookupFunction<
-        Pointer<_EpDocument> Function(
-          Pointer<Uint8>,
-          Size,
-          Pointer<Uint32>,
-          Pointer<Int32>,
-        ),
-        Pointer<_EpDocument> Function(
-          Pointer<Uint8>,
-          int,
-          Pointer<Uint32>,
-          Pointer<Int32>,
-        )
-      >('ep_document_from_damaged_project');
-  late final addObject = library
-      .lookupFunction<
-        Int32 Function(Pointer<_EpDocument>, Pointer<_EpNewObject>),
-        int Function(Pointer<_EpDocument>, Pointer<_EpNewObject>)
-      >('ep_add_object');
-  late final addObjects = library
-      .lookupFunction<
-        Int32 Function(Pointer<_EpDocument>, Pointer<_EpNewObject>, Size),
-        int Function(Pointer<_EpDocument>, Pointer<_EpNewObject>, int)
-      >('ep_add_objects');
-  late final objectLook = library
-      .lookupFunction<
-        Int32 Function(Pointer<_EpDocument>, Size, Pointer<_EpObjectLook>),
-        int Function(Pointer<_EpDocument>, int, Pointer<_EpObjectLook>)
-      >('ep_object_look');
-  late final setObjectPaint = library
-      .lookupFunction<
-        Int32 Function(
-          Pointer<_EpDocument>,
-          Size,
-          Pointer<_EpObjectStyle>,
-          Pointer<_EpObjectLook>,
-        ),
-        int Function(
-          Pointer<_EpDocument>,
-          int,
-          Pointer<_EpObjectStyle>,
-          Pointer<_EpObjectLook>,
-        )
-      >('ep_set_object_paint');
-  late final objectPressureCount = library
-      .lookupFunction<
-        Size Function(Pointer<_EpDocument>, Size),
-        int Function(Pointer<_EpDocument>, int)
-      >('ep_object_pressure_count');
-  late final copyPressures = library
-      .lookupFunction<
-        Size Function(Pointer<_EpDocument>, Size, Pointer<Uint8>, Size),
-        int Function(Pointer<_EpDocument>, int, Pointer<Uint8>, int)
-      >('ep_copy_pressures');
-  late final objectRingCount = library
-      .lookupFunction<
-        Size Function(Pointer<_EpDocument>, Size),
-        int Function(Pointer<_EpDocument>, int)
-      >('ep_object_ring_count');
-  late final copyRings = library
-      .lookupFunction<
-        Size Function(Pointer<_EpDocument>, Size, Pointer<Uint32>, Size),
-        int Function(Pointer<_EpDocument>, int, Pointer<Uint32>, int)
-      >('ep_copy_rings');
-  late final objectMarkCount = library
-      .lookupFunction<
-        Size Function(Pointer<_EpDocument>, Size, Pointer<Size>),
-        int Function(Pointer<_EpDocument>, int, Pointer<Size>)
-      >('ep_object_mark_count');
-  late final copyObjectMarks = library
-      .lookupFunction<
-        Int32 Function(
-          Pointer<_EpDocument>,
-          Size,
-          Pointer<_EpMark>,
-          Size,
-          Pointer<_EpPoint>,
-          Size,
-        ),
-        int Function(
-          Pointer<_EpDocument>,
-          int,
-          Pointer<_EpMark>,
-          int,
-          Pointer<_EpPoint>,
-          int,
-        )
-      >('ep_copy_object_marks');
-  late final liveStrokeNew = library
-      .lookupFunction<
-        Pointer<_EpLiveStroke> Function(Float, Uint32, Uint32, Uint32, Uint32),
-        Pointer<_EpLiveStroke> Function(double, int, int, int, int)
-      >('ep_live_stroke_new');
-  late final liveStrokeFree = library
-      .lookupFunction<
-        Void Function(Pointer<_EpLiveStroke>),
-        void Function(Pointer<_EpLiveStroke>)
-      >('ep_live_stroke_free');
-  late final liveStrokeAdd = library
-      .lookupFunction<
-        Int32 Function(
-          Pointer<_EpLiveStroke>,
-          Pointer<_EpPoint>,
-          Pointer<Uint8>,
-          Size,
-        ),
-        int Function(
-          Pointer<_EpLiveStroke>,
-          Pointer<_EpPoint>,
-          Pointer<Uint8>,
-          int,
-        )
-      >('ep_live_stroke_add');
-  late final liveStrokeMarks = library
-      .lookupFunction<
-        Int32 Function(
-          Pointer<_EpLiveStroke>,
-          Size,
-          Pointer<_EpMark>,
-          Size,
-          Pointer<_EpPoint>,
-          Size,
-          Pointer<Size>,
-          Pointer<Size>,
-        ),
-        int Function(
-          Pointer<_EpLiveStroke>,
-          int,
-          Pointer<_EpMark>,
-          int,
-          Pointer<_EpPoint>,
-          int,
-          Pointer<Size>,
-          Pointer<Size>,
-        )
-      >('ep_live_stroke_marks');
-  late final strokeMarks = library
-      .lookupFunction<
-        Int32 Function(
-          Pointer<_EpPoint>,
-          Size,
-          Pointer<Uint8>,
-          Float,
-          Uint32,
-          Uint32,
-          Uint32,
-          Size,
-          Pointer<_EpMark>,
-          Size,
-          Pointer<_EpPoint>,
-          Size,
-          Pointer<Size>,
-          Pointer<Size>,
-        ),
-        int Function(
-          Pointer<_EpPoint>,
-          int,
-          Pointer<Uint8>,
-          double,
-          int,
-          int,
-          int,
-          int,
-          Pointer<_EpMark>,
-          int,
-          Pointer<_EpPoint>,
-          int,
-          Pointer<Size>,
-          Pointer<Size>,
-        )
-      >('ep_stroke_marks');
-  late final mixColours = library
-      .lookupFunction<
-        Uint32 Function(Uint32, Uint32, Float),
-        int Function(int, int, double)
-      >('ep_mix_colours');
-  late final gradientColours = library
-      .lookupFunction<
-        Int32 Function(Uint32, Uint32, Uint32, Pointer<Uint32>),
-        int Function(int, int, int, Pointer<Uint32>)
-      >('ep_gradient_colours');
-  late final erase = library
-      .lookupFunction<
-        Int32 Function(
-          Pointer<_EpDocument>,
-          Pointer<_EpPoint>,
-          Size,
-          Float,
-          Pointer<Size>,
-          Size,
-          Pointer<Size>,
-          Size,
-          Uint32,
-        ),
-        int Function(
-          Pointer<_EpDocument>,
-          Pointer<_EpPoint>,
-          int,
-          double,
-          Pointer<Size>,
-          int,
-          Pointer<Size>,
-          int,
-          int,
-        )
-      >('ep_erase');
-  late final rub = library
-      .lookupFunction<
-        Int32 Function(
-          Pointer<_EpDocument>,
-          Pointer<_EpPoint>,
-          Size,
-          Float,
-          Pointer<Size>,
-          Size,
-          Uint32,
-        ),
-        int Function(
-          Pointer<_EpDocument>,
-          Pointer<_EpPoint>,
-          int,
-          double,
-          Pointer<Size>,
-          int,
-          int,
-        )
-      >('ep_rub');
-  late final rubEnd = library
-      .lookupFunction<
-        Int32 Function(Pointer<_EpDocument>),
-        int Function(Pointer<_EpDocument>)
-      >('ep_rub_end');
-  late final objectHoleCount = library
-      .lookupFunction<
-        Size Function(Pointer<_EpDocument>, Size, Pointer<Size>),
-        int Function(Pointer<_EpDocument>, int, Pointer<Size>)
-      >('ep_object_hole_count');
-  late final copyHoles = library
-      .lookupFunction<
-        Int32 Function(
-          Pointer<_EpDocument>,
-          Size,
-          Pointer<_EpHole>,
-          Size,
-          Pointer<_EpPoint>,
-          Size,
-        ),
-        int Function(
-          Pointer<_EpDocument>,
-          int,
-          Pointer<_EpHole>,
-          int,
-          Pointer<_EpPoint>,
-          int,
-        )
-      >('ep_copy_holes');
-  late final fillZone = library
-      .lookupFunction<
-        Int32 Function(
-          Pointer<Uint8>,
-          Uint32,
-          Uint32,
-          Uint32,
-          Uint32,
-          Uint32,
-          Pointer<_EpPoint>,
-          Size,
-          Pointer<Uint32>,
-          Size,
-          Pointer<Size>,
-          Pointer<Size>,
-        ),
-        int Function(
-          Pointer<Uint8>,
-          int,
-          int,
-          int,
-          int,
-          int,
-          Pointer<_EpPoint>,
-          int,
-          Pointer<Uint32>,
-          int,
-          Pointer<Size>,
-          Pointer<Size>,
-        )
-      >('ep_fill_zone');
-  late final shapeOutline = library
-      .lookupFunction<
-        Int32 Function(
-          Uint32,
-          _EpPoint,
-          _EpPoint,
-          Pointer<_EpPoint>,
-          Size,
-          Pointer<Size>,
-        ),
-        int Function(
-          int,
-          _EpPoint,
-          _EpPoint,
-          Pointer<_EpPoint>,
-          int,
-          Pointer<Size>,
-        )
-      >('ep_shape_outline');
-  late final recogniseShape = library
-      .lookupFunction<
-        Int32 Function(
-          Pointer<_EpDocument>,
-          Pointer<_EpPoint>,
-          Size,
-          Pointer<Uint32>,
-          Pointer<_EpPoint>,
-          Size,
-          Pointer<Size>,
-          Pointer<Float>,
-        ),
-        int Function(
-          Pointer<_EpDocument>,
-          Pointer<_EpPoint>,
-          int,
-          Pointer<Uint32>,
-          Pointer<_EpPoint>,
-          int,
-          Pointer<Size>,
-          Pointer<Float>,
-        )
-      >('ep_recognise_shape');
-}
-
-/// How far [keepOnDisk] goes.
-enum DiskSync {
-  /// A save the person asked for: to the disk itself (F_FULLFSYNC on Apple
-  /// systems, fsync elsewhere).
-  full,
-
-  /// The recovery copy: in order only, much cheaper (F_BARRIERFSYNC on
-  /// Apple systems, fsync elsewhere).
-  ordered,
-}
-
-/// Asks the core to put [path], a file just written or the folder where one
-/// was just named, on permanent storage (ep_sync_path), with [bindings].
-/// True when done. Never throws, even with a core older than the function:
-/// the file is written either way. Blocks for as long as the disk takes:
-/// call it away from the interface.
-bool _syncPath(_Bindings bindings, String path, DiskSync how) {
-  Pointer<Utf8> native = nullptr;
-  try {
-    native = path.toNativeUtf8(allocator: calloc);
-    return bindings.syncPath(native, how == DiskSync.full ? 1 : 0) == 0;
-  } catch (_) {
-    // A core without ep_sync_path, or no memory for the path: not synced.
-    return false;
-  } finally {
-    if (native != nullptr) calloc.free(native);
-  }
-}
-
-/// [_syncPath] in an isolate of its own, so that the interface never waits
-/// for the disk. Never throws: the file is written either way, and this
-/// only makes a power cut less likely to take it. False when it could not be
-/// done, the core included.
-Future<bool> keepOnDisk(
-  String path,
-  DiskSync how, {
-  String? libraryPath,
-}) async {
-  try {
-    final library = libraryPath ?? RustDocument.defaultLibraryPath;
-    return await Isolate.run(
-      () => _syncPath(_Bindings(openCoreLibrary(library), library), path, how),
-    );
-  } catch (_) {
-    return false;
-  }
-}
-
-/// The name that stands for the program itself, where the core is linked
-/// into the application rather than beside it: on iPhone and iPad.
-const processCoreLibrary = '<application>';
-
-/// The functions of the core, as include/edupaint_core.h declares them:
-/// those that Dart looks up by name. On the iPhone and the iPad the program
-/// exports these and nothing else (ios/Runner/core-symbols.txt), and the
-/// linker removes what none of them reaches (P-04 of the retrospective of
-/// October 2026).
-const coreFunctionNames = <String>[
-  'ep_active_layer',
-  'ep_add_layer',
-  'ep_add_object',
-  'ep_add_objects',
-  'ep_add_shape',
-  'ep_add_stamp',
-  'ep_add_stroke',
-  'ep_add_text',
-  'ep_art_catalog',
-  'ep_art_count',
-  'ep_background_info',
-  'ep_constrain_object_movement',
-  'ep_copy_background_png',
-  'ep_copy_holes',
-  'ep_copy_object_marks',
-  'ep_copy_object_text',
-  'ep_copy_points',
-  'ep_copy_pressures',
-  'ep_copy_project',
-  'ep_copy_rings',
-  'ep_copy_sound_wav',
-  'ep_document_free',
-  'ep_document_from_background_png',
-  'ep_document_from_damaged_project',
-  'ep_document_from_page',
-  'ep_document_from_project',
-  'ep_document_height',
-  'ep_document_load_project',
-  'ep_document_new',
-  'ep_document_width',
-  'ep_duplicate_object',
-  'ep_erase',
-  'ep_export_snapshot_copy_project',
-  'ep_export_snapshot_export_svg',
-  'ep_export_snapshot_free',
-  'ep_export_snapshot_new',
-  'ep_export_snapshot_project_bound',
-  'ep_export_snapshot_project_size',
-  'ep_export_snapshot_write_project',
-  'ep_export_svg',
-  'ep_fill_zone',
-  'ep_gradient_colours',
-  'ep_layer_count',
-  'ep_layer_info',
-  'ep_layer_locked',
-  'ep_live_stroke_add',
-  'ep_live_stroke_free',
-  'ep_live_stroke_marks',
-  'ep_live_stroke_new',
-  'ep_mix_colours',
-  'ep_move_object',
-  'ep_object_extra',
-  'ep_object_hole_count',
-  'ep_object_look',
-  'ep_object_mark_count',
-  'ep_object_pressure_count',
-  'ep_object_revision',
-  'ep_object_ring_count',
-  'ep_object_style',
-  'ep_page_catalog',
-  'ep_page_count',
-  'ep_paper_color',
-  'ep_picture_from_svg',
-  'ep_print_result',
-  'ep_print_start',
-  'ep_project_bound',
-  'ep_project_size',
-  'ep_recognise_shape',
-  'ep_redo',
-  'ep_redo_count',
-  'ep_remove_layer',
-  'ep_remove_object',
-  'ep_reorder_layer',
-  'ep_reorder_object',
-  'ep_rub',
-  'ep_rub_end',
-  'ep_scale_object',
-  'ep_set_active_layer',
-  'ep_set_layer_visible',
-  'ep_set_object_layer',
-  'ep_set_object_paint',
-  'ep_set_object_style',
-  'ep_set_paper_color',
-  'ep_set_text',
-  'ep_shape_outline',
-  'ep_sound_count',
-  'ep_sound_names',
-  'ep_sound_play',
-  'ep_sound_wav_size',
-  'ep_stamp_catalog',
-  'ep_stamp_count',
-  'ep_string_free',
-  'ep_stroke_count',
-  'ep_stroke_info',
-  'ep_stroke_marks',
-  'ep_sync_path',
-  'ep_third_party_notices',
-  'ep_undo',
-  'ep_undo_count',
-  'ep_universe',
-  'ep_universe_count',
-  'ep_universe_heads',
-  'ep_write_project',
-];
-
-/// Those of [coreFunctionNames] that [library] does not have.
-List<String> missingCoreFunctions(DynamicLibrary library) => [
-  for (final name in coreFunctionNames)
-    if (!library.providesSymbol(name)) name,
-];
-
-// The cores already checked, by their path.
-final _checkedCores = <String>{};
-
-/// Opens the core named [path]: a library beside the program, or the
-/// program itself for [processCoreLibrary]. The first time, every function
-/// of the core is looked for in it: a core with one missing is refused at
-/// once, rather than when that function is first needed.
-DynamicLibrary openCoreLibrary(String path) {
-  final library = path == processCoreLibrary
-      ? DynamicLibrary.process()
-      : DynamicLibrary.open(path);
-  if (_checkedCores.add(path)) {
-    final missing = missingCoreFunctions(library);
-    if (missing.isNotEmpty) {
-      _checkedCores.remove(path);
-      throw StateError(
-        'Le cœur de Color est incomplet : ${missing.join(', ')} manque.',
-      );
-    }
-  }
-  return library;
 }
 
 /// Owns exactly one Rust document. Do not share its handle or use it concurrently.
@@ -1941,6 +353,162 @@ class RustDocument {
     }
   }
 
+  /// A new sheet of a paper that helps (Color 1.5): of colour [paperRgb],
+  /// with [pattern] printed on it, as the core numbers them (see
+  /// sheet_paper.dart), on a locked layer under the drawing. Nothing is in
+  /// the history: no undo takes the pattern or the colour away.
+  factory RustDocument.onPaper({
+    required int width,
+    required int height,
+    required int paperRgb,
+    required int pattern,
+    String? libraryPath,
+  }) {
+    if (width < 1 || width > 2400 || height < 1 || height > 2400) {
+      throw ArgumentError('Dimensions de document hors limites.');
+    }
+    final path = libraryPath ?? defaultLibraryPath;
+    final bindings = _Bindings(openCoreLibrary(path), path);
+    final handle = bindings.onPaper(width, height, paperRgb, pattern);
+    if (handle == nullptr) {
+      throw StateError('Le cœur Rust ne peut pas créer le document.');
+    }
+    final document = RustDocument._(bindings, handle, width, height);
+    try {
+      document._refresh();
+      return document;
+    } catch (_) {
+      document.dispose();
+      rethrow;
+    }
+  }
+
+  /// The colouring page of a drawing (Color 1.5): a new document whose locked
+  /// lines are those that [pixels] shows — [width] × [height] pixels of a
+  /// sheet of [sheetWidth] × [sheetHeight] units, four bytes each, red, green
+  /// and blue first, on a paper of colour [paperRgb]. Null when the picture
+  /// shows nothing to draw a line around; [PictureTooBusy] when it holds too
+  /// much for a page, as a photograph does. The core looks at the picture
+  /// apart from the interface, which goes on drawing its frames.
+  static Future<RustDocument?> fromPicture(
+    Uint8List pixels, {
+    required int width,
+    required int height,
+    required int sheetWidth,
+    required int sheetHeight,
+    required int paperRgb,
+    String? libraryPath,
+  }) async {
+    if (width < 1 ||
+        height < 1 ||
+        width > 4096 ||
+        height > 4096 ||
+        pixels.length != width * height * 4) {
+      throw ArgumentError('Image invalide.');
+    }
+    final path = libraryPath ?? defaultLibraryPath;
+    final input = TransferableTypedData.fromList([pixels]);
+    // The document made there is this isolate's as soon as its address is:
+    // the core keeps nothing that belongs to a thread.
+    final (address, status) = await Isolate.run(() {
+      final bindings = _Bindings(openCoreLibrary(path), path);
+      final bytes = input.materialize().asUint8List();
+      final native = calloc<Uint8>(bytes.length);
+      final status = calloc<Int32>();
+      try {
+        native.asTypedList(bytes.length).setAll(0, bytes);
+        final handle = bindings.fromPicture(
+          native,
+          width,
+          height,
+          sheetWidth,
+          sheetHeight,
+          paperRgb,
+          status,
+        );
+        return (handle.address, status.value);
+      } finally {
+        calloc.free(status);
+        calloc.free(native);
+      }
+    });
+    if (address == 0) {
+      return switch (status) {
+        1 => null,
+        -1 => throw const PictureTooBusy(),
+        _ => throw RustCoreException('la page à colorier', status),
+      };
+    }
+    final bindings = _Bindings(openCoreLibrary(path), path);
+    final document = RustDocument._(
+      bindings,
+      Pointer<_EpDocument>.fromAddress(address),
+      sheetWidth,
+      sheetHeight,
+    );
+    try {
+      document._refresh();
+      return document;
+    } catch (_) {
+      document.dispose();
+      rethrow;
+    }
+  }
+
+  /// The drawing of a stamp made of a picture (Color 1.5), in the words of
+  /// [readStampCatalog]: [pixels] is width × height × 4 bytes, not multiplied
+  /// by their opacity, clear where nothing is drawn. Null when nothing is;
+  /// [PictureTooBusy] when there is too much. What is not wholly opaque is
+  /// seen over [paperRgb]. The core works apart from the interface.
+  static Future<String?> stampFromPicture(
+    Uint8List pixels, {
+    required int width,
+    required int height,
+    int paperRgb = 0xffffff,
+    String? libraryPath,
+  }) async {
+    if (width < 8 ||
+        height < 8 ||
+        width > 2048 ||
+        height > 2048 ||
+        pixels.length != width * height * 4) {
+      throw ArgumentError('Image invalide.');
+    }
+    final path = libraryPath ?? defaultLibraryPath;
+    final input = TransferableTypedData.fromList([pixels]);
+    final (drawing, status) = await Isolate.run(() {
+      final bindings = _Bindings(openCoreLibrary(path), path);
+      final bytes = input.materialize().asUint8List();
+      final native = calloc<Uint8>(bytes.length);
+      final status = calloc<Int32>();
+      Pointer<Utf8> text = nullptr;
+      try {
+        final seen = native.asTypedList(bytes.length)..setAll(0, bytes);
+        for (var at = 0; at < seen.length; at += 4) {
+          final opacity = seen[at + 3];
+          if (opacity == 0 || opacity == 255) continue;
+          for (var c = 0; c < 3; c++) {
+            final paper = (paperRgb >> (16 - 8 * c)) & 0xff;
+            seen[at + c] =
+                (seen[at + c] * opacity + paper * (255 - opacity)) ~/ 255;
+          }
+        }
+        text = bindings.stampFromPicture(native, width, height, status);
+        return (text == nullptr ? null : text.toDartString(), status.value);
+      } finally {
+        if (text != nullptr) bindings.freeString(text);
+        calloc.free(status);
+        calloc.free(native);
+      }
+    });
+    if (drawing != null) return drawing;
+    return switch (status) {
+      1 => null,
+      -1 => throw const PictureTooBusy(),
+      _ => throw RustCoreException('ce tampon', status),
+    };
+  }
+
   factory RustDocument({
     String? libraryPath,
     int width = 1200,
@@ -1979,6 +547,8 @@ class RustDocument {
   List<LayerData> _layers = const [];
   List<int> _paintOrder = const [];
   Set<int> _lockedLayers = const {};
+  int? _pageZoneLayer;
+  bool _hasPattern = false;
   List<int> _unlockedPaintOrder = const [];
   List<int> _madePaintOrder = const [];
   int _madeCount = 0;
@@ -2063,11 +633,34 @@ class RustDocument {
     return locked.isNotEmpty && locked.contains(strokes[index].layer);
   }
 
+  /// The locked layer of the zones of a colouring page: the one under every
+  /// layer of the child's; the lines of the page lie above them, and a page
+  /// made of a drawing (Color 1.5) has nothing but lines. Null without one.
+  int? get pageZoneLayer {
+    _checkAlive();
+    return _pageZoneLayer;
+  }
+
+  /// Whether this is a colouring page that draws its zones itself.
+  bool get hasPageZones => pageZoneLayer != null;
+
+  /// The layer of the pattern printed on a paper that helps, where there is
+  /// one: the identifier the core gives it.
+  static const paperPatternLayer = 3;
+
+  /// Whether the object at [index] is the pattern of the paper, not drawn by
+  /// anyone: the paint pot does not stop at it.
+  bool isPaperPattern(int index) =>
+      _hasPattern && strokes[index].layer == paperPatternLayer;
+
+  /// Whether the object at [index] is a zone of a colouring page.
+  bool isPageZone(int index) =>
+      hasPageZones && strokes[index].layer == _pageZoneLayer;
+
   /// Whether the object at [index] is a zone of a colouring page that the
-  /// paint pot coloured: on a locked layer, with an inside that is no longer
-  /// the white of the page.
+  /// paint pot coloured: its inside is no longer the white of the page.
   bool isColouredZone(int index) =>
-      isLockedObject(index) && strokes[index].colouredInside;
+      isPageZone(index) && strokes[index].colouredInside;
 
   /// [paintOrder] of what the child made: the objects of the layers that are
   /// not locked, and the zones of a colouring page that the paint pot
@@ -2319,6 +912,36 @@ class RustDocument {
   /// caller plays the WAV itself), -1 unknown identifier.
   static int playSound(int id, {String? libraryPath}) =>
       _process(libraryPath).soundPlay(id);
+
+  /// An animated GIF to fill, picture by picture (« Emporter le film »).
+  static GifFilm newFilm(int width, int height, {String? libraryPath}) {
+    final bindings = _process(libraryPath);
+    final film = bindings.filmNew(width, height);
+    if (film == nullptr) throw ArgumentError('Taille de film hors limites.');
+    return GifFilm._(bindings, film, width * height * 4);
+  }
+
+  /// Whether the voice of this system speaks [language] (0 French,
+  /// 1 English): 0 yes, 1 the core has no voice here (the runner is asked),
+  /// 2 no. It can take a second: never on the thread of the interface.
+  static int voiceReady(int language, {String? libraryPath}) =>
+      _process(libraryPath).voiceReady(language);
+
+  /// Says [text] in place of what was being said: 0 handed to the voice, 1
+  /// no voice in the core on this system, 2 it could not start, -1 refused.
+  static int voiceSay(int language, String text, {String? libraryPath}) {
+    final bytes = utf8.encode(text);
+    final memory = malloc<Uint8>(bytes.length + 1);
+    try {
+      memory.asTypedList(bytes.length).setAll(0, bytes);
+      return _process(libraryPath).voiceSay(language, memory, bytes.length);
+    } finally {
+      malloc.free(memory);
+    }
+  }
+
+  static void voiceStop({String? libraryPath}) =>
+      _process(libraryPath).voiceStop();
 
   /// Asks the core to open the print dialog of Windows for one image on one
   /// page: [rgba] holds [width] × [height] opaque pixels, rows from the top,
@@ -2627,6 +1250,15 @@ class RustDocument {
     required int stamp,
     required int rgb,
   }) {
+    if (ownStampDrawing(stamp) != null) {
+      return addObject(
+        VectorKind.stamp,
+        [first, second],
+        rgb: rgb,
+        width: 1,
+        param: stamp,
+      );
+    }
     _checkAlive();
     if (!_validBox(first, second) ||
         stamp < 0 ||
@@ -3415,6 +2047,12 @@ class RustDocument {
         if (layer.locked) layer.id,
     };
     _lockedLayers = Set.unmodifiable(locked);
+    final under = cache.layers.isNotEmpty && cache.layers.first.locked
+        ? cache.layers.first.id
+        : null;
+    final zones = under == paperPatternLayer ? null : under;
+    _pageZoneLayer = zones;
+    _hasPattern = under == paperPatternLayer;
     if (locked.isEmpty) {
       _unlockedPaintOrder = cache.paintOrder;
       _madePaintOrder = cache.paintOrder;
@@ -3426,7 +2064,8 @@ class RustDocument {
           if (!locked.contains(strokes[index].layer)) index,
       ]);
       bool made(StrokeData object) =>
-          !locked.contains(object.layer) || object.colouredInside;
+          !locked.contains(object.layer) ||
+          (object.layer == zones && object.colouredInside);
       _madePaintOrder = List.unmodifiable([
         for (final index in cache.paintOrder)
           if (made(strokes[index])) index,
@@ -3591,6 +2230,7 @@ class RustDocument {
     _layers = const [];
     _paintOrder = const [];
     _lockedLayers = const {};
+    _pageZoneLayer = null;
     _unlockedPaintOrder = const [];
     _madePaintOrder = const [];
     _madeCount = 0;
@@ -3599,206 +2239,6 @@ class RustDocument {
     _undoCount = 0;
     _backgroundInfo = null;
     _backgroundInfoLoaded = false;
-  }
-}
-
-typedef _ProjectFileRequest = ({
-  String libraryPath,
-  int address,
-  String temporaryPath,
-});
-
-// Top-level scope captures only a sendable record, never the mutable document,
-// the store, its callbacks or a large Dart buffer from the calling isolate.
-Future<int> _runProjectFileWorker(_ProjectFileRequest request) =>
-    Isolate.run(() => _prepareProjectFile(request));
-
-Future<int> _prepareProjectFile(_ProjectFileRequest request) async {
-  final bindings = _Bindings(
-    openCoreLibrary(request.libraryPath),
-    request.libraryPath,
-  );
-  final snapshot = Pointer<_EpExportSnapshot>.fromAddress(request.address);
-  final bound = bindings.snapshotProjectBound(snapshot);
-  if (bound < 36 || bound > 2 * maxProjectBytes) {
-    throw StateError('Taille du projet incompatible avec le contrat C.');
-  }
-  final temporary = File(request.temporaryPath);
-  Pointer<Uint8> bytes = nullptr;
-  Pointer<Size> written = nullptr;
-  var size = 0;
-  RandomAccessFile? handle;
-  var created = false;
-  Object? failure;
-  StackTrace? failureStack;
-  final cleanupErrors = <Object>[];
-  try {
-    bytes = calloc<Uint8>(bound);
-    written = calloc<Size>();
-    // The copy of recovery is written again and again while the child
-    // draws: compressed at the quickest level of DEFLATE (2), about six times
-    // quicker than Enregistrer's for points drawn by a hand, hardly larger
-    // (Color 1.4, lot A).
-    final status = bindings.snapshotWriteProject(
-      snapshot,
-      bytes,
-      bound,
-      2,
-      written,
-    );
-    if (status != 0) {
-      throw RustCoreException('la copie de récupération', status);
-    }
-    size = written.value;
-    if (size < 36 || size > bound) {
-      throw StateError('Taille du projet incompatible avec le contrat C.');
-    }
-    await temporary.parent.create(recursive: true);
-    await temporary.create(exclusive: true);
-    created = true;
-    handle = await temporary.open(mode: FileMode.writeOnly);
-    await handle.writeFrom(bytes.asTypedList(size));
-    await handle.flush();
-    // Dart's flush is a plain fsync: on Apple systems the copy could still
-    // reach the disk after its new name. A barrier keeps the order, the old
-    // copy or the new one surviving a power cut. Best effort.
-    if (Platform.isIOS || Platform.isMacOS) {
-      _syncPath(bindings, temporary.path, DiskSync.ordered);
-    }
-  } catch (error, stack) {
-    failure = error;
-    failureStack = stack;
-  } finally {
-    if (handle != null) {
-      try {
-        await handle.close();
-      } catch (error, stack) {
-        if (failure == null) {
-          failure = error;
-          failureStack = stack;
-        } else {
-          cleanupErrors.add(error);
-        }
-      }
-    }
-    calloc.free(bytes);
-    calloc.free(written);
-    if (failure != null && created) {
-      try {
-        await temporary.delete();
-      } catch (error) {
-        cleanupErrors.add(error);
-      }
-    }
-  }
-  if (failure != null) {
-    Error.throwWithStackTrace(
-      cleanupErrors.isEmpty
-          ? failure
-          : FileOperationCleanupException(failure, cleanupErrors),
-      failureStack!,
-    );
-  }
-  return size;
-}
-
-typedef _ExportRequest = ({String path, int address, bool svg});
-
-// Isolate closure deliberately lives in this small top-level scope. It captures
-// only a sendable record, never a RustDocument, native binding or live pointer.
-Future<TransferableTypedData> _runExportWorker(_ExportRequest request) =>
-    Isolate.run(() => _serializeExportSnapshot(request));
-
-TransferableTypedData _serializeExportSnapshot(_ExportRequest request) {
-  final bindings = _Bindings(openCoreLibrary(request.path), request.path);
-  final snapshot = Pointer<_EpExportSnapshot>.fromAddress(request.address);
-  if (request.svg) {
-    final text = bindings.snapshotSvg(snapshot);
-    if (text == nullptr) {
-      throw StateError('Le cœur n’a pas pu préparer le SVG.');
-    }
-    try {
-      final length = text.length;
-      // Same conservative bound as the native serializer's checked reserve:
-      // points, objects, layer groups, escaped characters, text lines and the
-      // catalogue markup of stamps (well below 32 KiB each).
-      const vectorBound =
-          1000000 * 128 +
-          10000 * 256 +
-          512 +
-          maxLayers * 64 +
-          (1 << 20) * 6 +
-          10000 * (256 + maxTextLines * 96) +
-          10000 * 32768;
-      const imageBound = ((maxBackgroundBytes + 2) ~/ 3) * 4 + 256;
-      if (length < 1 || length > vectorBound + imageBound) {
-        throw StateError('Taille SVG incompatible avec le contrat C.');
-      }
-      return TransferableTypedData.fromList([
-        text.cast<Uint8>().asTypedList(length),
-      ]);
-    } finally {
-      bindings.freeString(text);
-    }
-  }
-  final bound = bindings.snapshotProjectBound(snapshot);
-  if (bound < 36 || bound > 2 * maxProjectBytes) {
-    throw StateError('Taille du projet incompatible avec le contrat C.');
-  }
-  final bytes = calloc<Uint8>(bound);
-  final written = calloc<Size>();
-  try {
-    final status = bindings.snapshotWriteProject(
-      snapshot,
-      bytes,
-      bound,
-      1,
-      written,
-    );
-    if (status != 0) throw RustCoreException('la copie du projet', status);
-    final size = written.value;
-    if (size < 36 || size > bound) {
-      throw StateError('Taille du projet incompatible avec le contrat C.');
-    }
-    return TransferableTypedData.fromList([bytes.asTypedList(size)]);
-  } finally {
-    calloc.free(written);
-    calloc.free(bytes);
-  }
-}
-
-/// Owns one unadopted candidate; the background may be consumed once for decode.
-/// Disposing or taking the document is explicit. There is no native finalizer.
-final class PreparedProject {
-  PreparedProject._(this._document, this._background);
-  RustDocument? _document;
-  TransferableTypedData? _background;
-  bool _backgroundTaken = false;
-
-  RustDocument get document =>
-      _document ??
-      (throw StateError('Le projet préparé a déjà été consommé ou libéré.'));
-
-  TransferableTypedData? takeBackground() {
-    document; // Check that this preparation is still owned.
-    if (_backgroundTaken) throw StateError('Le fond a déjà été consommé.');
-    _backgroundTaken = true;
-    final result = _background;
-    _background = null;
-    return result;
-  }
-
-  RustDocument takeDocument() {
-    final result = document;
-    _document = null;
-    _background = null;
-    return result;
-  }
-
-  void dispose() {
-    _document?.dispose();
-    _document = null;
-    _background = null;
   }
 }
 
@@ -3879,19 +2319,23 @@ _DocumentCache _readDocumentCache(
         throw StateError('Nombre de points incompatible avec le contrat C.');
       }
       final kind = VectorKind.values[style.ref.kind];
-      if (bindings.objectExtra(handle, index, extra) != 0 ||
+      final described = bindings.objectExtra(handle, index, extra) == 0;
+      // A stamp of one's own carries its drawing, as a text its letters.
+      final ownStamp =
+          kind == VectorKind.stamp && extra.ref.param == ownStampParam;
+      if (!described ||
           extra.ref.layer < 0 ||
           extra.ref.layer >= maxLayers ||
           extra.ref.textBytes < 0 ||
-          extra.ref.textBytes > maxTextBytes ||
-          (kind == VectorKind.text) != (extra.ref.textBytes > 0) ||
+          extra.ref.textBytes > (ownStamp ? maxStampDrawing : maxTextBytes) ||
+          (kind == VectorKind.text || ownStamp) != (extra.ref.textBytes > 0) ||
           (kind.isBoxObject && length != 2) ||
           (kind == VectorKind.contour && length < 3) ||
           (style.ref.fillEnabled == 1 && !kind.canFill)) {
         throw StateError('Élément incompatible avec le contrat C.');
       }
       String? text;
-      if (kind == VectorKind.text) {
+      if (extra.ref.textBytes > 0) {
         final bytes = calloc<Uint8>(extra.ref.textBytes);
         try {
           if (bindings.copyObjectText(
@@ -3934,8 +2378,12 @@ _DocumentCache _readDocumentCache(
             kind: kind,
             fillRgb: style.ref.fillEnabled == 0 ? null : style.ref.fillRgb,
             layer: extra.ref.layer,
-            text: text,
-            stamp: kind == VectorKind.stamp ? extra.ref.param : null,
+            text: ownStamp ? null : text,
+            stamp: ownStamp
+                ? ownStampNumber(text!)
+                : kind == VectorKind.stamp
+                ? extra.ref.param
+                : null,
             look: look,
             pressures: kind == VectorKind.stroke
                 ? _readPressures(bindings, handle, index, length)
@@ -4049,58 +2497,6 @@ Uint8List? _readPressures(
     return Uint8List.fromList(buffer.asTypedList(count));
   } finally {
     calloc.free(buffer);
-  }
-}
-
-/// The passes of the eraser over the object at [index] (Color 1.3), or an
-/// empty list; checked as the core promises them.
-List<ObjectHole> _readHoles(
-  _Bindings bindings,
-  Pointer<_EpDocument> handle,
-  int index,
-  Pointer<Size> pointCount,
-) {
-  final count = bindings.objectHoleCount(handle, index, pointCount);
-  if (count == 0) return const [];
-  final points = pointCount.value;
-  if (count > 4096 || points < count || points > 1000000) {
-    throw StateError('Trous de gomme incompatibles avec le contrat C.');
-  }
-  final holes = calloc<_EpHole>(count);
-  final flat = calloc<_EpPoint>(points);
-  try {
-    if (bindings.copyHoles(handle, index, holes, count, flat, points) !=
-        count) {
-      throw StateError('Copie des trous de gomme incomplète.');
-    }
-    final all = flat.cast<Float>().asTypedList(points * 2);
-    final read = <ObjectHole>[];
-    var next = 0;
-    for (var i = 0; i < count; i++) {
-      final hole = holes[i];
-      final length = hole.pointCount;
-      if (length < 1 ||
-          next + length > points ||
-          !(hole.radius > 0) ||
-          !hole.radius.isFinite) {
-        throw StateError('Trou de gomme incompatible avec le contrat C.');
-      }
-      read.add(
-        ObjectHole(
-          hole.radius,
-          hole.order,
-          Float32List.fromList(all.sublist(next * 2, (next + length) * 2)),
-        ),
-      );
-      next += length;
-    }
-    if (next != points) {
-      throw StateError('Trous de gomme incompatibles avec le contrat C.');
-    }
-    return List.unmodifiable(read);
-  } finally {
-    calloc.free(flat);
-    calloc.free(holes);
   }
 }
 
@@ -4306,710 +2702,5 @@ ObjectMarks _copyMarks(
   } finally {
     calloc.free(marks);
     calloc.free(points);
-  }
-}
-
-final class _ProjectLoadRequest {
-  const _ProjectLoadRequest(
-    this.libraryPath,
-    this.address,
-    this.projectPath,
-    this.input,
-  );
-  final String libraryPath;
-  final int address;
-  final String? projectPath;
-  final TransferableTypedData? input;
-}
-
-final class _ProjectLoadResult {
-  const _ProjectLoadResult(
-    this.width,
-    this.height,
-    this.cache,
-    this.backgroundInfo,
-    this.background,
-  );
-  final int width;
-  final int height;
-  final _DocumentCache cache;
-  final BackgroundInfo? backgroundInfo;
-  final TransferableTypedData? background;
-}
-
-void _projectLoadWorker(
-  BorrowedJobInvocation<_ProjectLoadRequest> invocation,
-) async {
-  Object result;
-  try {
-    result = BorrowedJobValue(await _loadProjectInWorker(invocation.request));
-  } catch (error, stack) {
-    result = BorrowedJobFailure(error, stack);
-  }
-  // Every native/input-file cleanup is finished before this terminal call.
-  // If transmission itself throws, onError plus onExit still release the owner.
-  Isolate.exit(invocation.resultPort, result);
-}
-
-Future<_ProjectLoadResult> _loadProjectInWorker(
-  _ProjectLoadRequest request,
-) async {
-  final bindings = _Bindings(
-    openCoreLibrary(request.libraryPath),
-    request.libraryPath,
-  );
-  final candidate = Pointer<_EpDocument>.fromAddress(request.address);
-  final bytes = request.input != null
-      ? request.input!.materialize().asUint8List()
-      : await readBoundedBytes(
-          request.projectPath!,
-          maximumBytes: maxProjectBytes,
-          tooLargeMessage: 'Le projet dépasse la taille autorisée.',
-        );
-  if (bytes.length < 36 || bytes.length > maxProjectBytes) {
-    throw const FormatException('La taille de ce projet Color est invalide.');
-  }
-  final input = calloc<Uint8>(bytes.length);
-  try {
-    input.asTypedList(bytes.length).setAll(0, bytes);
-    final status = bindings.loadProject(candidate, input, bytes.length);
-    if (status == -2) {
-      throw const RustCoreException('l’ouverture du projet', -2);
-    }
-    if (status != 0) throw _projectRefusal(bytes);
-  } finally {
-    calloc.free(input);
-  }
-  final width = bindings.width(candidate);
-  final height = bindings.height(candidate);
-  if (width < 1 || width > 16384 || height < 1 || height > 16384) {
-    throw StateError('Dimensions du projet incompatibles avec le contrat C.');
-  }
-  final cache = _readDocumentCache(bindings, candidate, const {});
-  final info = calloc<_EpBackgroundInfo>();
-  try {
-    final status = bindings.backgroundInfo(candidate, info);
-    if (status == 0) {
-      return _ProjectLoadResult(width, height, cache, null, null);
-    }
-    if (status != 1) {
-      throw RustCoreException('la lecture des informations du fond', status);
-    }
-    final value = info.ref;
-    if (value.width != width ||
-        value.height != height ||
-        width > maxBackgroundDimension ||
-        height > maxBackgroundDimension ||
-        width * height > maxBackgroundPixels ||
-        value.byteCount < 57 ||
-        value.byteCount > maxBackgroundBytes) {
-      throw StateError('Le fond du projet viole le contrat C.');
-    }
-    final backgroundInfo = BackgroundInfo(
-      width: width,
-      height: height,
-      byteCount: value.byteCount,
-    );
-    final output = calloc<Uint8>(value.byteCount);
-    try {
-      final copied = bindings.copyBackgroundPng(
-        candidate,
-        output,
-        value.byteCount,
-      );
-      if (copied != value.byteCount) {
-        throw StateError('Le cœur n’a pas copié le fond complet.');
-      }
-      // Build the transferable in the worker, directly from the native copy.
-      // No intermediate full Dart PNG or preparation copy on the UI isolate.
-      final background = TransferableTypedData.fromList([
-        output.asTypedList(copied),
-      ]);
-      return _ProjectLoadResult(
-        width,
-        height,
-        cache,
-        backgroundInfo,
-        background,
-      );
-    } finally {
-      calloc.free(output);
-    }
-  } finally {
-    calloc.free(info);
-  }
-}
-
-/// Run with the real dylib: dart run lib/rust_document.dart --self-test /path/to/lib.
-/// Throws on failure even when assertions are disabled. Opens no GUI.
-void main(List<String> arguments) {
-  if (arguments.isEmpty || arguments.first != '--self-test') {
-    stdout.writeln(
-      'Usage: dart run lib/rust_document.dart --self-test [library-path]',
-    );
-    exitCode = 64;
-    return;
-  }
-  void check(bool value, String description) {
-    if (!value) throw StateError('FAIL: $description');
-  }
-
-  final document = RustDocument(
-    libraryPath: arguments.length > 1 ? arguments[1] : null,
-  );
-  try {
-    check(
-      document.width == 1200 && document.height == 800 && document.count == 0,
-      'empty document',
-    );
-    document.addStroke(
-      const [DocumentPoint(10, 20), DocumentPoint(300, 180)],
-      rgb: 0x307eab,
-      width: 12,
-    );
-    final snapshot = document.strokes;
-    final svg = document.exportSvg();
-    check(
-      document.count == 1 && snapshot.single.points.last.x == 300,
-      'FFI point buffers',
-    );
-    check(
-      svg.contains('0 0 1200 800') && svg.contains('#307eab'),
-      'SVG ownership and content',
-    );
-    check(document.undo() && document.count == 0 && document.canRedo, 'undo');
-    check(snapshot.single.points.last.y == 180, 'detached Dart snapshot');
-    check(document.redo() && document.exportSvg() == svg, 'redo preserves SVG');
-    var rejected = false;
-    try {
-      // A finite value deliberately outside Rust's width limit reaches the ABI.
-      document.addStroke(const [DocumentPoint(10, 20)], rgb: 0, width: 600);
-    } on RustCoreException catch (error) {
-      rejected = error.code == -1;
-    }
-    check(
-      rejected && document.exportSvg() == svg,
-      'native rejection leaves document intact',
-    );
-    document.undo();
-    document.addStroke(const [DocumentPoint(80, 90)], rgb: 0xff0000, width: 4);
-    check(
-      !document.canRedo && document.exportSvg().contains('<circle'),
-      'branch history and single point',
-    );
-
-    final libraryPath = arguments.length > 1 ? arguments[1] : null;
-    // What uses no document: the pictures read from SVG, the sounds and the
-    // notices of the libraries. A core compiled by rustc alone has none of
-    // the first: the application needs the one cargo builds.
-    final catalogue = RustDocument.readArtCatalog(libraryPath: libraryPath);
-    check(
-      catalogue.contains('P options 64 64\n') &&
-          catalogue.contains('P film 64 64\n'),
-      'pictures of the interface, as their SVG files draw them',
-    );
-    // The core of the stores reads no SVG and carries no library (R-01 of
-    // the retrospective of October 2026); the core of the tests reads SVG
-    // with usvg, and carries its notices.
-    final notices = RustDocument.thirdPartyNotices(libraryPath: libraryPath);
-    final readsSvg = notices.contains('\nusvg\n\nusvg ');
-    final described = RustDocument.describeSvg(
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'
-      '<rect width="4" height="4" fill="#ff0000"/></svg>',
-      libraryPath: libraryPath,
-    );
-    check(
-      readsSvg
-          ? described != null &&
-                described.startsWith('P - 10 10\n') &&
-                described.contains('#ff0000ff')
-          : described == null,
-      readsSvg
-          ? 'an SVG text is described'
-          : 'a core of the stores reads no SVG',
-    );
-    check(
-      RustDocument.describeSvg('<svg', libraryPath: libraryPath) == null,
-      'a damaged SVG is refused',
-    );
-    final pages = RustDocument.readPageCatalog(libraryPath: libraryPath);
-    check(
-      pages.startsWith('T 0 ') && pages.contains(' La fus%C3%A9e\n'),
-      'colouring pages and their titles',
-    );
-    final coloured = RustDocument.fromPage(0, libraryPath: libraryPath);
-    try {
-      check(
-        coloured.count > 3 &&
-            !coloured.canUndo &&
-            coloured.layers.map((layer) => layer.locked).join(',') ==
-                'true,false,true' &&
-            !coloured.isLockedLayer(coloured.activeLayer) &&
-            coloured.unlockedPaintOrder.isEmpty &&
-            coloured.exportProject()[8] == 6 &&
-            coloured.exportLegacyProject()?[8] == 5,
-        'a colouring page makes its own document, locked, with nothing to undo',
-      );
-      var pageKept = false;
-      try {
-        coloured.removeObject(0);
-      } on RustCoreException catch (error) {
-        pageKept = error.code == -1 && coloured.isLockedObject(0);
-      }
-      check(pageKept, 'an object of a locked layer is not removed');
-    } finally {
-      coloured.dispose();
-    }
-    final sounds = RustDocument.soundNames(libraryPath: libraryPath);
-    final wav = RustDocument.soundWav(0, libraryPath: libraryPath);
-    check(
-      sounds.length == 71 &&
-          sounds.first == 'outil' &&
-          sounds.last == 'sonnette' &&
-          wav != null &&
-          wav.length > 44 &&
-          String.fromCharCodes(wav.sublist(0, 4)) == 'RIFF',
-      'sounds and the bytes of a WAV file',
-    );
-    check(
-      RustDocument.soundWav(sounds.length, libraryPath: libraryPath) == null,
-      'unknown sound',
-    );
-    check(
-      readsSvg
-          ? notices.startsWith('arrayref\n\n')
-          : notices.startsWith('Sons enregistrés\n\n'),
-      'notices of the libraries of the core, and of its recordings',
-    );
-    final project = document.exportProject();
-    final projectSvg = document.exportSvg();
-    final reopened = RustDocument.fromProject(
-      project,
-      libraryPath: libraryPath,
-    );
-    try {
-      check(
-        reopened.exportSvg() == projectSvg &&
-            reopened.width == 1200 &&
-            reopened.height == 800,
-        'project preserves exact SVG and dimensions',
-      );
-      check(
-        reopened.exportProject().join(',') == project.join(','),
-        'deterministic project roundtrip',
-      );
-      check(
-        !reopened.canRedo &&
-            reopened.undo() &&
-            reopened.count == 0 &&
-            reopened.redo(),
-        'loaded drawing supports undo and redo',
-      );
-      check(reopened.exportSvg() == projectSvg, 'loaded redo preserves SVG');
-      project[0] ^= 1;
-      check(
-        reopened.exportSvg() == projectSvg,
-        'loaded project owns independent points',
-      );
-      var corruptRejected = false;
-      try {
-        RustDocument.fromProject(project, libraryPath: libraryPath).dispose();
-      } on FormatException {
-        corruptRejected = true;
-      }
-      check(
-        corruptRejected && document.exportSvg() == projectSvg,
-        'invalid project leaves current drawing unchanged',
-      );
-      project[0] ^= 1;
-      for (var length = 0; length < project.length; length++) {
-        var truncatedRejected = false;
-        try {
-          RustDocument.fromProject(
-            Uint8List.sublistView(project, 0, length),
-            libraryPath: libraryPath,
-          ).dispose();
-        } on FormatException {
-          truncatedRejected = true;
-        }
-        check(truncatedRejected, 'truncated project rejected at $length');
-      }
-      final withTrailing = Uint8List(project.length + 1)..setAll(0, project);
-      var trailingRejected = false;
-      try {
-        RustDocument.fromProject(
-          withTrailing,
-          libraryPath: libraryPath,
-        ).dispose();
-      } on FormatException {
-        trailingRejected = true;
-      }
-      check(trailingRejected, 'trailing data rejected');
-      document.undo();
-      final undone = RustDocument.fromProject(
-        document.exportProject(),
-        libraryPath: libraryPath,
-      );
-      try {
-        check(
-          undone.count == 0 && !undone.canRedo,
-          'redo history intentionally excluded',
-        );
-      } finally {
-        undone.dispose();
-      }
-      document.redo();
-    } finally {
-      reopened.dispose();
-    }
-    final portrait = RustDocument(
-      libraryPath: libraryPath,
-      width: 480,
-      height: 640,
-    );
-    try {
-      portrait.addStroke(
-        const [DocumentPoint(480, 640)],
-        rgb: 0xabcdef,
-        width: 0.1,
-      );
-      final loadedPortrait = RustDocument.fromProject(
-        portrait.exportProject(),
-        libraryPath: libraryPath,
-      );
-      try {
-        check(
-          loadedPortrait.width == 480 &&
-              loadedPortrait.height == 640 &&
-              loadedPortrait.exportSvg() == portrait.exportSvg(),
-          'nondefault dimensions roundtrip',
-        );
-      } finally {
-        loadedPortrait.dispose();
-      }
-    } finally {
-      portrait.dispose();
-    }
-    final shapes = RustDocument(libraryPath: libraryPath);
-    try {
-      shapes.addStroke(const [DocumentPoint(4, 6)], rgb: 0, width: 2);
-      shapes.addShape(
-        VectorKind.line,
-        const DocumentPoint(10, 20),
-        const DocumentPoint(50, 80),
-        rgb: 0x112233,
-        width: 3,
-      );
-      shapes.addShape(
-        VectorKind.rectangle,
-        const DocumentPoint(100, 120),
-        const DocumentPoint(20, 30),
-        rgb: 0x445566,
-        width: 4,
-        fillRgb: 0xaabbcc,
-      );
-      shapes.addShape(
-        VectorKind.ellipse,
-        const DocumentPoint(100, 120),
-        const DocumentPoint(20, 30),
-        rgb: 0x778899,
-        width: 5,
-        fillRgb: 0xabcdef,
-      );
-      final expected = shapes.exportSvg();
-      check(
-        shapes.strokes.map((s) => s.kind).join(',') ==
-            VectorKind.values.take(4).join(','),
-        'mixed vector kinds through C ABI',
-      );
-      check(
-        shapes.strokes[2].fillRgb == 0xaabbcc &&
-            shapes.strokes[1].fillRgb == null,
-        'optional vector fill through C ABI',
-      );
-      check(
-        expected.contains('<line ') &&
-            expected.contains('<rect x="20" y="30" width="80" height="90"') &&
-            expected.contains('<ellipse cx="60" cy="75" rx="40" ry="45"'),
-        'exact SVG primitives, reversed corners',
-      );
-      final shapeBytes = shapes.exportProject();
-      check(
-        shapeBytes[8] == 6 && shapes.exportLegacyProject()?[8] == 2,
-        'version 6 written; the writer of 1.0 keeps version 2',
-      );
-      final loadedShapes = RustDocument.fromProject(
-        shapeBytes,
-        libraryPath: libraryPath,
-      );
-      try {
-        check(
-          loadedShapes.exportSvg() == expected &&
-              loadedShapes.strokes.last.kind == VectorKind.ellipse,
-          'mixed vector project roundtrip',
-        );
-        check(
-          loadedShapes.strokes.last.fillRgb == 0xabcdef,
-          'fill preserved after reopen',
-        );
-        for (var i = 0; i < 4; i++) {
-          check(loadedShapes.undo(), 'loaded shape undo');
-        }
-        for (var i = 0; i < 4; i++) {
-          check(loadedShapes.redo(), 'loaded shape redo');
-        }
-        check(
-          loadedShapes.exportSvg() == expected,
-          'mixed history preserves exact SVG',
-        );
-      } finally {
-        loadedShapes.dispose();
-      }
-      var degenerateRejected = false;
-      try {
-        shapes.addShape(
-          VectorKind.ellipse,
-          const DocumentPoint(10, 20),
-          const DocumentPoint(10, 80),
-          rgb: 0,
-          width: 2,
-        );
-      } on RustCoreException catch (error) {
-        degenerateRejected = error.code == -1;
-      }
-      check(
-        degenerateRejected && shapes.exportSvg() == expected,
-        'degenerate shape rejected without mutation',
-      );
-    } finally {
-      shapes.dispose();
-    }
-    const legacyHex =
-        '4544555041494e540100000040000000b0040000200300000100000002000000ccbbaa00000060400200000000004841000009420000964400004844421231d9';
-    final legacy = Uint8List.fromList([
-      for (var i = 0; i < legacyHex.length; i += 2)
-        int.parse(legacyHex.substring(i, i + 2), radix: 16),
-    ]);
-    final loadedLegacy = RustDocument.fromProject(
-      legacy,
-      libraryPath: libraryPath,
-    );
-    try {
-      check(
-        loadedLegacy.count == 1 &&
-            loadedLegacy.strokes.single.kind == VectorKind.stroke &&
-            loadedLegacy.strokes.single.fillRgb == null,
-        'legacy v1 imported as freehand',
-      );
-      check(
-        loadedLegacy.exportProject()[8] == 6 &&
-            loadedLegacy.exportLegacyProject()?[8] == 2 &&
-            loadedLegacy.exportSvg().contains('M12.5 34.25 L1200 800 '),
-        'legacy project upgraded without changing geometry',
-      );
-    } finally {
-      loadedLegacy.dispose();
-    }
-    final layered = RustDocument(libraryPath: libraryPath);
-    try {
-      check(
-        layered.layers.length == 1 &&
-            layered.layers.single.visible &&
-            layered.activeLayer == 0 &&
-            layered.paintOrder.isEmpty,
-        'one visible layer by default',
-      );
-      layered.addStroke(const [DocumentPoint(10, 10)], rgb: 0x111111, width: 4);
-      layered.addLayer();
-      layered.addText(
-        const DocumentPoint(100, 200),
-        const DocumentPoint(420, 296),
-        text: 'Été &\n<ici>',
-        rgb: 0x336699,
-        size: 40,
-      );
-      final catalog = RustDocument.readStampCatalog(libraryPath: libraryPath);
-      check(
-        catalog.split('\n').where((line) => line.isNotEmpty).length >= 24 &&
-            catalog.startsWith('0|etoile|'),
-        'stamp catalogue text',
-      );
-      layered.addStamp(
-        const DocumentPoint(500, 100),
-        const DocumentPoint(700, 300),
-        stamp: 1,
-        rgb: 0xd75e56,
-      );
-      layered.setActiveLayer(0);
-      layered.addStroke(const [DocumentPoint(20, 20)], rgb: 0x222222, width: 4);
-      check(
-        layered.strokes.map((s) => s.layer).join(',') == '0,1,1,0' &&
-            layered.paintOrder.join(',') == '0,3,1,2' &&
-            layered.layers.map((l) => l.objectCount).join(',') == '2,2',
-        'objects join the active layer and paint layer by layer',
-      );
-      check(
-        layered.strokes[1].kind == VectorKind.text &&
-            layered.strokes[1].text == 'Été &\n<ici>' &&
-            layered.strokes[1].width == 40 &&
-            layered.strokes[2].kind == VectorKind.stamp &&
-            layered.strokes[2].stamp == 1,
-        'text characters and stamp identifier through C ABI',
-      );
-      final layeredSvg = layered.exportSvg();
-      check(
-        layeredSvg.contains('<g id="calque-1">') &&
-            layeredSvg.contains('>Été &amp;</tspan>') &&
-            layeredSvg.contains('>&lt;ici&gt;</tspan>') &&
-            layeredSvg.contains('translate(500 100) scale(2 2)'),
-        'layer groups, escaped text lines and scaled stamp in SVG',
-      );
-      final layeredBytes = layered.exportProject();
-      check(
-        layeredBytes[8] == 6 && layered.exportLegacyProject()?[8] == 4,
-        'layers, text and stamps: version 6, project 4 for the writer of 1.0',
-      );
-      final reopenedLayers = RustDocument.fromProject(
-        layeredBytes,
-        libraryPath: libraryPath,
-      );
-      try {
-        check(
-          reopenedLayers.exportSvg() == layeredSvg &&
-              reopenedLayers.exportProject().join(',') ==
-                  layeredBytes.join(',') &&
-              reopenedLayers.layers.length == 2 &&
-              reopenedLayers.activeLayer == 0 &&
-              reopenedLayers.strokes[1].text == 'Été &\n<ici>',
-          'layered project roundtrip',
-        );
-      } finally {
-        reopenedLayers.dispose();
-      }
-      check(
-        layered.setLayerVisible(1, false) &&
-            layered.paintOrder.join(',') == '0,3' &&
-            !layered.exportSvg().contains('<text'),
-        'a hidden layer leaves painting and export',
-      );
-      check(
-        layered.setText(
-              1,
-              const DocumentPoint(100, 200),
-              const DocumentPoint(300, 248),
-              text: 'Autre',
-              rgb: 0x336699,
-              size: 40,
-            ) &&
-            layered.strokes[1].text == 'Autre' &&
-            layered.undo() &&
-            layered.strokes[1].text == 'Été &\n<ici>',
-        'text replacement is one undoable command',
-      );
-      check(
-        layered.undo() && layered.layers[1].visible && layered.redo(),
-        'layer visibility is undoable',
-      );
-      layered.removeLayer(1);
-      check(
-        layered.count == 2 &&
-            layered.layers.length == 1 &&
-            layered.exportLegacyProject()?[8] == 2 &&
-            layered.undo() &&
-            layered.count == 4 &&
-            layered.exportSvg().contains('<g id="calque-2">') == false,
-        'removing a layer removes its objects until undo',
-      );
-      var invalidTextRejected = false;
-      try {
-        layered.addText(
-          const DocumentPoint(1, 1),
-          const DocumentPoint(50, 50),
-          text: 'tab\tinterdit',
-          rgb: 0,
-          size: 20,
-        );
-      } on RustCoreException catch (error) {
-        invalidTextRejected = error.code == -1;
-      }
-      check(invalidTextRejected && layered.count == 4, 'control rejected');
-    } finally {
-      layered.dispose();
-    }
-    final sheet = RustDocument(libraryPath: libraryPath);
-    try {
-      sheet.addShape(
-        VectorKind.rectangle,
-        const DocumentPoint(100, 200),
-        const DocumentPoint(300, 280),
-        rgb: 0x112233,
-        width: 6,
-      );
-      check(
-        sheet.paperRgb == whitePaper &&
-            !sheet.setPaperColor(whitePaper) &&
-            sheet.setPaperColor(0xa8d8f0) &&
-            sheet.paperRgb == 0xa8d8f0 &&
-            sheet.exportLegacyProject()?[8] == 4 &&
-            sheet.exportSvg().contains(
-              '<rect width="100%" height="100%" fill="#a8d8f0"/>',
-            ),
-        'sheet colour through C ABI, project 4 and SVG',
-      );
-      final coloured = RustDocument.fromProject(
-        sheet.exportProject(),
-        libraryPath: libraryPath,
-      );
-      try {
-        check(coloured.paperRgb == 0xa8d8f0, 'sheet colour roundtrip');
-      } finally {
-        coloured.dispose();
-      }
-      check(
-        sheet.undo() &&
-            sheet.paperRgb == whitePaper &&
-            sheet.exportLegacyProject()?[8] == 2,
-        'sheet colour is one undoable command',
-      );
-      check(
-        sheet.scaleObject(0, 1.5, width: 9) &&
-            sheet.strokes.single.points.first.x == 50 &&
-            sheet.strokes.single.points.first.y == 180 &&
-            sheet.strokes.single.points.last.x == 350 &&
-            sheet.strokes.single.points.last.y == 300 &&
-            sheet.strokes.single.width == 9 &&
-            !sheet.scaleObject(0, 1, width: 9) &&
-            sheet.undo() &&
-            sheet.strokes.single.points.first.x == 100 &&
-            sheet.strokes.single.width == 6,
-        'resizing around the centre is one undoable command',
-      );
-      var oversizedRejected = false;
-      try {
-        sheet.scaleObject(0, 7, width: 6);
-      } on RustCoreException catch (error) {
-        oversizedRejected = error.code == -1;
-      }
-      check(
-        oversizedRejected && sheet.strokes.single.points.first.x == 100,
-        'an object larger than the sheet is refused unchanged',
-      );
-    } finally {
-      sheet.dispose();
-    }
-    document.dispose();
-    document.dispose();
-    var useAfterDisposeRejected = false;
-    try {
-      document.exportSvg();
-    } on StateError {
-      useAfterDisposeRejected = true;
-    }
-    check(useAfterDisposeRejected, 'disposed handle guarded');
-    stdout.writeln(
-      'PASS: Dart → C ABI → Rust; points, snapshots, SVG, history, native error, disposal, project roundtrip, dimensions, corruption, truncations, trailing bytes, exact shapes, optional fill, v2 roundtrip, legacy v1 import, layers, text, stamps, v4 roundtrip, sheet colour and resizing, pictures read from SVG, colouring pages on locked layers, sounds, notices of the libraries.',
-    );
-  } finally {
-    document.dispose();
   }
 }

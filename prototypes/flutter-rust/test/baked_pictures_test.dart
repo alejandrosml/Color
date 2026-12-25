@@ -9,7 +9,7 @@ import 'dart:ui' as ui;
 
 import 'package:edupaint_flutter_study/baked_pictures.dart';
 import 'package:edupaint_flutter_study/child_art.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -111,4 +111,95 @@ void main() {
     await shown(tester, EduArt.brush, 80, 3);
     expect(debugBakedImages, made + 4);
   }, skip: !available);
+
+  testWidgets('while Color starts the studio comes first, then the images, '
+      'two at a time', (tester) async {
+    addTearDown(BakedPictures.clear);
+    BakedPictures.clear();
+    final made = debugBakedImages;
+    BakedPictures.letStudioComeFirst();
+    await tester.pumpWidget(
+      const Directionality(
+        textDirection: TextDirection.ltr,
+        child: Wrap(
+          children: [
+            EduIllustration(art: EduArt.brush, size: 40),
+            EduIllustration(art: EduArt.eraser, size: 40),
+            EduIllustration(art: EduArt.line, size: 40),
+            EduIllustration(art: EduArt.text, size: 40),
+            EduIllustration(art: EduArt.stamp, size: 40),
+          ],
+        ),
+      ),
+    );
+    // The first image of the studio waits for none of them.
+    expect(debugBakedImages, made);
+    expect(BakedPictures.waiting.value, isTrue);
+    await tester.pump(BakedPictures.patience ~/ 2);
+    expect(debugBakedImages, made);
+    // Then two for each image of the screen, never more, until all are there.
+    var before = made;
+    for (var frame = 0; frame < 12 && BakedPictures.waiting.value; frame++) {
+      await tester.pump(
+        frame == 0 ? BakedPictures.patience : const Duration(milliseconds: 16),
+      );
+      expect(debugBakedImages - before, lessThanOrEqualTo(2));
+      before = debugBakedImages;
+    }
+    expect(BakedPictures.waiting.value, isFalse);
+    expect(debugBakedImages, made + 5);
+    // At rest nothing more is painted for them.
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  }, skip: !available);
+
+  testWidgets('large pictures that come together take their turn, and what '
+      'is in their place says so', (tester) async {
+    addTearDown(BakedPictures.clear);
+    BakedPictures.clear();
+    final made = debugBakedImages;
+    final drawn = <int>[];
+    final stood = <int>[];
+    await tester.pumpWidget(
+      Column(
+        children: [
+          for (var index = 0; index < 4; index++)
+            CustomPaint(
+              size: const Size(50, 20),
+              painter: _Turn(index, drawn, stood),
+            ),
+        ],
+      ),
+    );
+    expect(drawn, isEmpty);
+    expect(stood, [0, 1, 2, 3]);
+    for (var frame = 1; frame <= 4; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(debugBakedImages, made + frame);
+    }
+    expect(drawn, [0, 1, 2, 3]);
+    await tester.pumpAndSettle();
+    expect(debugBakedImages, made + 4);
+    expect(drawn, hasLength(4));
+  });
+}
+
+class _Turn extends CustomPainter {
+  _Turn(this.index, this.drawn, this.stood)
+    : super(repaint: BakedPictures.arrivals);
+  final int index;
+  final List<int> drawn;
+  final List<int> stood;
+
+  @override
+  void paint(Canvas canvas, Size size) => BakedPictures.paint(
+    canvas,
+    ('turn', index),
+    Offset.zero & size,
+    1,
+    (canvas, size) => drawn.add(index),
+    meanwhile: (canvas, bounds) => stood.add(index),
+  );
+
+  @override
+  bool shouldRepaint(_Turn old) => false;
 }
