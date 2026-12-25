@@ -12,12 +12,17 @@ import 'dart:typed_data';
 
 import 'app_folders.dart';
 import 'document_exports.dart';
+import 'document_renderer.dart';
+import 'film_export.dart';
 import 'gallery_storage.dart';
 import 'gallery_thumbnail.dart';
+import 'language.dart';
 import 'png_export.dart';
+import 'replay_dialog.dart';
 import 'rust_document.dart';
 import 'studio_files.dart';
 import 'studio_sounds.dart';
+import 'voice.dart';
 
 /// Whether this build is one of trial.
 const deviceSelfTest = bool.fromEnvironment('COLOR_SELF_TEST');
@@ -28,20 +33,36 @@ const selfTestMarker = 'COLOR-SELF-TEST';
 /// The file of the results, in Color's own folder of the device.
 const selfTestFile = 'color-essai.json';
 
+/// What is checked so far: where the trial stopped, when it does not end.
+const selfTestSteps = 'color-essai-etapes.json';
+
 /// Runs every check, prints one line per check and a last line with all of
 /// them in JSON, each after [selfTestMarker]. Never throws: a failed check
 /// is a line that says so.
 Future<Map<String, Object?>> runDeviceSelfTest() async {
   final results = <String, Object?>{};
+  Future<void> tell(String name) async {
+    try {
+      final support = await applicationSupportFolder();
+      await File('${support.path}${Platform.pathSeparator}$name')
+          .writeAsString(jsonEncode(results));
+    } catch (_) {
+      // The lines of the console remain.
+    }
+  }
+
   Future<void> check(String name, Future<Object?> Function() run) async {
     try {
-      final detail = await run();
+      // What the system never answers is a failure too, and the next checks
+      // are made all the same.
+      final detail = await run().timeout(const Duration(seconds: 90));
       results[name] = {'ok': true, 'detail': detail};
     } catch (error) {
       results[name] = {'ok': false, 'error': '$error'};
     }
     // ignore: avoid_print
     print('$selfTestMarker $name ${jsonEncode(results[name])}');
+    await tell(selfTestSteps);
   }
 
   results['system'] =
@@ -120,20 +141,72 @@ Future<Map<String, Object?>> runDeviceSelfTest() async {
     SystemSounds().play(StudioSound.click);
     return 'core answered $answer';
   });
+  // « Color parle » and « Emporter le film » (Color 1.5): what only the
+  // system can do. A simulator may have no voice: that is an answer too.
+  await check('voice', () async {
+    final voice = SystemVoice();
+    // All at once: a simulator without its speech service answers none, and
+    // each question waits ten seconds for it.
+    final answers = await Future.wait(AppLanguage.values.map(voice.ready));
+    final ready = [
+      for (final language in AppLanguage.values)
+        if (answers[language.index]) language.code,
+    ];
+    voice
+      ..say('Color', AppLanguage.french)
+      ..stop();
+    return 'voices for $ready';
+  });
+  await check('film', () async {
+    final kind = FilmKind.ofDevice;
+    final file = File(
+      '${(await temporaryFolder()).path}/essai${kind.extension}',
+    );
+    final elements = [
+      for (final stroke in document!.visibleStrokes) RenderedElement(stroke),
+    ];
+    final pictures = FilmPictures(
+      ReplayScene(
+        width: document!.width,
+        height: document!.height,
+        paperRgb: document!.paperRgb,
+        background: null,
+        elements: elements,
+        paintRank: [for (var i = 0; i < elements.length; i++) i],
+      ),
+      longest: 600,
+    );
+    final FilmMaker maker = kind == FilmKind.video
+        ? await VideoMaker.begin(file.path, pictures.width, pictures.height)
+        : GifMaker(file.path, pictures.width, pictures.height);
+    try {
+      if (!await makeFilm(
+        pictures,
+        maker,
+        kind: kind,
+        onProgress: (_) => true,
+      )) {
+        throw StateError('film arrêté');
+      }
+      final size = await file.length();
+      if (size < 500) throw StateError('film de $size octets');
+      return '${kind.name}, $size bytes';
+    } finally {
+      await maker.dispose();
+      pictures.dispose();
+      if (await file.exists()) await file.delete();
+    }
+  });
   document?.dispose();
-  final passed = results.values.whereType<Map>().every((r) => r['ok'] == true);
+  final passed = results.values.whereType<Map<String, Object?>>().every(
+    (r) => r['ok'] == true,
+  );
   results['passed'] = passed;
   // ignore: avoid_print
   print('$selfTestMarker RESULT ${jsonEncode(results)}');
   // The same, in a file of Color's own folder that the launcher reads from
   // the simulator or the emulator.
-  try {
-    final support = await applicationSupportFolder();
-    await File('${support.path}${Platform.pathSeparator}$selfTestFile')
-        .writeAsString(jsonEncode(results));
-  } catch (_) {
-    // The lines of the console remain.
-  }
+  await tell(selfTestFile);
   return results;
 }
 

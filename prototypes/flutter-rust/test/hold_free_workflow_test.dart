@@ -8,7 +8,7 @@ import 'package:edupaint_flutter_study/rust_document.dart';
 import 'package:edupaint_flutter_study/studio_options.dart';
 import 'package:edupaint_flutter_study/studio_sounds.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -239,7 +239,10 @@ void main() {
       // First click: chosen, not taken.
       await clickAt(tester, studio, mouse, 200, 300);
       expect(
-        find.textContaining('Clique-le pour le prendre.', findRichText: true),
+        find.textContaining(
+          'Clique dessus pour le prendre.',
+          findRichText: true,
+        ),
         findsOneWidget,
       );
       await hoverTo(tester, studio, mouse, 600, 300);
@@ -256,7 +259,10 @@ void main() {
       // Posed: it stays there, and stays chosen.
       await hoverTo(tester, studio, mouse, 100, 100);
       expect(
-        find.textContaining('Clique-le pour le prendre.', findRichText: true),
+        find.textContaining(
+          'Clique dessus pour le prendre.',
+          findRichText: true,
+        ),
         findsOneWidget,
       );
       final document = await studio.saved();
@@ -384,7 +390,7 @@ void main() {
     await studio.tap('tool-select');
     await clickTwiceAt(tester, studio, mouse, 200, 300);
     expect(
-      find.textContaining('Clique-le pour le prendre.', findRichText: true),
+      find.textContaining('Clique dessus pour le prendre.', findRichText: true),
       findsOneWidget,
     );
     // Towards a button: nothing goes with the pointer.
@@ -416,7 +422,7 @@ void main() {
     await mouse.up();
     await tester.pumpAndSettle();
     expect(
-      find.textContaining('Clique-le pour le prendre.', findRichText: true),
+      find.textContaining('Clique dessus pour le prendre.', findRichText: true),
       findsOneWidget,
     );
     final document = await studio.saved();
@@ -532,7 +538,7 @@ void main() {
     await clickAt(tester, studio, mouse, 300, 400);
     expect(find.textContaining('Glisse pour déplacer'), findsNothing);
     expect(
-      find.textContaining('Clique-le pour le prendre.', findRichText: true),
+      find.textContaining('Clique dessus pour le prendre.', findRichText: true),
       findsOneWidget,
     );
     await clickAt(tester, studio, mouse, 300, 400);
@@ -542,7 +548,7 @@ void main() {
     );
     await clickAt(tester, studio, mouse, 400, 400);
     expect(
-      find.textContaining('Clique-le pour le prendre.', findRichText: true),
+      find.textContaining('Clique dessus pour le prendre.', findRichText: true),
       findsOneWidget,
     );
     await studio.finish();
@@ -557,7 +563,7 @@ void main() {
     await studio.tap('tool-select');
     await clickAt(tester, studio, mouse, 200, 300);
     expect(
-      find.textContaining('Clique-le pour le prendre.', findRichText: true),
+      find.textContaining('Clique dessus pour le prendre.', findRichText: true),
       findsOneWidget,
     );
     await studio.tap('zoomIn');
@@ -574,7 +580,7 @@ void main() {
     // The element chosen before is still the chosen one.
     await studio.tap('panPage');
     expect(
-      find.textContaining('Clique-le pour le prendre.', findRichText: true),
+      find.textContaining('Clique dessus pour le prendre.', findRichText: true),
       findsOneWidget,
     );
     await studio.finish();

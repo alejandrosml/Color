@@ -279,11 +279,19 @@
       "bytes": 156,
       "sha256": "48cc17a15bd1efb0db0aaaf5c815a36a9f227b6f927264e3f3972128ffe42bc9",
       "native_accept": false,
-      "note": "Valid checksum and version 2 body announced as version 8: a file of a Color newer than 1.3, which reads versions 1 to 7.",
+      "note": "Valid checksum and version 2 body announced as version 8: a file of a Color newer than 1.3, which reads versions 1 to 7. Version 8 exists too since Color 1.5, and this file is rejected as a malformed version 8 file.",
+      "generator": "tools/make_layered_fixtures.py, independent of the Rust core"
+    },
+    {
+      "file": "unknown-version-9.edupaint",
+      "bytes": 156,
+      "sha256": "227a205fb77c9183f43a798c9db31c5fe0598d434a1a8ee050eae789a71ecb4b",
+      "native_accept": false,
+      "note": "Valid checksum and version 2 body announced as version 9: a file of a Color newer than 1.5, which reads versions 1 to 8.",
       "generator": "tools/make_layered_fixtures.py, independent of the Rust core"
     }
   ],
   "native_accept_count": 10,
-  "native_reject_count": 23,
-  "total_case_bytes": 18101
+  "native_reject_count": 24,
+  "total_case_bytes": 18257
 }

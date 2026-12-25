@@ -2,6 +2,8 @@
 // The paint pot closes small gaps everywhere but in the United States and
 // their territories, until 16 July 2028 included: one sign is enough, and
 // no sign at all counts as one.
+import 'dart:async';
+
 import 'package:edupaint_flutter_study/country_signs.dart';
 import 'package:edupaint_flutter_study/paint_pot.dart';
 import 'package:edupaint_flutter_study/rust_document.dart';
@@ -184,7 +186,7 @@ void main() {
     // Asked, a Mac with no answer here left its two-second waits pending
     // when the studio closed: 28 tests of the Mac recipe stopped, 9 November.
     CountrySigns? signs;
-    readCountrySigns(system: 'macos').then((read) => signs = read);
+    unawaited(readCountrySigns(system: 'macos').then((read) => signs = read));
     await tester.pump();
     expect(signs, isNotNull);
     expect(signs!.timeZones, isEmpty);

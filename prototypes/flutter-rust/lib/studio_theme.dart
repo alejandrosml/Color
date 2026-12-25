@@ -10,13 +10,19 @@
 // itself — a field, a switch, a menu — is written dark on dark.
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'language.dart';
 
 import 'galets.dart';
 import 'studio_colors.dart';
 
 /// The family of the letters of the interface, as pubspec.yaml names it.
 const studioFontFamily = 'ColorAtkinson';
+
+/// The fonts of the system for the letters that it does not have, in the
+/// language of the interface.
+List<String> get studioFontFallback => languagePack.fonts;
 
 /// The shape of a button [height] tall in the look of the moment: that of
 /// a button of a pebble — all round in most universes, hardly round in the
@@ -80,11 +86,13 @@ ThemeData studioTheme() {
   final letters = (look.night ? ThemeData.dark() : ThemeData.light()).textTheme
       .apply(
         fontFamily: studioFontFamily,
+        fontFamilyFallback: studioFontFallback,
         bodyColor: look.ink,
         displayColor: look.ink,
       );
   TextStyle label(double size) => TextStyle(
     fontFamily: studioFontFamily,
+    fontFamilyFallback: studioFontFallback,
     fontSize: size,
     fontWeight: FontWeight.w700,
     letterSpacing: 0,
@@ -100,6 +108,7 @@ ThemeData studioTheme() {
   return ThemeData(
     useMaterial3: true,
     fontFamily: studioFontFamily,
+    fontFamilyFallback: studioFontFallback,
     // The same generous controls on every platform. Left to itself the
     // framework makes them compact on desktop systems, eight pixels less
     // in each direction: too small for a child's hand, and not what the
@@ -127,6 +136,9 @@ ThemeData studioTheme() {
       shadowColor: look.shadow,
       elevation: look.night ? 18 : 12,
       shape: dialogShape,
+      // What is behind a dialog darkens as it always did in Color, whatever
+      // the framework makes its default.
+      barrierColor: Colors.black54,
       titleTextStyle: letters.headlineSmall?.copyWith(
         fontSize: 22,
         fontWeight: FontWeight.w700,
@@ -209,6 +221,7 @@ ThemeData studioTheme() {
       checkmarkColor: look.accent,
       labelStyle: TextStyle(
         fontFamily: studioFontFamily,
+        fontFamilyFallback: studioFontFallback,
         fontSize: 14,
         color: look.ink,
       ),
@@ -238,6 +251,7 @@ ThemeData studioTheme() {
       ),
       textStyle: TextStyle(
         fontFamily: studioFontFamily,
+        fontFamilyFallback: studioFontFallback,
         fontSize: 13.5,
         color: look.surface,
       ),

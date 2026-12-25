@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:edupaint_flutter_study/recovery_location.dart';
 import 'package:edupaint_flutter_study/language.dart';
+import 'package:edupaint_flutter_study/small_file.dart';
 import 'package:edupaint_flutter_study/studio_options.dart';
 import 'package:edupaint_flutter_study/studio_tool.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -202,6 +203,11 @@ void main() {
         'decorWatch': true,
         // Every colour, for the grown-ups (Color 1.2): not asked for.
         'grownUpColours': false,
+        // Neither a pointer that clicks by resting nor switches (1.5).
+        'dwell': 'non',
+        'switches': 'aucun',
+        'switchPace': 'moyen',
+        'speaks': false,
       });
       // Nothing is left beside the file. By their names: Windows lists a
       // folder with its own separator.
@@ -255,7 +261,7 @@ void main() {
           await OptionsStorage(file: File(pipe)).read(),
           StudioOptions.defaults,
         );
-        expect(watch.elapsed, lessThan(OptionsStorage.readTimeout));
+        expect(watch.elapsed, lessThan(SmallFile.patience));
         expect(
           FileSystemEntity.typeSync(pipe, followLinks: false),
           FileSystemEntityType.pipe,
@@ -323,5 +329,20 @@ void main() {
     expect(await store.change(store.value.copyWith(holdFree: true)), isFalse);
     expect(store.value.holdFree, isTrue);
     expect(store.unsaved, isTrue);
+  });
+
+  test('the ways to lead Color are kept, and a strange word is none', () {
+    const options = StudioOptions(
+      dwell: DwellTime.long,
+      switches: SwitchMode.two,
+      switchPace: SwitchPace.fast,
+    );
+    expect(StudioOptions.fromJson(options.toJson()), options);
+    expect(options.clicksHold, isTrue, reason: 'resting cannot hold');
+    expect(options.keysOnScreen, isTrue, reason: 'no keyboard to type with');
+    expect(
+      StudioOptions.fromJson({'dwell': 'toujours', 'switches': 3}),
+      StudioOptions.defaults,
+    );
   });
 }

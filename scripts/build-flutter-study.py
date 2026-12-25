@@ -26,7 +26,9 @@ CORE_SOURCE = ROOT / 'prototypes/native-swift-rust/core/src/lib.rs'
 # sources of the dependencies in vendor/. Nothing is downloaded.
 CORE_FOLDER = CORE_SOURCE.parent.parent
 RUST_TARGET = 'aarch64-apple-darwin'
-PINNED_FLUTTER_COMMIT = '9584c6713b324636289d067944a46fd6b49df14b'
+# The release of Flutter that these sources are built with.
+PINNED_FLUTTER_COMMIT = json.loads(
+    (ROOT / 'scripts/flutter-reference.json').read_text(encoding='utf-8'))['flutter_revision']
 STAGING_MARKER = '.color-flutter-staging.json'
 PUB_CACHE_MARKER = '.color-pub-cache-staging.json'
 PUB_CACHE_MAX_BYTES = 165 * 1024 * 1024
@@ -546,9 +548,11 @@ def main(argv=None):
         raise
     command('pub-get', [flutter, 'pub', 'get', *(['--offline'] if args.offline else [])], cwd=work)
     command('analyze', [flutter, 'analyze', '--no-pub'], cwd=work)
-    command('dart-rust-bridge', [dart, 'run', 'lib/rust_document.dart', '--self-test', dylib], cwd=work)
+    command('dart-rust-bridge', [dart, 'run', 'tool/verifier_le_pont.dart', '--self-test', dylib], cwd=work)
     test_options = ['--concurrency', str(args.test_concurrency)] if args.test_concurrency else []
-    command('flutter-tests', [flutter, 'test', '--no-pub', *test_options], cwd=work)
+    # The same words everywhere: on a machine of GitHub the tool would write
+    # another report, that construire-color.py does not count.
+    command('flutter-tests', [flutter, 'test', '--no-pub', '--reporter', 'expanded', *test_options], cwd=work)
     command('macos-release-build', [flutter, 'build', 'macos', '--release', '--no-pub'], cwd=work)
     built = work / 'build/macos/Build/Products/Release/Color.app'
     app = output / built.name
@@ -558,6 +562,9 @@ def main(argv=None):
         shutil.rmtree(app)
     # Framework links must remain links; never flatten for ExFAT compatibility.
     shutil.copytree(built, app, symlinks=True)
+    # The product of Xcode has no Rust core: macOS knows it as a Color too, and
+    # would open a drawing with it (seen on 22 December 2026).
+    shutil.rmtree(built)
     diagnostics_marker = app / 'Contents/Resources/edupaint-diagnostics.enabled'
     if args.diagnostics:
         diagnostics_marker.write_text('Passive visibility diagnostics explicitly enabled by build script.\n')
@@ -596,6 +603,7 @@ def main(argv=None):
         cargo_target_directory=str(cargo_target),
         application_source_sha256={str(p.relative_to(work)): sha256(p)
             for p in sorted([*work.glob('lib/*.dart'), *work.glob('macos/Runner/*.swift'),
+                *work.glob('apple/*.swift'),
                 *work.glob('macos/Runner/Configs/*.xcconfig'),
                 *work.glob('macos/Runner.xcodeproj/xcshareddata/xcschemes/*.xcscheme'),
                 work / 'macos/Runner/Info.plist', work / 'macos/Runner.xcodeproj/project.pbxproj',

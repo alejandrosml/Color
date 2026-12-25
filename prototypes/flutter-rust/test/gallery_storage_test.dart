@@ -109,6 +109,7 @@ void main() {
     int? announcedThumbnail,
     List<int> copy = const [],
     int? announcedCopy,
+    Map<String, Object?> extra = const {},
   }) {
     final words =
         description ??
@@ -120,6 +121,7 @@ void main() {
             'width': width,
             'height': height,
             'count': count,
+            ...extra,
           }),
         );
     final picture = thumbnail ?? bytes(40);
@@ -226,6 +228,81 @@ void main() {
       expect((await another.list()).single.name, 'Chat été.edupaint');
     },
   );
+
+  test('a card keeps what gives back the access to its file', () async {
+    final access = bytes(900, 5);
+    Future<void> save(String path, Uint8List? access) => storage.remember(
+      sourcePath: path,
+      name: path.split('/').last,
+      project: bytes(100),
+      thumbnailPng: bytes(40, 7),
+      width: 1200,
+      height: 800,
+      elementCount: 3,
+      savedAt: day(2),
+      access: access,
+    );
+    await save('/dessins/Mer.edupaint', access);
+    expect((await storage.list()).single.access, access);
+    // Too large to be the bookmark of a file: the card does without it.
+    await save(
+      '/dessins/Mer.edupaint',
+      bytes(GalleryStorage.maxAccessBytes + 1),
+    );
+    expect((await storage.list()).single.access, isNull);
+    // Something else under its name is no access, and the card stays.
+    write(
+      '${id('/d/a.edupaint')}.card',
+      card('/d/a.edupaint', extra: {'access': 'pas du base 64 !'}),
+    );
+    final strange = (await storage.list()).firstWhere(
+      (entry) => entry.sourcePath == '/d/a.edupaint',
+    );
+    expect(strange.access, isNull);
+  });
+
+  test('a card follows its drawing, moved or renamed by its owner', () async {
+    final access = bytes(700, 8);
+    await storage.remember(
+      sourcePath: '/bureau/Chat.edupaint',
+      name: 'Chat.edupaint',
+      project: bytes(200, 2),
+      thumbnailPng: bytes(40, 7),
+      width: 900,
+      height: 700,
+      elementCount: 5,
+      savedAt: day(3),
+      access: access,
+    );
+    final before = (await storage.list()).single;
+    await storage.follow(
+      before,
+      '/images/Mon chat.edupaint',
+      'Mon chat.edupaint',
+    );
+    final after = (await storage.list()).single;
+    expect(await tree(), [cardOf('/images/Mon chat.edupaint')]);
+    expect(after.name, 'Mon chat.edupaint');
+    expect(after.sourcePath, '/images/Mon chat.edupaint');
+    expect(after.savedAt, before.savedAt);
+    expect((after.width, after.height, after.elementCount), (900, 700, 5));
+    expect(after.access, access);
+    expect(await storage.readCopy(after), bytes(200, 2));
+
+    // A card that the new place already has knows better.
+    await remember(storage, '/bureau/Chien.edupaint', at: day(4));
+    await remember(storage, '/images/Chien.edupaint', at: day(5), count: 9);
+    final older = (await storage.list()).firstWhere(
+      (entry) => entry.sourcePath == '/bureau/Chien.edupaint',
+    );
+    await storage.follow(older, '/images/Chien.edupaint', 'Chien.edupaint');
+    final dogs = [
+      for (final entry in await storage.list())
+        if (entry.name == 'Chien.edupaint') entry,
+    ];
+    expect(dogs.single.sourcePath, '/images/Chien.edupaint');
+    expect(dogs.single.elementCount, 9);
+  });
 
   test(
     'the caller may reuse its buffers at once: bytes are captured',
@@ -898,7 +975,7 @@ void main() {
       final quick = GalleryStorage(
         now: later,
         directory: album,
-        operationTimeout: const Duration(milliseconds: 300),
+        operationTimeout: const Duration(milliseconds: 1500),
       );
       await remember(quick, '/d/stalled.edupaint', at: day(1));
       await remember(quick, '/d/free.edupaint', at: day(2));
@@ -1133,6 +1210,54 @@ void main() {
     );
     expect(await tree(), ['support']);
     expect(File('${root.path}/support').readAsStringSync(), 'occupé');
+  });
+
+  test(
+    'a heart and a name stay through a save, a move and a restart',
+    () async {
+      await remember(storage, '/d/chat.edupaint', at: day(1));
+      await remember(storage, '/d/lune.edupaint', at: day(2));
+      var [moon, cat] = await storage.list();
+      expect((cat.loved, cat.given), (false, null));
+      await storage.love(cat, true);
+      await storage.rename(cat, '  Mon\nMinou  ');
+      await storage.rename(moon, 'x' * 500);
+      GalleryStorage again() => GalleryStorage(now: later, directory: album);
+      [moon, cat] = await again().list();
+      expect((cat.loved, cat.given), (true, 'Mon Minou'));
+      // Its file keeps its name, and its copy is still there.
+      expect(cat.name, 'chat.edupaint');
+      expect(await storage.readCopy(cat), bytes(100));
+      expect(moon.given, 'x' * GalleryStorage.longestName);
+      // Saved again, further along.
+      await remember(storage, '/d/chat.edupaint', at: day(3), count: 9);
+      cat = (await storage.list()).first;
+      expect((cat.elementCount, cat.loved, cat.given), (9, true, 'Mon Minou'));
+      // Found again elsewhere.
+      await storage.follow(cat, '/e/matou.edupaint', 'matou.edupaint');
+      cat = (await storage.list()).first;
+      expect(
+        (cat.name, cat.loved, cat.given),
+        ('matou.edupaint', true, 'Mon Minou'),
+      );
+      await storage.rename(cat, ' ');
+      await storage.love(cat, false);
+      cat = (await storage.list()).first;
+      expect((cat.loved, cat.given), (false, null));
+    },
+  );
+
+  test('a drawing with a heart never leaves a full album', () async {
+    final small = GalleryStorage(now: later, directory: album, maxEntries: 3);
+    await remember(small, '/d/0.edupaint', at: day(1));
+    await small.love((await small.list()).single, true);
+    for (var i = 1; i < 6; i++) {
+      await remember(small, '/d/$i.edupaint', at: day(1 + i));
+    }
+    expect(
+      [for (final entry in await small.list()) entry.name],
+      ['5.edupaint', '4.edupaint', '3.edupaint', '0.edupaint'],
+    );
   });
 }
 

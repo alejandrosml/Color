@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: MIT
 // « Options » in the real studio: real Rust documents; only native panels,
 // disk writes of drawings and the recovery store are in memory.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:edupaint_flutter_study/galets.dart';
+import 'package:edupaint_flutter_study/language.dart';
 import 'package:edupaint_flutter_study/options_dialog.dart';
 import 'package:edupaint_flutter_study/rust_document.dart';
 import 'package:edupaint_flutter_study/studio_options.dart';
 import 'package:edupaint_flutter_study/studio_tool.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -545,7 +547,7 @@ void main() {
       ),
     );
     final exits = <OptionsExit>[];
-    showOptionsDialog(context, store: store).then(exits.add);
+    unawaited(showOptionsDialog(context, store: store).then(exits.add));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
     expect(key('optionsDialog'), findsOneWidget);
@@ -584,6 +586,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(exits, [OptionsExit.closed]);
   });
+
+  testWidgets('the language of the device, the chosen one, then all of them', (
+    tester,
+  ) async {
+    final store = StudioOptionsStore.memory(
+      const StudioOptions(language: LanguageChoice.korean),
+    );
+    addTearDown(store.dispose);
+    addTearDown(() => appLanguage.value = AppLanguage.french);
+    final studio = StudioDriver(tester, options: store);
+    await studio.start(size: const Size(1280, 800));
+    await studio.openOptions();
+    List<LanguageChoice> shown() => [
+      for (final choice in LanguageChoice.values)
+        if (key('language-${choice.key}').evaluate().isNotEmpty) choice,
+    ];
+    expect(shown(), [LanguageChoice.device, LanguageChoice.korean]);
+    // A choice takes nothing away: nothing moves under the pointer.
+    await studio.tap('language-appareil');
+    expect(store.value.language, LanguageChoice.device);
+    expect(shown(), [LanguageChoice.device, LanguageChoice.korean]);
+    await studio.tap('allLanguages');
+    expect(shown(), LanguageChoice.values);
+    expect(key('allLanguages'), findsNothing);
+    await studio.tap('language-ja');
+    expect(store.value.language, LanguageChoice.japanese);
+    expect(appLanguage.value, AppLanguage.japanese);
+    expect(shown(), LanguageChoice.values);
+    await closeOptions(tester);
+    // Opened again, the list is short, with the new one.
+    await studio.openOptions();
+    expect(shown(), [LanguageChoice.device, LanguageChoice.japanese]);
+    await studio.tap('language-appareil');
+    await closeOptions(tester);
+    await studio.finish();
+  }, skip: !available);
 
   testWidgets('three wrong results close the door, and the studio says so', (
     tester,

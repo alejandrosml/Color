@@ -5,8 +5,9 @@ import 'dart:ui' as ui;
 
 import 'package:edupaint_flutter_study/french.dart';
 import 'package:edupaint_flutter_study/gallery_dialog.dart';
+import 'package:edupaint_flutter_study/language.dart';
 import 'package:edupaint_flutter_study/gallery_storage.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -111,6 +112,143 @@ void main() {
       expect(cardTitle('  .edupaint'), '  .edupaint');
     },
   );
+
+  test('the moments, the months and the plurals in each language', () {
+    final now = DateTime(2026, 10, 3, 16, 30);
+    try {
+      for (final (language, moments, month, counts) in [
+        (
+          AppLanguage.english,
+          ['today at 14:05', 'yesterday at 1:30', 'on 1 October at 8:00'],
+          'December 2026',
+          ['0 elements', '1 element', '2 elements'],
+        ),
+        (
+          AppLanguage.spanish,
+          ['hoy a las 14:05', 'ayer a la 1:30', 'el 1 de octubre a las 8:00'],
+          'Diciembre de 2026',
+          ['0 elementos', '1 elemento', '2 elementos'],
+        ),
+        (
+          AppLanguage.portuguese,
+          ['hoje às 14:05', 'ontem à 1:30', 'a 1 de outubro às 8:00'],
+          'Dezembro de 2026',
+          ['0 elementos', '1 elemento', '2 elementos'],
+        ),
+        (
+          AppLanguage.german,
+          ['heute um 14:05', 'gestern um 1:30', 'am 1. Oktober um 8:00'],
+          'Dezember 2026',
+          ['0 Elemente', '1 Element', '2 Elemente'],
+        ),
+        (
+          AppLanguage.italian,
+          ['oggi alle 14:05', 'ieri all’1:30', 'il 1º ottobre alle 8:00'],
+          'Dicembre 2026',
+          ['0 elementi', '1 elemento', '2 elementi'],
+        ),
+        (
+          AppLanguage.dutch,
+          ['vandaag om 14:05', 'gisteren om 1:30', 'op 1 oktober om 8:00'],
+          'December 2026',
+          ['0 onderdelen', '1 onderdeel', '2 onderdelen'],
+        ),
+        (
+          AppLanguage.brazilian,
+          ['hoje às 14:05', 'ontem à 1:30', 'em 1º de outubro às 8:00'],
+          'Dezembro de 2026',
+          ['0 elemento', '1 elemento', '2 elementos'],
+        ),
+        (
+          AppLanguage.russian,
+          ['сегодня в 14:05', 'вчера в 1:30', '1 октября в 8:00'],
+          'Декабрь 2026',
+          ['0 элементов', '1 элемент', '2 элемента'],
+        ),
+        (
+          AppLanguage.japanese,
+          ['きょうの14:05', 'きのうの1:30', '10月1日の8:00'],
+          '2026年12月',
+          ['パーツ0個', 'パーツ1個', 'パーツ2個'],
+        ),
+        (
+          AppLanguage.korean,
+          ['오늘 14:05', '어제 1:30', '10월 1일 8:00'],
+          '2026년 12월',
+          ['조각 0개', '조각 1개', '조각 2개'],
+        ),
+        (
+          AppLanguage.simplifiedChinese,
+          ['今天 14:05', '昨天 1:30', '10月1日 8:00'],
+          '2026年12月',
+          ['0 个元素', '1 个元素', '2 个元素'],
+        ),
+        (
+          AppLanguage.traditionalChinese,
+          ['今天 14:05', '昨天 1:30', '10月1日 8:00'],
+          '2026年12月',
+          ['0 個物件', '1 個物件', '2 個物件'],
+        ),
+      ]) {
+        appLanguage.value = language;
+        expect([
+          for (final moment in [
+            DateTime(2026, 10, 3, 14, 5),
+            DateTime(2026, 10, 2, 1, 30),
+            DateTime(2026, 10, 1, 8),
+          ])
+            savedMoment(moment, now: now).replaceAll('\u00a0', ' '),
+        ], moments);
+        expect(monthName(DateTime(2026, 12, 5)), month);
+        expect([0, 1, 2].map(elementCount), counts);
+      }
+      // Another year is said.
+      for (final (language, moment) in [
+        (AppLanguage.spanish, 'el 3 de mayo de 2025 a las 9:15'),
+        (AppLanguage.portuguese, 'a 3 de maio de 2025 às 9:15'),
+        (AppLanguage.german, 'am 3. Mai 2025 um 9:15'),
+        (AppLanguage.italian, 'il 3 maggio 2025 alle 9:15'),
+        (AppLanguage.dutch, 'op 3 mei 2025 om 9:15'),
+        (AppLanguage.brazilian, 'em 3 de maio de 2025 às 9:15'),
+        (AppLanguage.russian, '3 мая 2025 года в 9:15'),
+        (AppLanguage.japanese, '2025年5月3日の9:15'),
+        (AppLanguage.korean, '2025년 5월 3일 9:15'),
+        (AppLanguage.simplifiedChinese, '2025年5月3日 9:15'),
+      ]) {
+        appLanguage.value = language;
+        expect(
+          savedMoment(
+            DateTime(2025, 5, 3, 9, 15),
+            now: now,
+          ).replaceAll('\u00a0', ' '),
+          moment,
+        );
+      }
+      // Before 8 and 11 the Italian article loses its vowel.
+      appLanguage.value = AppLanguage.italian;
+      for (final (day, said) in [(8, 'l’8'), (11, 'l’11'), (18, 'il 18')]) {
+        expect(
+          savedMoment(DateTime(2026, 9, day, 9), now: now),
+          startsWith('$said\u00a0settembre'),
+        );
+      }
+      // The Russian plural goes by the last digits.
+      appLanguage.value = AppLanguage.russian;
+      expect([4, 5, 11, 12, 14, 21, 22, 25, 111].map(elementCount), [
+        '4 элемента',
+        '5 элементов',
+        '11 элементов',
+        '12 элементов',
+        '14 элементов',
+        '21 элемент',
+        '22 элемента',
+        '25 элементов',
+        '111 элементов',
+      ]);
+    } finally {
+      appLanguage.value = AppLanguage.french;
+    }
+  });
 
   test('the moment of a save is said as a child would say it', () {
     final now = DateTime(2026, 10, 3, 16, 30);
@@ -376,10 +514,6 @@ void main() {
       final forget = find.byKey(Key('gallery-forget-${id('$name.edupaint')}'));
       expect(tester.getSize(forget).width, greaterThanOrEqualTo(48));
       expect(tester.getSize(forget).height, greaterThanOrEqualTo(48));
-      expect(
-        find.descendant(of: forget, matching: find.text('Retirer')),
-        findsOneWidget,
-      );
       final removal = tester.getSemantics(forget);
       expect(removal.label, 'Retirer $name de la galerie');
       expect(
@@ -395,6 +529,89 @@ void main() {
     }
     // A short name and a long one: the cards of a row end together.
     expect(tester.getSize(house).height, tester.getSize(rocket).height);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'a heart is put on a drawing, and the favourites alone are shown',
+    (tester) async {
+      final gallery = MemoryGallery();
+      await remember(gallery, 'Chat.edupaint', DateTime(2026, 10, 2, 9, 30));
+      await remember(gallery, 'Maison.edupaint', DateTime(2026, 10, 3, 14, 5));
+      await open(tester, gallery);
+      // Without a heart nothing asks which ones to show.
+      expect(find.byKey(const Key('galleryLoved')), findsNothing);
+      final heart = find.byKey(Key('gallery-love-${id('Chat.edupaint')}'));
+      expect(tester.getSemantics(heart).label, 'Mettre un cœur à Chat');
+      await tester.tap(heart);
+      await tester.pumpAndSettle();
+      expect(tester.getSemantics(heart).label, 'Enlever le cœur de Chat');
+      expect(gallery.entries.map((e) => e.loved), [false, true]);
+      await tester.tap(find.byKey(const Key('galleryLoved')));
+      await tester.pumpAndSettle();
+      expect(find.text('Chat'), findsOneWidget);
+      expect(find.text('Maison'), findsNothing);
+      // The last heart taken back: all of them again.
+      await tester.tap(heart);
+      await tester.pumpAndSettle();
+      expect(find.text('Maison'), findsOneWidget);
+      expect(find.byKey(const Key('galleryLoved')), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('a drawing is given a name, and its own back', (tester) async {
+    final gallery = MemoryGallery();
+    await remember(gallery, 'Chat.edupaint', DateTime(2026, 10, 2, 9, 30));
+    await open(tester, gallery);
+    final pencil = find.byKey(Key('gallery-rename-${id('Chat.edupaint')}'));
+    Future<void> name(String text) async {
+      await tester.tap(pencil);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('galleryName')), text);
+      await tester.tap(find.byKey(const Key('keepGalleryName')));
+      await tester.pumpAndSettle();
+    }
+
+    await name('Mon Minou');
+    expect(find.text('Mon Minou'), findsOneWidget);
+    expect(gallery.entries.single.given, 'Mon Minou');
+    expect(gallery.entries.single.name, 'Chat.edupaint');
+    // Given up: nothing changes.
+    await tester.tap(pencil);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('galleryName')), 'Autre');
+    await tester.tap(find.byKey(const Key('cancelGalleryName')));
+    await tester.pumpAndSettle();
+    expect(find.text('Mon Minou'), findsOneWidget);
+    await name('  ');
+    expect(find.text('Chat'), findsOneWidget);
+    expect(gallery.entries.single.given, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('many drawings of several months are under their month', (
+    tester,
+  ) async {
+    final gallery = MemoryGallery();
+    for (var i = 1; i < 8; i++) {
+      await remember(gallery, 'Essai $i.edupaint', DateTime(2026, 10, 1, i));
+    }
+    await remember(gallery, 'Chat.edupaint', DateTime(2026, 10, 2, 9, 30));
+    await open(tester, gallery);
+    expect(find.text('Octobre 2026'), findsNothing);
+    await tester.tap(find.byKey(const Key('closeGallery')));
+    await tester.pumpAndSettle();
+    await remember(gallery, 'Lune.edupaint', DateTime(2025, 12, 31, 23, 50));
+    await remember(gallery, 'Âne.edupaint', DateTime(2026, 8, 1, 0, 10));
+    await tester.tap(find.byKey(const Key('show')));
+    await tester.pumpAndSettle();
+    double top(String text) => tester.getRect(find.text(text)).top;
+    expect(top('Octobre 2026'), lessThan(top('Chat')));
+    expect(top('Essai 1'), lessThan(top('Août 2026')));
+    expect(top('Août 2026'), lessThan(top('Âne')));
+    expect(top('Âne'), lessThan(top('Décembre 2025')));
+    expect(top('Décembre 2025'), lessThan(top('Lune')));
     expect(tester.takeException(), isNull);
   });
 

@@ -2,13 +2,14 @@
 // A keyboard to click, for who writes with a pointer only. It types into a
 // text field through its controller, where the caret is, and never takes
 // the focus from that field: the caret stays in view while keys are pressed.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'studio_colors.dart';
 import 'studio_text.dart';
 import 'text_layout.dart' show colorTextFontFamily;
 import 'platform_words.dart';
 import 'language.dart';
+import 'languages/language_pack.dart';
 
 /// Which keys the keyboard shows above its last row.
 enum _Page { letters, accents, signs }
@@ -43,18 +44,9 @@ class ScreenKeyboard extends StatefulWidget {
 }
 
 class _ScreenKeyboardState extends State<ScreenKeyboard> {
-  // The keys of a French keyboard, in its order. Every page has three rows
-  // of ten keys, so that no key moves when the page changes.
-  static const _letters = ['azertyuiop', 'qsdfghjklm', 'wxcvbn’-.,'];
-  // An English keyboard in English (Color 1.1), with the same three rows of
-  // ten keys.
-  static const _englishLetters = ['qwertyuiop', 'asdfghjkl’', 'zxcvbnm-.,'];
-  // The letters of French first, then those of first names from elsewhere.
-  static const _accents = ['éèêëàâùûüç', 'îïôöœæÿ«»…', 'áíóúñãõäìò'];
-  static const _signs = ['1234567890', '?!:;()+=♥★', '-×÷<>€%"/@'];
-  // British, as the English of Color is: the pound where French has the
-  // euro.
-  static const _englishSigns = ['1234567890', '?!:;()+=♥★', '-×÷<>£%"/@'];
+  // The keys of the language of the interface (languages/). Every page has
+  // three rows, so that no key moves when the page changes.
+  KeyboardPlan get _plan => languagePack.keyboard;
 
   var _page = _Page.letters;
   // Capitals for the next letter only, as on a telephone.
@@ -100,7 +92,16 @@ class _ScreenKeyboardState extends State<ScreenKeyboard> {
 
   void _type(String character) {
     final selection = _selection;
-    _replace(selection.start, selection.end, character);
+    // Letters that are written together — the signs of a Korean syllable, the
+    // marks of a kana — take the place of those before the caret.
+    final (replaced, written) = selection.isCollapsed
+        ? _plan.joined?.call(
+                _value.text.substring(0, selection.start),
+                character,
+              ) ??
+              (0, character)
+        : (0, character);
+    _replace(selection.start - replaced, selection.end, written);
     if (_capitals) setState(() => _capitals = false);
   }
 
@@ -118,7 +119,7 @@ class _ScreenKeyboardState extends State<ScreenKeyboard> {
   }
 
   String _shown(String character) =>
-      _capitals ? character.toUpperCase() : character;
+      _capitals ? _plan.shifted(character) : character;
 
   Widget _key({
     required Key key,
@@ -166,81 +167,23 @@ class _ScreenKeyboardState extends State<ScreenKeyboard> {
           _key(
             key: Key('key-${_shown(String.fromCharCode(rune))}'),
             spoken:
-                (inEnglish ? _englishNames : _spokenNames)[String.fromCharCode(
-                  rune,
-                )] ??
+                _plan.names[String.fromCharCode(rune)] ??
                 _shown(String.fromCharCode(rune)),
             onPressed: () => _type(_shown(String.fromCharCode(rune))),
             // In the letters of the sheet: the key shows what it will write,
             // and the font that comes with Color has every one of them.
             child: Text(
               _shown(String.fromCharCode(rune)),
-              style: const TextStyle(fontFamily: colorTextFontFamily),
+              style: TextStyle(
+                fontFamily: colorTextFontFamily,
+                fontFamilyFallback: languagePack.fonts,
+              ),
             ),
           ),
         ],
       ],
     ),
   );
-
-  // What a screen reader says for the keys whose sign is not a word.
-  static const _spokenNames = {
-    '’': 'apostrophe',
-    '-': 'trait d’union',
-    '.': 'point',
-    ',': 'virgule',
-    '?': 'point d’interrogation',
-    '!': 'point d’exclamation',
-    ':': 'deux-points',
-    ';': 'point-virgule',
-    '(': 'parenthèse ouvrante',
-    ')': 'parenthèse fermante',
-    '+': 'plus',
-    '=': 'égale',
-    '♥': 'cœur',
-    '★': 'étoile',
-    '«': 'guillemet ouvrant',
-    '»': 'guillemet fermant',
-    '…': 'points de suspension',
-    '×': 'multiplié par',
-    '÷': 'divisé par',
-    '<': 'plus petit que',
-    '>': 'plus grand que',
-    '€': 'euro',
-    '%': 'pour cent',
-    '"': 'guillemet droit',
-    '/': 'barre oblique',
-    '@': 'arobase',
-  };
-
-  static const _englishNames = {
-    '’': 'apostrophe',
-    '-': 'hyphen',
-    '.': 'full stop',
-    ',': 'comma',
-    '?': 'question mark',
-    '!': 'exclamation mark',
-    ':': 'colon',
-    ';': 'semicolon',
-    '(': 'opening parenthesis',
-    ')': 'closing parenthesis',
-    '+': 'plus',
-    '=': 'equals',
-    '♥': 'heart',
-    '★': 'star',
-    '«': 'opening quotation mark',
-    '»': 'closing quotation mark',
-    '…': 'ellipsis',
-    '×': 'times',
-    '÷': 'divided by',
-    '<': 'less than',
-    '>': 'greater than',
-    '£': 'pound sign',
-    '%': 'percent',
-    '"': 'straight quotation mark',
-    '/': 'slash',
-    '@': 'at sign',
-  };
 
   Widget _pageKey(_Page page, String label, String spoken) => _key(
     key: Key('keys-${page.name}'),
@@ -259,15 +202,15 @@ class _ScreenKeyboardState extends State<ScreenKeyboard> {
     child: ExcludeFocus(
       child: Semantics(
         container: true,
-        label: forTouch(tr('Clavier à cliquer')),
+        label: forTouch(tr('Clavier à l’écran')),
         child: Column(
           key: const Key('screenKeyboard'),
           mainAxisSize: MainAxisSize.min,
           children: [
             for (final row in switch (_page) {
-              _Page.letters => inEnglish ? _englishLetters : _letters,
-              _Page.accents => _accents,
-              _Page.signs => inEnglish ? _englishSigns : _signs,
+              _Page.letters => _plan.letters,
+              _Page.accents => _plan.accents,
+              _Page.signs => _plan.signs,
             })
               _row(row),
             Row(
@@ -281,9 +224,13 @@ class _ScreenKeyboardState extends State<ScreenKeyboard> {
                   child: const Icon(Icons.arrow_upward_rounded, size: 22),
                 ),
                 const SizedBox(width: ScreenKeyboard._gap),
-                _pageKey(_Page.letters, 'abc', tr('Les lettres')),
+                _pageKey(_Page.letters, _plan.lettersLabel, tr('Les lettres')),
                 const SizedBox(width: ScreenKeyboard._gap),
-                _pageKey(_Page.accents, 'éàç', tr('Les lettres accentuées')),
+                _pageKey(
+                  _Page.accents,
+                  _plan.accentsLabel,
+                  tr('Les lettres accentuées'),
+                ),
                 const SizedBox(width: ScreenKeyboard._gap),
                 _pageKey(_Page.signs, '123', tr('Les chiffres et les signes')),
                 const SizedBox(width: ScreenKeyboard._gap),

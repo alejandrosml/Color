@@ -193,9 +193,36 @@ class Failure(Exception):
     """A step that cannot go on, said in plain words."""
 
 
-def check_flutter_sdk():
-    """The pinned Flutter of the Mac build, whose Dart may be on an external
-    disk: said at once, before anything long, when that disk is missing."""
+def flutter_reference(sources):
+    """The Flutter that these sources are built with, as they say it
+    (scripts/flutter-reference.json); those of before 1.5 say nothing, and
+    all have the same one."""
+    written = sources / 'Color' / 'scripts' / 'flutter-reference.json'
+    if not written.is_file() and tuple(map(int, SOURCES_NAME.match(sources.name).groups()))[:2] < (1, 5):
+        return '3.47.4', '9584c6713b324636289d067944a46fd6b49df14b'
+    try:
+        named = json.loads(written.read_text(encoding='utf-8'))
+        return named['flutter_version'], named['flutter_revision']
+    except (OSError, ValueError, KeyError):
+        raise Failure('Ces sources ne disent pas avec quel Flutter les construire'
+                      ' (scripts/flutter-reference.json).')
+
+
+def check_flutter_sdk(sources):
+    """The Flutter of the Mac build, whose Dart may be on an external disk:
+    said at once, before anything long, when that disk is missing, or when
+    it is not the Flutter that the sources name."""
+    check_dart()
+    version, revision = flutter_reference(sources)
+    code, text = output(['git', '-C', FLUTTER_SDK, 'rev-parse', 'HEAD'])
+    if code != 0:
+        raise Failure('La révision du SDK Flutter n’a pas pu être lue : ' + text.strip()[-200:])
+    if text.strip() != revision:
+        raise Failure('Ces sources se construisent avec Flutter %s, et ce Mac en a un autre (%s) :'
+                      ' ouvre d’abord « Mettre Flutter à jour ».' % (version, text.strip()[:10]))
+
+
+def check_dart():
     if not (FLUTTER_SDK / 'bin' / 'flutter').is_file():
         raise Failure('Le SDK Flutter est introuvable : %s.' % FLUTTER_SDK)
     dart_sdk = FLUTTER_SDK / 'bin' / 'cache' / 'dart-sdk'
@@ -249,6 +276,10 @@ def stage_app(journal, sources, work):
 
 
 def homebrew_rust_version():
+    # A machine without Homebrew's Rust, as those of GitHub, names its own.
+    named = os.environ.get('COLOR_RUST_VERSION', '')
+    if re.fullmatch(r'\d+\.\d+\.\d+', named):
+        return named
     code, text = output(['/opt/homebrew/bin/rustc', '--version'])
     match = re.search(r'rustc (\d+\.\d+\.\d+)', text) if code == 0 else None
     if not match:
@@ -451,7 +482,7 @@ def summary_of_self_test(results):
     if not isinstance(results, dict):
         return ['  essai intégré : aucun résultat lu']
     lines = []
-    for name in ('core', 'project', 'png', 'folders', 'sound'):
+    for name in ('core', 'project', 'png', 'folders', 'sound', 'voice', 'film'):
         check = results.get(name)
         if isinstance(check, dict):
             lines.append('  %-8s %s' % (name, 'réussi' if check.get('ok') else

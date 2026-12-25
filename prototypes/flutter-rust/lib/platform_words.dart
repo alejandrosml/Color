@@ -17,38 +17,17 @@ bool? debugTouchFirstOverride;
 bool get touchFirst =>
     debugTouchFirstOverride ?? (Platform.isIOS || Platform.isAndroid);
 
-/// « cet ordinateur », or « cet appareil » for a tablet or a telephone; in
-/// English « this computer », « this device ».
-String get thisDevice => inEnglish
-    ? (touchFirst ? 'this device' : 'this computer')
-    : (touchFirst ? 'cet appareil' : 'cet ordinateur');
+/// « cet ordinateur », or « cet appareil » for a tablet or a telephone, in
+/// the language of the interface.
+String get thisDevice =>
+    touchFirst ? languagePack.thisDevice : languagePack.thisComputer;
 
-// Words of the mouse, and what a finger does instead: the longer ones first.
-const _touchWords = [
-  ('Clique sur', 'Touche'),
-  ('clique sur', 'touche'),
-  ('Clique-le', 'Touche-le'),
-  ('clique-le', 'touche-le'),
-  ('cliquer', 'toucher'),
-  ('cliquée', 'touchée'),
-  ('Clique', 'Touche'),
-  ('clique', 'touche'),
-  ('deux clics', 'deux appuis'),
-  ('Un clic', 'Un appui'),
-  ('un autre clic', 'un autre appui'),
-  ('Souris ou stylet', 'Doigt ou stylet'),
-];
-
-// The same in English: a finger taps.
-const _englishTouchWords = [
-  ('Click', 'Tap'),
-  ('click', 'tap'),
-  ('clicked', 'tapped'),
-  ('two clicks', 'two taps'),
-  ('One click', 'One tap'),
-  ('another click', 'another tap'),
-  ('Mouse or stylus', 'Finger or stylus'),
-];
+/// The names of the keys that a finger does not have, in every language.
+final _keys = RegExp(
+  r'(^|[^A-Za-zÀ-ÿ])'
+  r'(Échap|Maj|Esc|Shift|Mayús|Umschalttaste|Umschalt|Maiusc)'
+  r'([^A-Za-zÀ-ÿ]|$)',
+);
 
 /// [text] as a person with a finger reads it. On a computer it is given
 /// back unchanged. On a tablet or a telephone « clique » becomes
@@ -56,23 +35,18 @@ const _englishTouchWords = [
 /// not have — Échap, Maj, Esc, Shift — are left out.
 String forTouch(String text) {
   if (!touchFirst) return text;
-  final sentences = RegExp(r'[^.!?]+[.!?]*\s*').allMatches(text);
+  final sentences = RegExp(r'[^.!?。！？]+[.!?。！？]*\s*').allMatches(text);
   final kept = [
     for (final sentence in sentences)
-      if (!sentence[0]!.contains('Échap') &&
-          !RegExp(r'(^|[^A-Za-zÀ-ÿ])(Maj|Esc|Shift)([^A-Za-zÀ-ÿ]|$)')
-              .hasMatch(sentence[0]!))
-        sentence[0]!,
+      if (!_keys.hasMatch(sentence[0]!)) sentence[0]!,
   ];
   var result = kept.join().trim();
   if (result.isEmpty) result = text;
   // The longer phrases first, so that « two clicks » is not « two taps »
   // by halves; « clicked » before « click ».
-  final words = inEnglish
-      ? ([..._englishTouchWords]
-          ..sort((a, b) => b.$1.length.compareTo(a.$1.length)))
-      : _touchWords;
-  for (final (mouse, finger) in words) {
+  for (final (mouse, finger) in [
+    ...languagePack.touchWords,
+  ]..sort((a, b) => b.$1.length.compareTo(a.$1.length))) {
     result = result.replaceAll(mouse, finger);
   }
   return result;

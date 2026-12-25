@@ -66,7 +66,7 @@ def main():
     travail = Path(sys.argv[1]).resolve()
     journal = Journal(travail, 'google-play')
     sources, version = find_sources(travail)
-    check_flutter_sdk()
+    check_flutter_sdk(sources)
     journal.say('Color %s pour Google Play' % version)
     if not (ANDROID_SDK / 'ndk').exists():
         raise Failure('Les outils d’Android manquent : lance d’abord « Essayer Color sur Android ».')

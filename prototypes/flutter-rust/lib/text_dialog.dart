@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'rust_document.dart' show maxTextBytes, maxTextLines;
@@ -267,7 +267,10 @@ class _TextEntryDialogState extends State<TextEntryDialog> {
               style: TextStyle(
                 fontSize: 20,
                 fontFamily: _font == 0 ? null : textFonts[_font].family,
-                fontFamilyFallback: const [colorTextFontFamily],
+                fontFamilyFallback: [
+                  colorTextFontFamily,
+                  ...languagePack.fonts,
+                ],
               ),
               decoration: InputDecoration(
                 border: const OutlineInputBorder(),

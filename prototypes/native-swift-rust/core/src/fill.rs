@@ -31,6 +31,8 @@
 use super::*;
 use std::collections::HashMap;
 
+mod coloring;
+
 /// The largest mask: the interface draws a large sheet smaller.
 pub(crate) const MAX_MASK_SIDE: u32 = 4096;
 pub(crate) const MAX_RADIUS: u32 = 64;
@@ -691,9 +693,12 @@ fn zone_in(
     for index in under {
         grid.cells[index] |= ZONE;
     }
-    let rings = outline(&grid)?;
-    // Simplified, more if the outline would hold too many points.
-    let mut tolerance = 0.35;
+    Ok(Zone::Rings(traced(outline(&grid)?, 0.35)?))
+}
+
+// The rings of an outline simplified by `tolerance` pixels, more if they would
+// hold too many points for one object.
+fn traced(rings: Vec<Vec<EpPoint>>, mut tolerance: f32) -> Result<Vec<Vec<EpPoint>>, i32> {
     loop {
         let mut candidate = Vec::new();
         for ring in &rings {
@@ -704,7 +709,7 @@ fn zone_in(
         }
         let points: usize = candidate.iter().map(Vec::len).sum();
         if !candidate.is_empty() && points <= MAX_STROKE_POINTS && candidate.len() <= MAX_RINGS {
-            return Ok(Zone::Rings(candidate));
+            return Ok(candidate);
         }
         if candidate.is_empty() || tolerance > 8.0 {
             return Err(INVALID);

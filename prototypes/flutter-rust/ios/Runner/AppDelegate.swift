@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT
 import AVFoundation
 import Flutter
+import PhotosUI
 import StoreKit
 import UIKit
+import UniformTypeIdentifiers
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -19,6 +21,7 @@ import UIKit
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ColorNative") {
       native = ColorNative(registrar: registrar)
+      ColorOpenRequests.shared.connect(registrar.messenger())
     }
   }
 }
@@ -30,16 +33,96 @@ class ColorViewController: FlutterViewController {
   override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .all }
 }
 
-/// What only iOS does for Color: play its small sounds, print the sheet, and
+/// The drawings that iOS asks Color to open. A drawing of Color's own folder
+/// opens where it is; one of elsewhere is copied in the temporary folder, and
+/// the studio puts the copy with its drawings. The other side is
+/// lib/open_requests.dart.
+final class ColorOpenRequests {
+  static let shared = ColorOpenRequests()
+
+  private let copying = DispatchQueue(label: "org.edupaint.open", qos: .userInitiated)
+  private var channel: FlutterMethodChannel?
+  /// What was asked for before the studio listens; nil once it does.
+  private var waiting: [[String: Any]]? = []
+
+  func connect(_ messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(name: "org.edupaint/open", binaryMessenger: messenger)
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard call.method == "ready" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      result(self?.waiting ?? [])
+      self?.waiting = nil
+    }
+    self.channel = channel
+  }
+
+  func take(_ urls: [URL]) {
+    for url in urls where url.isFileURL && url.pathExtension.lowercased() == "edupaint" {
+      copying.async {
+        guard let request = ColorOpenRequests.request(for: url) else { return }
+        DispatchQueue.main.async { self.send(request) }
+      }
+    }
+  }
+
+  private func send(_ request: [String: Any]) {
+    if waiting == nil {
+      channel?.invokeMethod("open", arguments: request)
+    } else {
+      waiting?.append(request)
+    }
+  }
+
+  private static func request(for url: URL) -> [String: Any]? {
+    let files = FileManager.default
+    if let documents = ColorNative.userFolder(.documentDirectory) {
+      let own = URL(fileURLWithPath: documents).appendingPathComponent("Dessins")
+      if url.resolvingSymlinksInPath().deletingLastPathComponent().path
+          == own.resolvingSymlinksInPath().path {
+        return ["path": own.appendingPathComponent(url.lastPathComponent).path, "copy": false]
+      }
+    }
+    let scoped = url.startAccessingSecurityScopedResource()
+    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+    let inbox = files.temporaryDirectory.appendingPathComponent("color-inbox")
+      .appendingPathComponent(UUID().uuidString)
+    let copy = inbox.appendingPathComponent(url.lastPathComponent)
+    var refused: NSError?
+    var copied = false
+    // A drawing kept in iCloud is brought first.
+    NSFileCoordinator().coordinate(readingItemAt: url, options: .withoutChanges, error: &refused) {
+      do {
+        try files.createDirectory(at: inbox, withIntermediateDirectories: true)
+        try files.copyItem(at: $0, to: copy)
+        copied = true
+      } catch {
+        // Nothing to open: the person sees Color as it was.
+      }
+    }
+    return copied ? ["path": copy.path, "copy": true] : nil
+  }
+}
+
+/// What only iOS does for Color: speak, play its small sounds, print the sheet, and
 /// put a copy of a file where the person chooses. The other side is in lib/:
 /// studio_sounds.dart, studio_printer.dart and studio_files.dart. A sound is
 /// never worth an error: whatever fails there is silence.
-final class ColorNative: NSObject, UIDocumentPickerDelegate, AVAudioPlayerDelegate {
+final class ColorNative: NSObject, UIDocumentPickerDelegate, PHPickerViewControllerDelegate,
+  UIAdaptivePresentationControllerDelegate, AVAudioPlayerDelegate
+{
   private let registrar: FlutterPluginRegistrar
   private var channels: [FlutterMethodChannel] = []
+  private let voice = ColorVoice()
+  private let film = ColorFilm()
   private var players: [Int: AVAudioPlayer] = [:]
   private var sessionReady = false
   private var pendingCopy: FlutterResult?
+  private var pendingPhoto: FlutterResult?
+  private var pendingOpen: FlutterResult?
+  /// Which of the panels opened from here is the last one.
+  private var turn = 0
   private var printing = false
 
   /// More sounds, or longer ones, than Color has are not Color's: 71 since
@@ -59,6 +142,24 @@ final class ColorNative: NSObject, UIDocumentPickerDelegate, AVAudioPlayerDelega
       }
       result(self?.play(call.arguments) ?? false)
     }
+    let spoken = FlutterMethodChannel(name: "org.edupaint/voice", binaryMessenger: messenger)
+    spoken.setMethodCallHandler { [weak self] call, result in
+      guard let self = self else {
+        result(false)
+        return
+      }
+      // A device put to silence stays silent.
+      self.prepareSession()
+      self.voice.answer(call, result)
+    }
+    let films = FlutterMethodChannel(name: "org.edupaint/film", binaryMessenger: messenger)
+    films.setMethodCallHandler { [weak self] call, result in
+      guard let self = self else {
+        result(false)
+        return
+      }
+      self.film.answer(call, result)
+    }
     let printer = FlutterMethodChannel(name: "org.edupaint/print", binaryMessenger: messenger)
     printer.setMethodCallHandler { [weak self] call, result in
       guard call.method == "printImage" else {
@@ -73,15 +174,26 @@ final class ColorNative: NSObject, UIDocumentPickerDelegate, AVAudioPlayerDelega
     }
     let files = FlutterMethodChannel(name: "org.edupaint/files", binaryMessenger: messenger)
     files.setMethodCallHandler { [weak self] call, result in
-      guard call.method == "saveAs" else {
-        result(FlutterMethodNotImplemented)
-        return
-      }
       guard let self = self else {
         result(nil)
         return
       }
-      self.saveAs(call.arguments, result: result)
+      switch call.method {
+      case "saveAs": self.saveAs(call.arguments, result: result)
+      case "choosePhoto": self.choosePhoto(result: result)
+      // The panel of « Ouvrir » is not of this file: Dart asks when it went.
+      case "panelGone": self.panelGone(result)
+      case "readablePicture":
+        guard let path = (call.arguments as? [String: Any])?["path"] as? String else {
+          result(nil)
+          return
+        }
+        DispatchQueue.global(qos: .userInitiated).async {
+          let bytes = ColorPictures.readable(path: path)
+          DispatchQueue.main.async { result(bytes.map(FlutterStandardTypedData.init(bytes:))) }
+        }
+      default: result(FlutterMethodNotImplemented)
+      }
     }
     let folders = FlutterMethodChannel(name: "org.edupaint/folders", binaryMessenger: messenger)
     folders.setMethodCallHandler { call, result in
@@ -100,7 +212,7 @@ final class ColorNative: NSObject, UIDocumentPickerDelegate, AVAudioPlayerDelega
       default: result(FlutterMethodNotImplemented)
       }
     }
-    channels = [sound, printer, files, folders, country]
+    channels = [sound, spoken, films, printer, files, folders, country]
   }
 
   /// What the device says of its country, for the paint pot
@@ -131,15 +243,18 @@ final class ColorNative: NSObject, UIDocumentPickerDelegate, AVAudioPlayerDelega
     NSSearchPathForDirectoriesInDomains(directory, .userDomainMask, true).first
   }
 
+  /// The controller of the window of Color.
+  private func root() -> UIViewController? {
+    if let controller = registrar.viewController { return controller }
+    let windows = UIApplication.shared.connectedScenes
+      .compactMap { $0 as? UIWindowScene }
+      .flatMap { $0.windows }
+    return (windows.first { $0.isKeyWindow } ?? windows.first)?.rootViewController
+  }
+
   /// The controller above which a panel of the system opens.
   private func presenter() -> UIViewController? {
-    var top = registrar.viewController
-    if top == nil {
-      let windows = UIApplication.shared.connectedScenes
-        .compactMap { $0 as? UIWindowScene }
-        .flatMap { $0.windows }
-      top = (windows.first { $0.isKeyWindow } ?? windows.first)?.rootViewController
-    }
+    var top = root()
     while let presented = top?.presentedViewController {
       top = presented
     }
@@ -148,6 +263,14 @@ final class ColorNative: NSObject, UIDocumentPickerDelegate, AVAudioPlayerDelega
 
   // MARK: Sounds
 
+  /// Ambient: the sounds and the voice of Color mix with whatever plays, and
+  /// the silent switch of the device silences them.
+  private func prepareSession() {
+    if sessionReady { return }
+    try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [])
+    sessionReady = true
+  }
+
   /// Starts the sound `id` from its beginning. `wav` comes with the first
   /// request for a sound and is kept for the next ones. True when the sound
   /// started; false also says that its bytes are wanted again.
@@ -155,12 +278,7 @@ final class ColorNative: NSObject, UIDocumentPickerDelegate, AVAudioPlayerDelega
     guard let values = arguments as? [String: Any],
           let id = values["id"] as? Int,
           id >= 0, id < ColorNative.mostSounds else { return false }
-    if !sessionReady {
-      // Ambient: the sounds of Color mix with whatever plays, and the
-      // silent switch of the device silences them.
-      try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [])
-      sessionReady = true
-    }
+    prepareSession()
     if let bytes = values["wav"] as? FlutterStandardTypedData {
       // The engine keeps the bytes of the message only until the answer: the
       // sound gets a copy of its own.
@@ -246,12 +364,81 @@ final class ColorNative: NSObject, UIDocumentPickerDelegate, AVAudioPlayerDelega
       }
       result(completed ? "printed" : "cancelled")
     }
+    let shown: Bool
     if UIDevice.current.userInterfaceIdiom == .pad, let view = presenter()?.view {
       // On an iPad the panel points at the middle of the window.
       let middle = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
-      _ = controller.present(from: middle, in: view, animated: true, completionHandler: finished)
+      shown = controller.present(from: middle, in: view, animated: true, completionHandler: finished)
     } else {
-      _ = controller.present(animated: true, completionHandler: finished)
+      shown = controller.present(animated: true, completionHandler: finished)
+    }
+    // A panel that does not open never calls back: the studio would wait for
+    // it, and take no other gesture.
+    if !shown {
+      printing = false
+      result(FlutterError(code: "PRINT_FAILED",
+                          message: "Le panneau d’impression ne s’est pas ouvert.", details: nil))
+    }
+  }
+
+  // MARK: A photo of the device
+
+  /// « Sur une image », « Dans les photos » : the panel of iOS, which shows
+  /// the photos without giving Color access to them. The answer is a copy of
+  /// the one that was touched, in the temporary folder.
+  private func choosePhoto(result: @escaping FlutterResult) {
+    guard pendingPhoto == nil, let presenter = presenter() else {
+      result(FlutterError(code: "PHOTOS_BUSY", message: "Un panneau est déjà ouvert.", details: nil))
+      return
+    }
+    var wanted = PHPickerConfiguration()
+    wanted.filter = .images
+    wanted.selectionLimit = 1
+    wanted.preferredAssetRepresentationMode = .current
+    let picker = PHPickerViewController(configuration: wanted)
+    picker.delegate = self
+    pendingPhoto = result
+    presenter.present(picker, animated: true)
+    picker.presentationController?.delegate = self
+    turn += 1
+    let mine = turn
+    whenGone({ [weak picker] in picker?.presentingViewController != nil }, quiet: 3) { [weak self] in
+      if let self = self, self.turn == mine { self.answer(&self.pendingPhoto) }
+    }
+  }
+
+  func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+    let answer = pendingPhoto
+    pendingPhoto = nil
+    picker.dismiss(animated: true)
+    guard let photo = results.first?.itemProvider else {
+      answer?(nil)
+      return
+    }
+    photo.loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) { url, error in
+      // The file goes when this block ends: Color keeps a copy of its own.
+      var copy: URL?
+      if let url = url {
+        let inbox = FileManager.default.temporaryDirectory.appendingPathComponent("color-inbox")
+          .appendingPathComponent(UUID().uuidString)
+        let target = inbox.appendingPathComponent(url.lastPathComponent)
+        do {
+          try FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)
+          try FileManager.default.copyItem(at: url, to: target)
+          copy = target
+        } catch {
+          copy = nil
+        }
+      }
+      DispatchQueue.main.async {
+        if let copy = copy {
+          answer?(copy.path)
+        } else {
+          answer?(FlutterError(code: "PHOTO_FAILED",
+                               message: error?.localizedDescription ?? "Cette photo n’a pas pu être lue.",
+                               details: nil))
+        }
+      }
     }
   }
 
@@ -283,6 +470,13 @@ final class ColorNative: NSObject, UIDocumentPickerDelegate, AVAudioPlayerDelega
     picker.shouldShowFileExtensions = true
     pendingCopy = result
     presenter.present(picker, animated: true)
+    picker.presentationController?.delegate = self
+    turn += 1
+    let mine = turn
+    // A long while: the copy of a film may still be on its way.
+    whenGone({ [weak picker] in picker?.presentingViewController != nil }, quiet: 30) { [weak self] in
+      if let self = self, self.turn == mine { self.answer(&self.pendingCopy) }
+    }
   }
 
   func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
@@ -295,5 +489,73 @@ final class ColorNative: NSObject, UIDocumentPickerDelegate, AVAudioPlayerDelega
     let result = pendingCopy
     pendingCopy = nil
     result?(nil)
+  }
+
+  // MARK: A panel that goes without a word
+
+  /// A panel pulled down with a finger can be closed without a word to its
+  /// own delegate: the one of the photos says nothing then, and that of the
+  /// files not always. Without an answer the studio would wait for ever, and
+  /// take no other gesture. Here is the first of the two ways to know.
+  func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+    let closed = presentationController.presentedViewController
+    if closed is PHPickerViewController {
+      answer(&pendingPhoto)
+    } else if closed is UIDocumentPickerViewController {
+      answer(&pendingCopy)
+      answer(&pendingOpen)
+    }
+  }
+
+  private func answer(_ waiting: inout FlutterResult?) {
+    let result = waiting
+    waiting = nil
+    result?(nil)
+  }
+
+  /// The second way, which depends on no one: the panel is looked at twice a
+  /// second. [then] is called [quiet] seconds after it has gone, which leaves
+  /// the time to say what was chosen in it, or half a minute after it should
+  /// have come and did not: a slow device takes seconds to open it.
+  private func whenGone(_ shown: @escaping () -> Bool, quiet: Int, seen: Bool = false,
+                        absent: Int = 0, then: @escaping () -> Void) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+      guard let self = self else { return }
+      if shown() {
+        self.whenGone(shown, quiet: quiet, seen: true, then: then)
+      } else if absent < 2 * (seen ? quiet : 30) {
+        self.whenGone(shown, quiet: quiet, seen: seen, absent: absent + 1, then: then)
+      } else {
+        then()
+      }
+    }
+  }
+
+  /// « Ouvrir » : its panel is that of the library file_selector, which
+  /// listens to the two buttons alone. Dart asks here when it has gone.
+  private func panelGone(_ result: @escaping FlutterResult) {
+    answer(&pendingOpen)
+    pendingOpen = result
+    turn += 1
+    let mine = turn
+    whenGone({ [weak self] in
+      guard let self = self, let panel = self.documentPanel else { return false }
+      if panel.presentationController?.delegate == nil {
+        panel.presentationController?.delegate = self
+      }
+      return true
+    }, quiet: 10) { [weak self] in
+      if let self = self, self.turn == mine { self.answer(&self.pendingOpen) }
+    }
+  }
+
+  /// The panel of files that is over Color, whoever opened it.
+  private var documentPanel: UIViewController? {
+    var over = root()
+    while let controller = over {
+      if controller is UIDocumentPickerViewController { return controller }
+      over = controller.presentedViewController
+    }
+    return nil
   }
 }

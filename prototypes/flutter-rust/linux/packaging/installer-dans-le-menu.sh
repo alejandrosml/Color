@@ -16,7 +16,10 @@ entry="$data/applications/$id.desktop"
 sizes="16 32 48 64 128 256 512"
 case "${1:-}" in
   --retirer)
-    rm -f "$entry"
+    rm -f "$entry" "$data/mime/packages/$id.xml"
+    if command -v update-mime-database >/dev/null 2>&1; then
+      update-mime-database "$data/mime" >/dev/null 2>&1 || true
+    fi
     for size in $sizes; do
       rm -f "$data/icons/hicolor/${size}x${size}/apps/$id.png"
     done
@@ -46,9 +49,15 @@ done
 # Tout sauf la ligne Exec vient du modèle ; elle nomme le programme d'ici.
 {
   grep -v '^Exec=' "$here/share/$id.desktop"
-  printf 'Exec="%s/color"\n' "$here"
+  printf 'Exec="%s/color" %%f\n' "$here"
 } >"$entry.nouveau"
 mv "$entry.nouveau" "$entry"
+# Un double-clic sur un dessin ouvre Color.
+mkdir -p "$data/mime/packages"
+cp "$here/share/$id.xml" "$data/mime/packages/$id.xml"
+if command -v update-mime-database >/dev/null 2>&1; then
+  update-mime-database "$data/mime" >/dev/null 2>&1 || true
+fi
 if command -v update-desktop-database >/dev/null 2>&1; then
   update-desktop-database "$data/applications" >/dev/null 2>&1 || true
 fi

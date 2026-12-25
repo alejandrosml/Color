@@ -471,7 +471,8 @@ int colourOfObjectAt(
   // A narrow tolerance: on the screen the border is exactly as wide as drawn.
   return hitTestObjects([hollow], point, scale: scale, tolerancePixels: 1) ==
           null
-      ? fill
+      // Of a pattern, its colour: its ground is only a paler one.
+      ? (object.look.gradient.motif == null ? fill : object.look.gradientRgb)
       : object.rgb;
 }
 

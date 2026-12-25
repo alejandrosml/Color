@@ -52,7 +52,6 @@ final class DocumentSaveState {
   bool _retired = false;
   bool _reliable = true;
 
-  bool get isAlive => !_retired;
   bool get isDirty {
     _checkAlive();
     return !_reliable ||

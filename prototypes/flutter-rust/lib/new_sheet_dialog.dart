@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MIT
-import 'package:flutter/material.dart';
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
 
 import 'vector_art.dart';
 import 'language.dart';
+import 'sheet_paper.dart';
 import 'studio_colors.dart';
 import 'studio_theme.dart';
 
@@ -26,6 +29,18 @@ enum NewSheetShape implements NewSheetChoice {
   final int width;
   @override
   final int height;
+}
+
+/// An empty sheet of one shape on a paper of its own (Color 1.5): with lines
+/// that help, or of another colour than white.
+final class PaperSheet implements NewSheetChoice {
+  const PaperSheet(this.shape, this.paper);
+  final NewSheetShape shape;
+  final SheetPaper paper;
+  @override
+  int get width => shape.width;
+  @override
+  int get height => shape.height;
 }
 
 /// One colouring page of the core: an original drawing whose closed regions
@@ -89,6 +104,7 @@ class NewSheetDialog extends StatefulWidget {
 
 class _NewSheetDialogState extends State<NewSheetDialog> {
   NewSheetShape _selected = NewSheetShape.landscape;
+  SheetPaper _paper = SheetPaper.white;
   final _choiceKeys = {
     for (final shape in NewSheetShape.values) shape: GlobalKey(),
   };
@@ -192,12 +208,18 @@ class _NewSheetDialogState extends State<NewSheetDialog> {
                                 key: Key('newSheetPreview-${shape.name}'),
                                 aspectRatio: shape.width / shape.height,
                                 child: DecoratedBox(
+                                  position: DecorationPosition.foreground,
                                   decoration: BoxDecoration(
-                                    color: Colors.white,
                                     borderRadius: BorderRadius.circular(4),
                                     border: Border.all(
                                       color: StudioLook.pictureInk,
                                       width: 2,
+                                    ),
+                                  ),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(4),
+                                    child: CustomPaint(
+                                      painter: SheetPaperSample(_paper),
                                     ),
                                   ),
                                 ),
@@ -210,6 +232,25 @@ class _NewSheetDialogState extends State<NewSheetDialog> {
                   ],
                 ],
               ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              tr('Ton papier'),
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final paper in SheetPaper.values)
+                  _PaperButton(
+                    paper: paper,
+                    selected: _paper == paper,
+                    onPressed: () => setState(() => _paper = paper),
+                  ),
+              ],
             ),
             if (widget.pages.isNotEmpty) ...[
               const SizedBox(height: 24),
@@ -250,10 +291,80 @@ class _NewSheetDialogState extends State<NewSheetDialog> {
           minimumSize: const Size(88, 48),
           visualDensity: VisualDensity.standard,
         ),
-        onPressed: () => Navigator.pop(context, _selected),
+        onPressed: () => Navigator.pop<NewSheetChoice>(
+          context,
+          _paper == SheetPaper.white
+              ? _selected
+              : PaperSheet(_selected, _paper),
+        ),
         child: Text(tr('Créer')),
       ),
     ],
+  );
+}
+
+/// One paper: a sample of it, its name under.
+class _PaperButton extends StatelessWidget {
+  const _PaperButton({
+    required this.paper,
+    required this.selected,
+    required this.onPressed,
+  });
+  final SheetPaper paper;
+  final bool selected;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    selected: selected,
+    child: OutlinedButton(
+      key: Key('paper-${paper.name}'),
+      onPressed: onPressed,
+      style:
+          OutlinedButton.styleFrom(
+            fixedSize: Size.fromWidth(
+              math.max(94, MediaQuery.textScalerOf(context).scale(80)),
+            ),
+            padding: const EdgeInsets.all(6),
+            backgroundColor: selected ? studioSelected : studioTile().color,
+            foregroundColor: studioInk,
+            visualDensity: VisualDensity.standard,
+            shape: RoundedRectangleBorder(borderRadius: studioPanelCorners(16)),
+          ).copyWith(
+            side: WidgetStateProperty.resolveWith(
+              (states) => selected || states.contains(WidgetState.focused)
+                  ? BorderSide(color: studioGreen, width: 2.5)
+                  : BorderSide.none,
+            ),
+          ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: 62,
+            height: 42,
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: studioSwatchRing),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: CustomPaint(painter: SheetPaperSample(paper)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            paper.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          ),
+        ],
+      ),
+    ),
   );
 }
 

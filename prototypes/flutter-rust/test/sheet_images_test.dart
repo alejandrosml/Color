@@ -17,7 +17,7 @@ import 'package:edupaint_flutter_study/sheet_images.dart';
 import 'package:edupaint_flutter_study/studio_painters.dart';
 import 'package:edupaint_flutter_study/viewport.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -392,6 +392,69 @@ void main() {
           images.dispose();
         }
       }
+    }
+  });
+
+  testWidgets('the passes of the eraser lie over the image, and leave the very '
+      'pixels of the whole sheet', (tester) async {
+    // Color 1.5: one trait taken shorter and shorter, twenty times, up to the
+    // edge of the sheet; the whole image is not made again, and once the eraser is
+    // lifted the sheet is the one painted element by element.
+    RenderedElement shorter(double end) =>
+        _element([(end, 205), (238, 205)], 0, rgb: 0x5aa469, width: 14);
+    for (final ratio in [1.0, 2.0]) {
+      final images = SheetImages();
+      var strokes = [..._drawing, shorter(20)];
+      await _render(
+        tester,
+        _painter(images: images, strokes: strokes, pixelRatio: ratio),
+        ratio: ratio,
+      );
+      SheetImages.debugFullBakes = 0;
+      SheetImages.debugRegions = 0;
+      for (var pass = 1; pass <= 20; pass++) {
+        final before = 20.0 + 11 * (pass - 1);
+        strokes = [..._drawing, shorter(before + 11)];
+        images.changed(
+          rubbed: Rect.fromLTRB(before - 9, 196, before + 20, 214),
+        );
+        final rubbed = await _render(
+          tester,
+          _painter(images: images, strokes: strokes, pixelRatio: ratio),
+          ratio: ratio,
+        );
+        final direct = await _render(
+          tester,
+          _painter(strokes: strokes),
+          ratio: ratio,
+        );
+        // A smaller image smooths an edge a little another way, here and
+        // there: one pixel in three hundred at most.
+        expect(
+          rubbed.farFrom(direct, 2),
+          lessThan(1 / 300),
+          reason: 'pass $pass × $ratio',
+        );
+      }
+      expect(SheetImages.debugFullBakes, 0);
+      expect(SheetImages.debugRegions, 20);
+      // The eraser lifted: exactly the sheet.
+      images.rested();
+      final lifted = await _render(
+        tester,
+        _painter(images: images, strokes: strokes, pixelRatio: ratio),
+        ratio: ratio,
+      );
+      expect(
+        lifted.compare(
+          await _render(tester, _painter(strokes: strokes), ratio: ratio),
+        ),
+        (0, 0),
+        reason: '× $ratio',
+      );
+      expect(SheetImages.debugFullBakes, 0);
+      expect(SheetImages.debugRegions, 21);
+      images.dispose();
     }
   });
 

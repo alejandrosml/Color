@@ -5,6 +5,7 @@
 import 'dart:ui';
 
 import 'language.dart';
+import 'own_stamps.dart';
 import 'rust_document.dart';
 
 /// How one layer of a stamp is coloured.
@@ -43,11 +44,13 @@ class StampPaint {
 }
 
 class StampLayerArt {
-  StampLayerArt(this.path, this.fill, this.stroke, this.width);
+  StampLayerArt(this._outlineText, this.fill, this.stroke, this.width);
+  final String _outlineText;
 
   /// On the 100 × 100 design grid. Shared by every object using this stamp:
-  /// never modify it, transform the canvas instead.
-  final Path path;
+  /// never modify it, transform the canvas instead. Read when it is first
+  /// painted: of a hundred stamps, a drawing shows a few.
+  late final Path path = StampCatalog._parsePath(_outlineText);
   final StampPaint fill;
   final StampPaint stroke;
   final double width;
@@ -96,6 +99,9 @@ class StampArt {
   final String key;
   final List<StampLayerArt> layers;
 
+  /// Whether a child made it (« Mes tampons », own_stamps.dart).
+  bool get isOwn => id >= firstOwnStamp;
+
   /// Whether the chosen colour shows anywhere on this stamp. A stamp painted
   /// in its own colours only, like the rainbow, keeps them: giving it another
   /// colour would change nothing that can be seen.
@@ -104,13 +110,12 @@ class StampArt {
   );
 
   /// Name shown under the picture and announced to screen readers.
-  String get label =>
-      (inEnglish ? _ownEnglish[key] : null) ??
-      tr(frenchLabels[key] ?? '${key[0].toUpperCase()}${key.substring(1)}');
-
-  /// The English of a stamp whose French name says something else elsewhere
-  /// in the interface: « Soleil » is a colour too, « Sunshine ».
-  static const _ownEnglish = {'soleil': 'Sun'};
+  String get label => isOwn
+      ? tr('Mon tampon')
+      : languagePack.stampNames[key] ??
+            tr(
+              frenchLabels[key] ?? '${key[0].toUpperCase()}${key.substring(1)}',
+            );
 
   /// The French names of the stamps, by key; [label] gives them in the
   /// language of the interface.
@@ -139,6 +144,105 @@ class StampArt {
     'oiseau': 'Oiseau',
     'chien': 'Chien',
     'arcenciel': 'Arc-en-ciel',
+    'clown': 'Poisson-clown',
+    'tortue': 'Tortue de mer',
+    'dauphins': 'Dauphins',
+    'pieuvre': 'Pieuvre',
+    'crabe': 'Crabe',
+    'hippocampe': 'Hippocampe',
+    'meduse': 'Méduse',
+    'etoiledemer': 'Étoile de mer',
+    'poissonpapillon': 'Poisson-papillon',
+    'anemone': 'Anémone de mer',
+    'ancre': 'Ancre',
+    'tresor': 'Coffre au trésor',
+    'mercure': 'Mercure',
+    'venus': 'Vénus',
+    'terre': 'La Terre',
+    'pleinelune': 'La Lune',
+    'mars': 'Mars',
+    'jupiter': 'Jupiter',
+    'saturne': 'Saturne',
+    'uranus': 'Uranus',
+    'neptune': 'Neptune',
+    'soucoupe': 'Soucoupe volante',
+    'astronaute': 'Astronaute',
+    'satellite': 'Satellite',
+    'comete': 'Comète',
+    'ecureuil': 'Écureuil',
+    'herisson': 'Hérisson',
+    'rougegorge': 'Rouge-gorge',
+    'monarque': 'Papillon monarque',
+    'amanite': 'Amanite',
+    'coquelicot': 'Coquelicots',
+    'marguerite': 'Marguerites',
+    'jacinthe': 'Jacinthe des bois',
+    'epicea': 'Épicéa',
+    'vache': 'Vache',
+    'mouton': 'Mouton',
+    'coq': 'Coq',
+    'poule': 'Poule',
+    'canard': 'Canard',
+    'hirondelle': 'Hirondelle',
+    'tracteur': 'Tracteur',
+    'moulin': 'Moulin à vent',
+    'ferme': 'Ferme',
+    'pommier': 'Pommier',
+    'epouvantail': 'Épouvantail',
+    'botte': 'Botte de paille',
+    'marmotte': 'Marmotte',
+    'bouquetin': 'Bouquetin',
+    'aigle': 'Aigle',
+    'chalet': 'Chalet',
+    'telepherique': 'Téléphérique',
+    'edelweiss': 'Edelweiss',
+    'gentiane': 'Gentiane',
+    'elephant': 'Éléphant',
+    'girafe': 'Girafe',
+    'lion': 'Lion',
+    'zebre': 'Zèbre',
+    'suricate': 'Suricate',
+    'baobab': 'Baobab',
+    'acacia': 'Acacia',
+    'eiffel': 'Tour Eiffel',
+    'arcdetriomphe': 'Arc de triomphe',
+    'notredame': 'Notre-Dame',
+    'metro': 'Bouche de métro',
+    'morris': 'Colonne Morris',
+    'wallace': 'Fontaine Wallace',
+    'reverbere': 'Réverbère',
+    'pigeon': 'Pigeon',
+    'immeuble': 'Immeuble',
+    'ours': 'Ours en peluche',
+    'globe': 'Globe terrestre',
+    'cubes': 'Cubes',
+    'livres': 'Livres',
+    'pinceaux': 'Pot à pinceaux',
+    'crayon': 'Crayon',
+    'cire': 'Crayons de cire',
+    'horloge': 'Horloge',
+    'plante': 'Plante verte',
+    'lampe': 'Lampe',
+    'chatendormi': 'Chat endormi',
+    'gommette': 'Gommette',
+    'chatassis': 'Chat assis',
+    'chiendebout': 'Grand chien',
+    'lapin': 'Lapin',
+    'cheval': 'Cheval',
+    'mesange': 'Mésange',
+    'carpe': 'Carpe',
+    'machaon': 'Machaon',
+    'rose': 'Rose',
+    'chene': 'Chêne',
+    'cepe': 'Cèpe',
+    'pommemure': 'Grosse pomme',
+    'voiturette': 'Petite voiture',
+    'voilier': 'Voilier',
+    'fuseespatiale': 'Fusée spatiale',
+    'maisonnette': 'Maison fleurie',
+    'montgolfiere': 'Montgolfière',
+    'tyrannosaure': 'Tyrannosaure',
+    'triceratops': 'Tricératops',
   };
 
   /// The colour of the artwork at [point] for a stamp tinted with [rgb] and
@@ -202,6 +306,187 @@ class StampArt {
   }
 }
 
+/// The stamps as they are offered (Color 1.5): those that take the colour in
+/// hand, then those of each universe, which keep their own.
+enum StampTheme {
+  /// Those that the child made of its own drawings: the only ones that are
+  /// not of the catalogue. Its button shows the latest one.
+  mine('Mes tampons', '', []),
+
+  /// In the order they are offered: the signs, then what looks like the real
+  /// thing, then the simple drawings of the first Color.
+  yours('De ta couleur', 'etoile', [
+    'etoile',
+    'coeur',
+    'soleil',
+    'lune',
+    'nuage',
+    'chatassis',
+    'chiendebout',
+    'lapin',
+    'cheval',
+    'mesange',
+    'carpe',
+    'machaon',
+    'rose',
+    'chene',
+    'cepe',
+    'pommemure',
+    'voiturette',
+    'voilier',
+    'fuseespatiale',
+    'maisonnette',
+    'montgolfiere',
+    'tyrannosaure',
+    'triceratops',
+    'arcenciel',
+    'eclair',
+    'goutte',
+    'couronne',
+    'sourire',
+  ]),
+  sea('La mer', 'clown', [
+    'clown',
+    'tortue',
+    'dauphins',
+    'pieuvre',
+    'crabe',
+    'hippocampe',
+    'meduse',
+    'etoiledemer',
+    'poissonpapillon',
+    'anemone',
+    'ancre',
+    'tresor',
+  ]),
+  space('L’espace', 'saturne', [
+    'mercure',
+    'venus',
+    'terre',
+    'pleinelune',
+    'mars',
+    'jupiter',
+    'saturne',
+    'uranus',
+    'neptune',
+    'soucoupe',
+    'astronaute',
+    'satellite',
+    'comete',
+  ]),
+  forest('La forêt', 'ecureuil', [
+    'ecureuil',
+    'herisson',
+    'rougegorge',
+    'monarque',
+    'amanite',
+    'coquelicot',
+    'marguerite',
+    'jacinthe',
+    'epicea',
+  ]),
+  country('La campagne', 'vache', [
+    'vache',
+    'mouton',
+    'coq',
+    'poule',
+    'canard',
+    'hirondelle',
+    'tracteur',
+    'moulin',
+    'ferme',
+    'pommier',
+    'epouvantail',
+    'botte',
+  ]),
+  mountain('La montagne', 'marmotte', [
+    'marmotte',
+    'bouquetin',
+    'aigle',
+    'chalet',
+    'telepherique',
+    'edelweiss',
+    'gentiane',
+  ]),
+  savanna('La savane', 'elephant', [
+    'elephant',
+    'girafe',
+    'lion',
+    'zebre',
+    'suricate',
+    'baobab',
+    'acacia',
+  ]),
+  town('La ville', 'eiffel', [
+    'eiffel',
+    'arcdetriomphe',
+    'notredame',
+    'metro',
+    'morris',
+    'wallace',
+    'reverbere',
+    'pigeon',
+    'immeuble',
+  ]),
+  home('La maison', 'ours', [
+    'ours',
+    'globe',
+    'cubes',
+    'livres',
+    'pinceaux',
+    'crayon',
+    'cire',
+    'horloge',
+    'plante',
+    'lampe',
+    'chatendormi',
+    'gommette',
+  ]);
+
+  const StampTheme(this.frenchLabel, this.cover, this._keys);
+  final String frenchLabel;
+  String get label => tr(frenchLabel);
+
+  /// The stamp that stands for the theme on its button.
+  final String cover;
+  final List<String> _keys;
+
+  /// The stamps of this theme in [catalog]: that of the chosen colour has
+  /// every stamp that no other one names, so that none is ever out of reach.
+  /// [own]: those of the child.
+  List<StampArt> of(StampCatalog catalog, [OwnStamps? own]) {
+    if (this == mine) {
+      return [
+        for (final stamp in own?.stamps ?? const <OwnStamp>[])
+          ?catalog[stamp.number],
+      ];
+    }
+    if (this != yours) {
+      return [
+        for (final stamp in catalog.stamps)
+          if (_keys.contains(stamp.key)) stamp,
+      ];
+    }
+    final byKey = {for (final stamp in catalog.stamps) stamp.key: stamp};
+    final named = {for (final theme in values) ...theme._keys};
+    return [
+      for (final key in _keys) ?byKey[key],
+      for (final stamp in catalog.stamps)
+        if (!named.contains(stamp.key)) stamp,
+    ];
+  }
+
+  /// The theme where [stamp] is found.
+  static StampTheme holding(StampArt? stamp) => stamp == null
+      ? yours
+      : stamp.isOwn
+      ? mine
+      : values.firstWhere(
+          (theme) => theme._keys.contains(stamp.key),
+          orElse: () => yours,
+        );
+}
+
 /// The catalogue of this process, read from the core on first use.
 class StampCatalog {
   StampCatalog(List<StampArt> stamps) : stamps = List.unmodifiable(stamps);
@@ -215,26 +500,10 @@ class StampCatalog {
       if (fields.length != 3 || int.tryParse(fields[0]) != stamps.length) {
         throw const FormatException('Catalogue de tampons illisible.');
       }
-      final layers = <StampLayerArt>[];
-      for (final description in fields[2].split(';')) {
-        final parts = description.split(',');
-        final width = parts.length == 4 ? double.tryParse(parts[2]) : null;
-        if (width == null || !width.isFinite || width < 0 || width > 16) {
-          throw const FormatException('Catalogue de tampons illisible.');
-        }
-        layers.add(
-          StampLayerArt(
-            _parsePath(parts[3]),
-            _parsePaint(parts[0]),
-            _parsePaint(parts[1]),
-            width,
-          ),
-        );
-      }
-      if (fields[1].isEmpty || layers.isEmpty) {
+      if (fields[1].isEmpty) {
         throw const FormatException('Catalogue de tampons illisible.');
       }
-      stamps.add(StampArt(stamps.length, fields[1], layers));
+      stamps.add(StampArt(stamps.length, fields[1], _parseLayers(fields[2])));
     }
     if (stamps.isEmpty) {
       throw const FormatException('Catalogue de tampons vide.');
@@ -249,9 +518,52 @@ class StampCatalog {
   static StampCatalog get instance =>
       _instance ??= StampCatalog.parse(RustDocument.readStampCatalog());
 
-  /// Null for an identifier this catalogue does not know.
-  StampArt? operator [](int id) =>
-      id >= 0 && id < stamps.length ? stamps[id] : null;
+  // `fill,stroke,width,path;…`
+  static List<StampLayerArt> _parseLayers(String text) => [
+    for (final description in text.split(';')) _parseLayer(description),
+  ];
+
+  static StampLayerArt _parseLayer(String description) {
+    final parts = description.split(',');
+    final width = parts.length == 4 ? double.tryParse(parts[2]) : null;
+    if (width == null || !width.isFinite || width < 0 || width > 24) {
+      throw const FormatException('Catalogue de tampons illisible.');
+    }
+    return StampLayerArt(
+      parts[3],
+      _parsePaint(parts[0]),
+      _parsePaint(parts[1]),
+      width,
+    );
+  }
+
+  // Those of the child that were asked for, by number.
+  final _own = <int, StampArt?>{};
+
+  // Its paths are read at once: a drawing kept in a file that was damaged
+  // gives no stamp, rather than a sheet that cannot be painted.
+  static StampArt? _parseOwn(int id) {
+    final drawing = ownStampDrawing(id);
+    if (drawing == null) return null;
+    try {
+      final layers = _parseLayers(drawing);
+      for (final layer in layers) {
+        // Read now, so that a path that cannot be drawn is known here.
+        layer.path.getBounds();
+      }
+      return StampArt(id, 'mien-${id - firstOwnStamp + 1}', layers);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  /// A stamp of the catalogue, or one of the child ([OwnStamps]); null for
+  /// an identifier that is neither.
+  StampArt? operator [](int id) => id >= 0 && id < stamps.length
+      ? stamps[id]
+      : id < firstOwnStamp || ownStampDrawing(id) == null
+      ? null
+      : _own.putIfAbsent(id, () => _parseOwn(id));
 
   static StampPaint _parsePaint(String code) {
     switch (code) {

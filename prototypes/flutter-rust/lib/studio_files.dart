@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: MIT
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'app_folders.dart';
+import 'file_access.dart';
+import 'film_export.dart';
+import 'image_choice.dart';
 import 'native_project_writer.dart';
 import 'own_drawings.dart';
 import 'platform_words.dart';
@@ -57,6 +62,27 @@ class CopyNotHandedOver implements Exception {
 }
 
 const _handOverChannel = MethodChannel('org.edupaint/files');
+
+/// What was [chosen] in a panel, or nothing once the panel has [gone]
+/// without a word. On an iPhone and an iPad a panel can be pulled down with a
+/// finger, and the library that opened it is not told: the studio would wait
+/// for ever. A [gone] that fails says nothing.
+@visibleForTesting
+Future<T?> unlessPanelGoes<T>(Future<T?> chosen, Future<void> Function() gone) {
+  final answer = Completer<T?>();
+  chosen.then(
+    (value) {
+      if (!answer.isCompleted) answer.complete(value);
+    },
+    onError: (Object error, StackTrace stack) {
+      if (!answer.isCompleted) answer.completeError(error, stack);
+    },
+  );
+  gone().then((_) {
+    if (!answer.isCompleted) answer.complete(null);
+  }, onError: (Object _) {});
+  return answer.future;
+}
 
 /// Native dialogs and file I/O, injected separately from document state.
 ///
@@ -133,6 +159,20 @@ class StudioFiles {
     return folder;
   }
 
+  /// Puts the copy at [path], which the system made for Color, with the
+  /// drawings of that folder, under its own name made free with a number.
+  Future<String> takeIn(String path) async {
+    final folder = await ownDrawings();
+    final kept = _freeName(folder.path, drawingName(path), '.edupaint');
+    await File(path).copy(kept);
+    try {
+      await File(path).delete();
+    } on FileSystemException {
+      // The temporary folder of the system empties itself.
+    }
+    return kept;
+  }
+
   /// That folder on a tablet or a telephone; null on a computer, where the
   /// person chooses the place of each file.
   Future<Directory?> ownDrawingsHere() async =>
@@ -168,7 +208,27 @@ class StudioFiles {
         await outboxDirectory?.call() ?? (await temporaryFolder()).path;
     final outbox = Directory('$base${Platform.pathSeparator}color-outbox');
     await outbox.create(recursive: true);
+    await _sweep(outbox);
     return '${outbox.path}${Platform.pathSeparator}$name';
+  }
+
+  /// A film or an archive that an end of Color cut short stays in the outbox,
+  /// and may be large: gone the next day, whatever the system does of its
+  /// temporary folder.
+  static const outboxKeeps = Duration(days: 1);
+
+  static Future<void> _sweep(Directory outbox) async {
+    try {
+      final now = DateTime.now();
+      await for (final item in outbox.list(followLinks: false)) {
+        if (item is File &&
+            now.difference(await item.lastModified()) > outboxKeeps) {
+          await item.delete();
+        }
+      }
+    } on FileSystemException {
+      // Looked at again the next time.
+    }
   }
 
   static bool _waitsInOutbox(String path) => path.contains(
@@ -182,8 +242,14 @@ class StudioFiles {
     Uint8List bytes,
     String mimeType,
   ) async {
+    await File(path).writeAsBytes(bytes, flush: true);
+    await _handOverFile(path, mimeType);
+  }
+
+  /// Hands the file that waits in the outbox to the system's panel, and
+  /// takes it back out of the outbox, whatever the person chose.
+  Future<void> _handOverFile(String path, String mimeType) async {
     final file = File(path);
-    await file.writeAsBytes(bytes, flush: true);
     try {
       final name = await (handOver ?? _systemHandOver)(
         path,
@@ -217,13 +283,36 @@ class StudioFiles {
   String shownPath(String path) =>
       _mobile ? (_handedNames[path] ?? fileName(path)) : path;
 
+  /// Whether « Sur une image » also finds the photos of the device.
+  bool get offersPhotos => deviceHasPhotos;
+
+  /// One of those photos: a copy made for Color, which [readImage] throws
+  /// away once read.
+  Future<String?> choosePhoto() => choosePhotoOfDevice();
+
   Future<String?> chooseImage() => _chooseSource(
     acceptedTypeGroups: [
-      XTypeGroup(
-        label: tr('Image PNG ou JPEG'),
-        extensions: ['png', 'jpg', 'jpeg'],
-        uniformTypeIdentifiers: ['public.png', 'public.jpeg'],
-      ),
+      systemReadsPictures
+          ? XTypeGroup(
+              label: tr('Image'),
+              extensions: const [
+                'png', 'jpg', 'jpeg', //
+                'heic', 'heif', 'webp', 'tif', 'tiff',
+              ],
+              uniformTypeIdentifiers: const [
+                'public.png',
+                'public.jpeg',
+                'public.heic',
+                'public.heif',
+                'org.webmproject.webp',
+                'public.tiff',
+              ],
+            )
+          : XTypeGroup(
+              label: tr('Image PNG ou JPEG'),
+              extensions: const ['png', 'jpg', 'jpeg'],
+              uniformTypeIdentifiers: const ['public.png', 'public.jpeg'],
+            ),
     ],
     confirmButtonText: tr('Dessiner sur cette image'),
     isImage: true,
@@ -263,17 +352,41 @@ class StudioFiles {
     required String? initialDirectory,
     required List<XTypeGroup> acceptedTypeGroups,
     required String confirmButtonText,
-  }) async => (await openFile(
-    initialDirectory: initialDirectory,
-    acceptedTypeGroups: acceptedTypeGroups,
-    confirmButtonText: confirmButtonText,
-  ))?.path;
+  }) async {
+    final chosen = openFile(
+      initialDirectory: initialDirectory,
+      acceptedTypeGroups: acceptedTypeGroups,
+      confirmButtonText: confirmButtonText,
+    );
+    final file = Platform.isIOS
+        ? await unlessPanelGoes(
+            chosen,
+            () => _handOverChannel.invokeMethod<void>('panelGone'),
+          )
+        : await chosen;
+    return file?.path;
+  }
 
-  Future<Uint8List> readImage(String path) => ProjectStorage.readBoundedBytes(
-    path,
-    maximumBytes: maxRasterBytes,
-    tooLargeMessage: tr('Cette image dépasse la taille autorisée.'),
-  );
+  Future<Uint8List> readImage(String path) async {
+    try {
+      return await pictureMadeReadable(path) ??
+          await ProjectStorage.readBoundedBytes(
+            path,
+            maximumBytes: maxRasterBytes,
+            tooLargeMessage: tr('Cette image dépasse la taille autorisée.'),
+          );
+    } finally {
+      if (path.contains(
+        '${Platform.pathSeparator}color-inbox${Platform.pathSeparator}',
+      )) {
+        try {
+          await File(path).delete();
+        } on FileSystemException {
+          // The temporary folder of the system empties itself.
+        }
+      }
+    }
+  }
 
   Future<String?> chooseExport({String? currentPath}) => _mobile
       ? _outboxPath(_suggestedImageName(currentPath, '.svg'))
@@ -295,6 +408,11 @@ class StudioFiles {
       );
 
   Future<Uint8List> read(String path) => ProjectStorage.readProject(path);
+
+  /// What gives back the access to a drawing at another start of Color, and
+  /// where that drawing is then (file_access.dart).
+  Future<Uint8List?> keepAccess(String path) => keepFileAccess(path);
+  Future<String?> regainAccess(Uint8List access) => regainFileAccess(access);
 
   /// Real files are read and parsed by the worker, without a UI-side byte copy.
   /// Injected providers override this explicitly rather than bypassing their I/O.
@@ -380,6 +498,78 @@ class StudioFiles {
     acceptedTypeGroups: acceptedTypeGroups,
     confirmButtonText: confirmButtonText,
   ))?.path;
+
+  /// Where « Tout exporter » puts all the drawings: one ZIP file.
+  Future<String?> chooseArchive() {
+    final name = trf('{0}.zip', [tr('Mes dessins')]);
+    return _mobile
+        ? _outboxPath(name)
+        : _chooseDestination(
+            currentPath: null,
+            suggestedName: name,
+            acceptedTypeGroups: [
+              XTypeGroup(
+                label: tr('Archive ZIP'),
+                extensions: ['zip'],
+                uniformTypeIdentifiers: ['public.zip-archive'],
+              ),
+            ],
+            confirmButtonText: tr('Tout exporter'),
+            isExport: true,
+          );
+  }
+
+  /// What « Emporter le film » makes here.
+  FilmKind get filmKind => FilmKind.ofDevice;
+
+  /// Where the film goes.
+  Future<String?> chooseFilm(FilmKind kind, {String? currentPath}) {
+    final name = _suggestedImageName(currentPath, kind.extension);
+    return _mobile
+        ? _outboxPath(name)
+        : _chooseDestination(
+            currentPath: currentPath,
+            suggestedName: name,
+            acceptedTypeGroups: [
+              switch (kind) {
+                FilmKind.video => XTypeGroup(
+                  label: tr('Vidéo'),
+                  extensions: ['mp4'],
+                  uniformTypeIdentifiers: ['public.mpeg-4'],
+                ),
+                FilmKind.gif => XTypeGroup(
+                  label: tr('Image animée GIF'),
+                  extensions: ['gif'],
+                  uniformTypeIdentifiers: ['com.compuserve.gif'],
+                ),
+              },
+            ],
+            confirmButtonText: tr('Emporter le film'),
+            isExport: true,
+          );
+  }
+
+  /// Where a film or an archive for [path] is made first: it goes to its
+  /// place once it is whole. What the person chose to replace there is
+  /// replaced by it, or stays.
+  Future<String> draftFor(String path) async =>
+      _waitsInOutbox(path) ? path : _outboxPath(fileName(path));
+
+  /// What is whole goes from [draft] to [path], or, on a tablet or a
+  /// telephone, to the system's panel, which takes it from there.
+  Future<void> deliver(String draft, String path, String mimeType) async {
+    if (_waitsInOutbox(path)) return _handOverFile(path, mimeType);
+    await File(draft).copy(path);
+  }
+
+  Future<void> dropDraft(String draft) async {
+    if (!_waitsInOutbox(draft)) return;
+    try {
+      await File(draft).delete();
+    } on FileSystemException {
+      // Gone already, or the temporary folder of the system empties itself.
+    }
+  }
 
   Future<void> writePng(String path, Uint8List bytes) => _waitsInOutbox(path)
       ? _handOverCopy(path, bytes, 'image/png')

@@ -2,6 +2,10 @@
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
 
+#include <shellapi.h>
+
+#include <string>
+
 #include "flutter_window.h"
 #include "utils.h"
 
@@ -17,8 +21,40 @@ constexpr wchar_t kSingleStudioName[] =
 constexpr wchar_t kStudioWindowClass[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
 constexpr wchar_t kStudioWindowTitle[] = L"Color";
 
+// The drawing that this start was given, by a double-click on its file: the
+// first word of the command line that names one. Empty without one.
+std::wstring GivenDrawing() {
+  int count = 0;
+  wchar_t** words = ::CommandLineToArgvW(::GetCommandLineW(), &count);
+  if (words == nullptr) {
+    return std::wstring();
+  }
+  std::wstring found;
+  for (int i = 1; i < count && found.empty(); ++i) {
+    if (words[i][0] == L'-') {
+      continue;
+    }
+    const DWORD length = ::GetFullPathNameW(words[i], 0, nullptr, nullptr);
+    std::wstring full(length, L'\0');
+    const DWORD written =
+        length == 0
+            ? 0
+            : ::GetFullPathNameW(words[i], length, full.data(), nullptr);
+    if (written == 0 || written >= length) {
+      continue;
+    }
+    full.resize(written);
+    if (::GetFileAttributesW(full.c_str()) != INVALID_FILE_ATTRIBUTES) {
+      found = full;
+    }
+  }
+  ::LocalFree(words);
+  return found;
+}
+
 // True when another process of this session already runs the studio. Its
-// window, when it is there, comes to the front.
+// window, when it is there, comes to the front, and opens the drawing that
+// this start was given.
 bool AnotherStudioIsRunning() {
   HANDLE studio = ::CreateMutexW(nullptr, FALSE, kSingleStudioName);
   if (studio == nullptr) {
@@ -30,12 +66,29 @@ bool AnotherStudioIsRunning() {
     return false;
   }
   ::CloseHandle(studio);
+  const std::wstring drawing = GivenDrawing();
   HWND window = ::FindWindowW(kStudioWindowClass, kStudioWindowTitle);
+  // A studio that is still starting has no window yet: a drawing waits for
+  // it, three seconds at most.
+  for (int i = 0; window == nullptr && !drawing.empty() && i < 30; ++i) {
+    ::Sleep(100);
+    window = ::FindWindowW(kStudioWindowClass, kStudioWindowTitle);
+  }
   if (window != nullptr) {
     if (::IsIconic(window)) {
       ::ShowWindow(window, SW_RESTORE);
     }
     ::SetForegroundWindow(window);
+    if (!drawing.empty()) {
+      COPYDATASTRUCT copy = {};
+      copy.dwData = kOpenDrawingMessage;
+      copy.cbData = static_cast<DWORD>(drawing.size() * sizeof(wchar_t));
+      copy.lpData = const_cast<wchar_t*>(drawing.data());
+      DWORD_PTR answer = 0;
+      ::SendMessageTimeoutW(window, WM_COPYDATA, 0,
+                            reinterpret_cast<LPARAM>(&copy), SMTO_ABORTIFHUNG,
+                            5000, &answer);
+    }
   }
   return true;
 }

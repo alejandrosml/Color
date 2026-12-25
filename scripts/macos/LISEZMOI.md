@@ -8,6 +8,7 @@ Ce qu'il faut pour obtenir `Color.app` sans taper une commande, contrôler ce qu
 | `construire-color.py` | Vérifie l'outillage, lance la recette du projet sans la modifier ([`build-flutter-study.py`](../build-flutter-study.py)), remet l'application à côté des sources, puis lance les tests du cœur Rust. |
 | `Ranger Color.command` et `ranger.py` | Après une publication : ce que les versions précédentes ont laissé part, ce qui est utile reste (voir plus bas). |
 | `Mettre Rust à jour.command` | Prend le dernier Rust de Homebrew, que Color suit. |
+| `Mettre Flutter à jour.command` et `mettre-flutter-a-jour.py` | Donne à ce Mac le Flutter que demandent les sources les plus récentes ([`scripts/flutter-reference.json`](../flutter-reference.json)), avec ses outils et les dépendances. Les autres lanceurs le demandent quand ce n'est pas le bon. |
 | `essai-du-lanceur.py` | Essaie `construire-color.py` hors du Mac, avec de faux outils. Il éprouve le lanceur, pas une construction. |
 | `controler-la-remise.py` | Contrôle après coup, sans rien y changer, l'application remise par un passage : est-elle la sortie de la recette, ses empreintes sont-elles celles du journal, contient-elle tel changement — un texte dans le cœur, dans le code Dart ou dans le programme, un droit ajouté à la signature. Il ne lance aucun programme du Mac, n'ouvre pas l'application, et n'écrit que son compte rendu, quand on le lui demande. |
 

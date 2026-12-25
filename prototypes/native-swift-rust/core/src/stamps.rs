@@ -5,10 +5,35 @@
 //! writes into SVG exports; a project stores only the identifier, never a copy
 //! of the artwork. Identifiers are positions in the catalogue: stamps may be
 //! appended, never reordered or removed.
+//!
+//! Color 1.5 brings the stamps from 24 to 123: the animals, planets,
+//! monuments and things of the universes, each in its own colours, and
+//! eighteen more that take the colour in hand. The catalogue is then a text, `catalogues/tampons.txt`,
+//! written from `art/tampons/` by tools/make_stamp_catalog.py and packed in
+//! the cores of the stores: it is read once, at the first demand. A drawing
+//! with one of the new stamps is written as version 8 of the project, which
+//! says to an older Color that the drawing is newer (see project_v6.rs).
+//!
+//! A stamp of the child's own (« Mes tampons », Color 1.5) is not in the
+//! catalogue: the object carries its drawing, in the words of the catalogue
+//! (`fill,stroke,width,path;…`), under the identifier OWN_STAMP. A drawing
+//! that has one therefore opens on any device, and is of version 8 too.
 use super::*;
+use std::sync::OnceLock;
 
-mod catalog;
-pub(crate) use catalog::STAMPS;
+/// The identifier of a stamp that carries its own drawing.
+pub(crate) const OWN_STAMP: u32 = u32::MAX;
+/// The longest drawing of a stamp of the child's own: half the window of
+/// DEFLATE, so that the same stamp posed ten times is written once; and
+/// sixty-four of the longest on a sheet (MAX_TOTAL_TEXT_BYTES).
+pub(crate) const MAX_DRAWING_BYTES: usize = 16 * 1024;
+const MAX_DRAWING_LAYERS: usize = 128;
+
+/// How many stamps the catalogue holds: valid identifiers are below it. A
+/// test holds it to the text.
+pub(crate) const STAMP_COUNT: usize = 123;
+/// The stamps that Color 1.4 and before know.
+pub(crate) const FIRST_STAMPS: usize = 24;
 
 /// Colour of one painted layer: the object's own colour, a darker shade or a
 /// lighter tint derived from it with integer arithmetic, or a fixed colour.
@@ -21,19 +46,148 @@ pub(crate) enum Paint {
     Fixed(u32),
 }
 
-pub(crate) struct StampLayer {
+pub(crate) struct StampLayer<'a> {
     pub fill: Paint,
     pub stroke: Paint,
     /// Outline width on the 100 x 100 design grid; scaled with the stamp.
     pub width: f32,
     /// Absolute M, L, C, Q and Z commands, numbers separated by spaces.
-    pub path: &'static str,
+    pub path: &'a str,
 }
 
 pub(crate) struct Stamp {
-    /// Stable ASCII name, for interface labels and catalogue checks.
+    /// Stable ASCII name, for interface labels and catalogue checks: only the
+    /// tests ask for it here.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub key: &'static str,
-    pub layers: &'static [StampLayer],
+    pub layers: Vec<StampLayer<'static>>,
+}
+
+/// The stamps, read from the catalogue at the first demand and kept for the
+/// life of the process. None only when the memory for them is missing: the
+/// next demand tries again.
+pub(crate) fn stamps() -> Option<&'static [Stamp]> {
+    static READ: OnceLock<Vec<Stamp>> = OnceLock::new();
+    if let Some(stamps) = READ.get() {
+        return Some(stamps);
+    }
+    let read = read_stamps(catalogues::stamp_text()?)?;
+    Some(READ.get_or_init(|| read))
+}
+
+fn stamp(id: u32) -> Option<&'static Stamp> {
+    stamps()?.get(id as usize)
+}
+
+// The lines of the catalogue, as the head of this file describes them.
+fn read_stamps(text: &'static str) -> Option<Vec<Stamp>> {
+    let mut stamps = Vec::new();
+    stamps.try_reserve_exact(STAMP_COUNT).ok()?;
+    for line in text.lines() {
+        let mut fields = line.splitn(3, '|');
+        let (_, key, layers) = (fields.next()?, fields.next()?, fields.next()?);
+        stamps.push(Stamp {
+            key,
+            layers: read_layers(layers)?,
+        });
+    }
+    Some(stamps)
+}
+
+// `fill,stroke,width,path;…`.
+fn read_layers(layers: &str) -> Option<Vec<StampLayer<'_>>> {
+    let mut read = Vec::new();
+    read.try_reserve_exact(layers.bytes().filter(|&b| b == b';').count() + 1)
+        .ok()?;
+    for layer in layers.split(';') {
+        let mut parts = layer.splitn(4, ',');
+        read.push(StampLayer {
+            fill: Paint::read(parts.next()?)?,
+            stroke: Paint::read(parts.next()?)?,
+            width: parts.next()?.parse().ok()?,
+            path: parts.next()?,
+        });
+    }
+    Some(read)
+}
+
+/// Whether `bytes` are the drawing of a stamp of the child's own: ASCII, as
+/// the catalogue writes it, a few layers whose paths begin with M, have the
+/// numbers their commands ask for, and stay around the grid of 100 units.
+pub(crate) fn valid_drawing(bytes: &[u8]) -> bool {
+    if bytes.is_empty()
+        || bytes.len() > MAX_DRAWING_BYTES
+        || bytes.iter().filter(|&&b| b == b';').count() >= MAX_DRAWING_LAYERS
+    {
+        return false;
+    }
+    if !bytes
+        .iter()
+        .all(|b| b.is_ascii_alphanumeric() || b" ,.;#-".contains(b))
+    {
+        return false;
+    }
+    let Some(layers) = std::str::from_utf8(bytes).ok().and_then(read_layers) else {
+        return false;
+    };
+    layers.iter().all(|layer| {
+        (0.0..=24.0).contains(&layer.width)
+            && (layer.fill != Paint::None || layer.stroke != Paint::None)
+            && valid_path(layer.path)
+    })
+}
+
+fn valid_path(path: &str) -> bool {
+    let mut tokens = path.split(' ');
+    let mut commands = 0;
+    while let Some(command) = tokens.next() {
+        let numbers = match command {
+            "M" | "L" => 2,
+            "Q" => 4,
+            "C" => 6,
+            "Z" => 0,
+            _ => return false,
+        };
+        if (commands == 0) != (command == "M" && commands == 0) {
+            return false;
+        }
+        for _ in 0..numbers {
+            let fits = tokens.next().is_some_and(|token| {
+                // Digits, a point, a sign: neither « inf » nor « 1e9 ».
+                token
+                    .bytes()
+                    .all(|b| b.is_ascii_digit() || b == b'.' || b == b'-')
+                    && token
+                        .parse::<f32>()
+                        .is_ok_and(|value| (-50.0..=150.0).contains(&value))
+            });
+            if !fits {
+                return false;
+            }
+        }
+        commands += 1;
+    }
+    commands > 1
+}
+
+/// The drawing at `bytes`, checked.
+///
+/// # Safety
+/// Non-null `bytes` must address `length` initialized bytes that stay
+/// unchanged for `'a`.
+pub(crate) unsafe fn checked_drawing<'a>(bytes: *const u8, length: usize) -> Option<&'a [u8]> {
+    if bytes.is_null() || !(1..=MAX_DRAWING_BYTES).contains(&length) {
+        return None;
+    }
+    let bytes = unsafe { slice::from_raw_parts(bytes, length) };
+    valid_drawing(bytes).then_some(bytes)
+}
+
+/// What a stamp object shows: an entry of the catalogue, or its own drawing.
+#[derive(Clone, Copy)]
+pub(super) struct StampDrawing<'a> {
+    pub id: u32,
+    pub own: &'a [u8],
 }
 
 impl Paint {
@@ -54,15 +208,14 @@ impl Paint {
         }
     }
 
-    fn code(self, output: &mut String) -> Option<()> {
-        match self {
-            Paint::None => output.push('-'),
-            Paint::Primary => output.push('P'),
-            Paint::Dark => output.push('D'),
-            Paint::Light => output.push('L'),
-            Paint::Fixed(rgb) => write!(output, "#{:06x}", rgb).ok()?,
-        }
-        Some(())
+    fn read(code: &str) -> Option<Self> {
+        Some(match code {
+            "-" => Paint::None,
+            "P" => Paint::Primary,
+            "D" => Paint::Dark,
+            "L" => Paint::Light,
+            _ => Paint::Fixed(u32::from_str_radix(code.strip_prefix('#')?, 16).ok()?),
+        })
     }
 }
 
@@ -74,8 +227,12 @@ fn write_paint(result: &mut String, name: &str, paint: Paint, primary: u32) -> O
 }
 
 /// Upper bound of the SVG markup of one stamp, for the export reservation.
-pub(super) fn stamp_svg_bytes(id: u32) -> usize {
-    STAMPS.get(id as usize).map_or(0, |stamp| {
+pub(super) fn stamp_svg_bytes(id: u32, own: &[u8]) -> usize {
+    if id == OWN_STAMP {
+        let layers = 1 + own.iter().filter(|&&b| b == b';').count();
+        return 256 + own.len() + layers * 192;
+    }
+    stamp(id).map_or(0, |stamp| {
         256 + stamp
             .layers
             .iter()
@@ -84,18 +241,24 @@ pub(super) fn stamp_svg_bytes(id: u32) -> usize {
     })
 }
 
-/// Writes the catalogue paths in a group scaled from the 100 x 100 design
+/// Writes the paths of a stamp in a group scaled from the 100 x 100 design
 /// grid to the object's box. Outlines scale with the stamp, as on the sheet.
 pub(super) fn write_stamp_svg(
     result: &mut String,
-    id: u32,
+    drawing: StampDrawing<'_>,
     primary: u32,
     x: f64,
     y: f64,
     width: f64,
     height: f64,
 ) -> Option<()> {
-    let stamp = STAMPS.get(id as usize)?;
+    let own;
+    let layers: &[StampLayer<'_>] = if drawing.id == OWN_STAMP {
+        own = read_layers(std::str::from_utf8(drawing.own).ok()?)?;
+        &own
+    } else {
+        &stamp(drawing.id)?.layers
+    };
     writeln!(
         result,
         "<g transform=\"translate({} {}) scale({} {})\">",
@@ -105,7 +268,7 @@ pub(super) fn write_stamp_svg(
         height / 100.0
     )
     .ok()?;
-    for layer in stamp.layers {
+    for layer in layers {
         write!(result, "<path d=\"{}\"", layer.path).ok()?;
         write_paint(result, "fill", layer.fill, primary)?;
         write_paint(result, "stroke", layer.stroke, primary)?;
@@ -126,35 +289,10 @@ pub(super) fn write_stamp_svg(
 // One line per stamp: `id|key|fill,stroke,width,path;fill,stroke,width,path`.
 // Paints are `-` none, `P` colour, `D` shade, `L` tint or `#rrggbb`.
 fn catalog_text() -> Option<CString> {
-    let capacity = STAMPS
-        .iter()
-        .map(|stamp| {
-            stamp.key.len()
-                + 32
-                + stamp
-                    .layers
-                    .iter()
-                    .map(|layer| layer.path.len() + 48)
-                    .sum::<usize>()
-        })
-        .sum::<usize>()
-        + 1;
-    let mut result = String::new();
-    result.try_reserve_exact(capacity).ok()?;
-    for (id, stamp) in STAMPS.iter().enumerate() {
-        write!(result, "{}|{}|", id, stamp.key).ok()?;
-        for (index, layer) in stamp.layers.iter().enumerate() {
-            if index != 0 {
-                result.push(';');
-            }
-            layer.fill.code(&mut result)?;
-            result.push(',');
-            layer.stroke.code(&mut result)?;
-            write!(result, ",{},{}", layer.width, layer.path).ok()?;
-        }
-        result.push('\n');
-    }
-    let mut bytes = result.into_bytes();
+    let text = catalogues::stamp_text()?;
+    let mut bytes = Vec::new();
+    bytes.try_reserve_exact(text.len() + 1).ok()?;
+    bytes.extend_from_slice(text.as_bytes());
     bytes.push(0);
     CString::from_vec_with_nul(bytes).ok()
 }
@@ -162,7 +300,7 @@ fn catalog_text() -> Option<CString> {
 /// Number of stamps of this core; valid identifiers are 0..count.
 #[no_mangle]
 pub extern "C" fn ep_stamp_count() -> u32 {
-    STAMPS.len() as u32
+    STAMP_COUNT as u32
 }
 
 /// Returns the whole catalogue as owned, NUL-terminated ASCII text, or NULL

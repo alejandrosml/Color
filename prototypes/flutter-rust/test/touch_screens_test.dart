@@ -2,8 +2,8 @@
 // Color on a tablet or a telephone: the words of a finger, the studio scaled
 // to the screen, two fingers that move the view, and the files of a device
 // without a panel to choose a folder.
+import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:edupaint_flutter_study/fit_to_screen.dart';
@@ -11,7 +11,8 @@ import 'package:edupaint_flutter_study/language.dart';
 import 'package:edupaint_flutter_study/platform_words.dart';
 import 'package:edupaint_flutter_study/studio_files.dart';
 import 'package:edupaint_flutter_study/studio_painters.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/studio_driver.dart';
@@ -23,6 +24,35 @@ final s = Platform.pathSeparator;
 void main() {
   final available = Platform.environment['EDUPAINT_CORE_LIBRARY'] != null;
   tearDown(() => debugTouchFirstOverride = null);
+
+  test('a panel that goes without a word does not hold the studio', () async {
+    final never = Completer<String?>();
+    final gone = Completer<void>();
+    final pulledDown = unlessPanelGoes(never.future, () => gone.future);
+    gone.complete();
+    expect(await pulledDown, isNull);
+    // What was chosen comes first, and stays; so does an error.
+    final late = Completer<void>();
+    final chosen = unlessPanelGoes(Future.value('a'), () => late.future);
+    expect(await chosen, 'a');
+    late.complete();
+    await expectLater(
+      unlessPanelGoes(
+        Future<String?>.error(StateError('panneau')),
+        () => Completer<void>().future,
+      ),
+      throwsStateError,
+    );
+    // A device that cannot tell when the panel goes changes nothing.
+    final asked = Completer<String?>();
+    final answer = unlessPanelGoes(
+      asked.future,
+      () => Future<void>.error(MissingPluginException()),
+    );
+    await Future<void>.delayed(Duration.zero);
+    asked.complete('b');
+    expect(await answer, 'b');
+  });
 
   test('a finger touches where a mouse clicks, and has no Échap nor Maj', () {
     debugTouchFirstOverride = false;
@@ -36,9 +66,9 @@ void main() {
     );
     expect(
       forTouch(
-        'Glisse pour créer un rectangle, ou clique un coin puis le coin d’en face. Avec la touche Maj, il devient un carré !',
+        'Glisse pour créer un rectangle, ou clique sur un coin puis clique sur celui d’en face. Avec la touche Maj, il devient un carré !',
       ),
-      'Glisse pour créer un rectangle, ou touche un coin puis le coin d’en face.',
+      'Glisse pour créer un rectangle, ou touche un coin puis touche celui d’en face.',
     );
     expect(
       forTouch(
@@ -47,12 +77,12 @@ void main() {
       'Touche une couleur de ton dessin pour la reprendre.',
     );
     expect(
-      forTouch('Clique-le pour le prendre.'),
+      forTouch('Clique dessus pour le prendre.'),
       'Touche-le pour le prendre.',
     );
     expect(
-      forTouch('Une couleur cliquée le change aussitôt.'),
-      'Une couleur touchée le change aussitôt.',
+      forTouch('Clique sur une couleur : il change aussitôt.'),
+      'Touche une couleur : il change aussitôt.',
     );
     expect(forTouch('Souris ou stylet.'), 'Doigt ou stylet.');
     expect(thisDevice, 'cet appareil');
@@ -211,7 +241,10 @@ void main() {
     test('a drawing is saved in Color’s folder, under a free name', () async {
       final studio = files();
       final first = await studio.chooseSave();
-      expect(first, '${folder.path}/documents${s}Dessins${s}Mon dessin.edupaint');
+      expect(
+        first,
+        '${folder.path}/documents${s}Dessins${s}Mon dessin.edupaint',
+      );
       await File(first!).writeAsBytes([1, 2, 3]);
       // Saved again, it stays where it is.
       expect(await studio.chooseSave(currentPath: first), first);

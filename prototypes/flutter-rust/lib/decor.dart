@@ -1474,14 +1474,4 @@ class DecorPainting {
     }
     return null;
   }
-
-  /// The matrix that lays the frame of the decor for [anchor]: for whoever
-  /// paints over the decor in its units.
-  Float64List matrixFor(DecorAnchor anchor) => Float64List(16)
-    ..[0] = layout.scale
-    ..[5] = layout.scale
-    ..[10] = 1
-    ..[12] = layout.left(anchor)
-    ..[13] = layout.top(anchor)
-    ..[15] = 1;
 }

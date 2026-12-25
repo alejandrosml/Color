@@ -6,7 +6,7 @@ import 'dart:io';
 
 import 'package:edupaint_flutter_study/color_palette.dart';
 import 'package:edupaint_flutter_study/stamp_catalog.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/studio_driver.dart';
@@ -30,10 +30,15 @@ void main() {
 
   bool swatchSelected(WidgetTester tester, String key) => isChosen(tester, key);
 
-  test('the rainbow alone keeps its own colours', () {
+  test('the rainbow and the stamps of the universes keep their colours', () {
     final catalog = StampCatalog.instance;
     for (final stamp in catalog.stamps) {
-      expect(stamp.takesColour, stamp.key != 'arcenciel', reason: stamp.key);
+      expect(
+        stamp.takesColour,
+        stamp.key != 'arcenciel' &&
+            StampTheme.holding(stamp) == StampTheme.yours,
+        reason: stamp.key,
+      );
     }
   }, skip: !available);
 
@@ -110,7 +115,7 @@ void main() {
         );
         expect(
           find.text(
-            'Glisse pour déplacer. Clique une couleur pour le colorier.',
+            'Glisse pour déplacer. Clique sur une couleur pour le colorier.',
           ),
           findsNothing,
         );
@@ -162,7 +167,7 @@ void main() {
       try {
         expect(
           find.text(
-            'Glisse pour déplacer. Clique une couleur pour le colorier.',
+            'Glisse pour déplacer. Clique sur une couleur pour le colorier.',
           ),
           findsOneWidget,
         );

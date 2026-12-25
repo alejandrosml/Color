@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Les dessins de Color, pour qu'un double-clic les ouvre. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-color-dessin">
+    <comment>Drawing made with Color</comment>
+    <comment xml:lang="fr">Dessin de Color</comment>
+    <glob pattern="*.edupaint"/>
+  </mime-type>
+</mime-info>

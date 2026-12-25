@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 import 'dart:math' as math;
 
-import 'package:flutter/cupertino.dart'
+import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoSlider, CupertinoThumbPainter;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'fit_to_screen.dart';
@@ -118,8 +118,10 @@ String paintColorName(int rgb) {
     return hsv.value > .9 ? tr('Blanc cassé') : tr('Gris');
   }
   final hueName = _hueName(hsv.hue);
-  // « Rouge foncé », but « Dark red ».
-  final within = inEnglish ? hueName.toLowerCase() : hueName;
+  // « Rouge foncé », but « Dark red », « Dunkelrot ».
+  final within = tr('{0} foncé').startsWith('{0}')
+      ? hueName
+      : hueName.toLowerCase();
   return hsv.value < .48
       ? trf('{0} foncé', [within])
       : hsv.saturation < .45

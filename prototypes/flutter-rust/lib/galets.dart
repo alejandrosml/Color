@@ -13,7 +13,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
@@ -26,6 +26,7 @@ import 'soft_effects.dart';
 import 'studio_colors.dart';
 import 'universe.dart';
 import 'vector_art.dart';
+import 'voice.dart';
 
 /// The ten elementary colours of the line, in the order of the rainbow, then
 /// brown, black and white: those of the simplest interface, by the names a
@@ -170,6 +171,7 @@ TextStyle galetText(
   double height = 1.2,
 }) => TextStyle(
   fontFamily: 'ColorAtkinson',
+  fontFamilyFallback: languagePack.fonts,
   fontSize: size,
   height: height,
   fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
@@ -489,9 +491,6 @@ class GaletsLayout {
   /// What the pebbles of the top keep of the frame of a decor: its pieces
   /// stay below.
   double get decorClearTop => top + topHeight + 8;
-
-  /// The sheet at rest, in the stage.
-  Rect get sheetInStage => sheet.shift(-stage.topLeft);
 
   @override
   bool operator ==(Object other) =>
@@ -1123,7 +1122,8 @@ class _GaletPortraitState extends State<GaletPortrait>
 const portraitHatPlace = Rect.fromLTWH(-23.716, -4.44, 114.108, 114.108);
 
 class _PicturePainter extends CustomPainter {
-  const _PicturePainter(this.picture, {this.place, this.ratio = 1});
+  _PicturePainter(this.picture, {this.place, this.ratio = 1})
+    : super(repaint: BakedPictures.arrivals);
   final VectorPicture picture;
 
   /// Where the picture lies on a grid of 64 units; the whole box if null.
@@ -1297,11 +1297,14 @@ class GaletSaveButton extends StatelessWidget {
         ? Semantics(
             liveRegion: true,
             label: tr('Dessin enregistré'),
-            child: Icon(
-              Icons.check_circle,
-              key: const Key('savedTick'),
-              size: 28,
-              color: StudioLook.classic.accent,
+            child: Spoken(
+              text: tr('Dessin enregistré'),
+              child: Icon(
+                Icons.check_circle,
+                key: const Key('savedTick'),
+                size: 28,
+                color: StudioLook.classic.accent,
+              ),
             ),
           )
         : Stack(
@@ -1603,15 +1606,23 @@ class GaletTile extends StatelessWidget {
       children: [
         picture,
         const SizedBox(height: 5),
-        Text(
-          name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: galetText(
-            fontSize,
-            bold: selected,
-            color: selected ? studioGreen : studioInk,
+        // A long name is written a little smaller; only one that would be
+        // hard to read is cut.
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: (width - 8) * 1.35),
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: galetText(
+                fontSize,
+                bold: selected,
+                color: selected ? studioGreen : studioInk,
+              ),
+            ),
           ),
         ),
       ],

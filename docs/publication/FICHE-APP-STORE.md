@@ -605,9 +605,145 @@ En `en-GB` :
 > • If the recovery copy of a drawing is damaged, Color offers what can still be read, then protects the next drawings again.
 > • A drawing whose file was cut short still opens: Color gives back the layers it still holds.
 
+## La version 1.5.0 (prête à coller)
+
+Version **1.5.0**, build **47**, pour le Mac et pour l'iPhone et l'iPad (iOS et iPadOS 16 au moins) ; publication automatique dès l'accord d'Apple, comme les précédentes ; copyright « 2026 Alejandro San Martin Lamas ». Les pages `fr-FR`, `en-US` et `en-GB`. `app_store_connect.py preparer --fiche` lit chaque bloc par son titre : ne pas changer les titres.
+
+Ce que la 1.5.0 change dans la fiche : **la description, les nouveautés, les notes pour la vérification et les captures**. Le texte promotionnel reste celui de la 1.4.
+
+### Description de la 1.5.0 (fr-FR)
+
+> Color est un petit atelier de dessin pour les enfants. Tout y est grand, simple et bien rangé, pour dessiner sans avoir besoin de lire.
+>
+> • Le pinceau à cinq pointes, les lignes, les rectangles, les ovales et six autres formes, l’aimant qui redresse une forme dessinée à main levée, le texte, la gomme en trois tailles et le pot de peinture.
+> • La magie : des arcs-en-ciel, de l’herbe, des briques, des confettis, et un miroir qui dessine deux fois.
+> • Cent vingt-trois tampons à poser, à tourner et à colorier, et « Mes tampons », ceux que l’enfant fait avec ses dessins.
+> • Douze pages à colorier, dessinées pour Color : le bateau, le chat, le dinosaure, la tortue… et « Mon coloriage », qui en fait une avec son propre dessin.
+> • Des papiers à carreaux, à lignes, à points, de musique, kraft ou noir.
+> • Dix couleurs, et leurs nuances d’un appui long.
+> • Dix univers pour habiller l’atelier : le bureau près de la fenêtre, sous la mer, l’espace, la forêt, la campagne, la ville, la montagne, la savane… Le décor bouge doucement, et un double-clic sur une chose dit son nom.
+> • « Revoir ton dessin » : le film de ton dessin qui se refait tout seul, trait après trait.
+> • « Emporter le film » en fait une vidéo à garder.
+> • « Gribouille », dès 2 ans : toute la surface dessine.
+> • « Mes dessins » garde chaque dessin enregistré, pour le reprendre plus tard, et les montre en diaporama.
+> • Annuler et rétablir, autant de fois qu’il faut.
+> • Imprimer, et exporter ton dessin en image.
+>
+> Pour les adultes, les options règlent ce que Color montre : une interface très simplifiée pour les tout-petits, une interface moyenne, ou tout Color avec les calques ; l’univers et le mouvement du décor ; et « Toutes les couleurs, pour les grands » : le dégradé, la pipette et le mélange des couleurs. On peut aussi couper les sons ou l’impression, dessiner sans tenir le bouton, régler le toucher, calmer le trait d’une main qui tremble, déplacer un pointeur au clavier ou à la manette, cliquer en s’arrêtant, se servir d’un ou deux contacteurs, faire lire les boutons par la voix de l’appareil, écrire avec un clavier à l’écran, et protéger les options par un calcul. L’interface est en treize langues.
+>
+> Color ne collecte aucune donnée. Pas de publicité, pas de compte, pas d’achat, pas d’Internet : tout reste sur l’appareil.
+>
+> Color est un logiciel libre, sous licence MIT, créé par Alejandro San Martin Lamas.
+
+### Nouveautés de la 1.5.0 (fr-FR)
+
+> Color 1.5 : la plus grande mise à jour depuis le début.
+> • Tous les dessins refaits d’après la réalité : les animaux, les planètes, les plantes, les monuments. 123 tampons au lieu de 24.
+> • « Mes tampons » et « Mon coloriage » : ton dessin devient un tampon, ou une page à colorier.
+> • « Emporter le film » : la vidéo de ton dessin qui se refait tout seul.
+> • « Gribouille », dès 2 ans : toute la surface dessine.
+> • Des papiers à carreaux, à lignes, de musique, kraft ou noir ; des motifs dans le pot ; la rosace et le tourbillon.
+> • « Mes dessins » : un cœur, un nom, les mois, et tout exporter en une fois.
+> • Pour toutes les mains : cliquer en s’arrêtant, un ou deux contacteurs. « Color parle » lit les boutons avec la voix de l’appareil.
+> • Les photos HEIC s’ouvrent, et un dessin s’ouvre depuis le Finder ou l’app Fichiers.
+> • Treize langues.
+> • L’atelier est prêt plus vite, et la gomme va plus vite sur les grands dessins.
+
+### Texte promotionnel de la 1.5.0 (fr-FR)
+
+> Dessine, colorie et tamponne dans dix univers, gomme juste où tu veux, puis regarde ton dessin se refaire tout seul. Sans publicité, sans compte, sans Internet.
+
+### Description de la 1.5.0 (en)
+
+> Color is a little drawing studio for children. Everything in it is big, simple and tidy, so they can draw without needing to read.
+>
+> • The brush with five tips, lines, rectangles, ovals and six more shapes, the magnet that straightens a freehand shape, text, the eraser in three sizes and the paint pot.
+> • Magic: rainbows, grass, bricks, confetti, and a mirror that draws twice.
+> • One hundred and twenty-three stamps to put down, turn and colour, and “My stamps”, the ones children make from their drawings.
+> • Twelve colouring pages, drawn for Color: the boat, the cat, the dinosaur, the tortoise… and “To colour in”, which makes one from their own drawing.
+> • Squared, lined, dotted, music, kraft or black paper.
+> • Ten colours, and their shades with a long press.
+> • Ten worlds to dress the studio: the desk by the window, under the sea, space, the forest, the countryside, the city, the mountain, the savanna… The scenery moves gently, and a double click on a thing says its name.
+> • “Watch your drawing again”: the film of your drawing making itself again, line after line.
+> • “Take the film with you” turns it into a video to keep.
+> • “Scribble”, from the age of 2: the whole surface draws.
+> • “My drawings” keeps every saved drawing, to go on with it later, and shows them as a slideshow.
+> • Undo and redo, as many times as needed.
+> • Print, and export your drawing as a picture.
+>
+> For grown-ups, the options set what Color shows: a very simple interface for the youngest, a medium one, or all of Color with layers; the world and the movement of its scenery; and “Every colour, for older children”: the gradient, the eyedropper and the colour mixer. You can also turn off sounds or printing, draw without holding the button, adjust touch, steady a shaky hand, move a pointer with the keyboard or a gamepad, click by resting, use one or two switches, have the buttons read by the device’s voice, write with an on-screen keyboard, and guard the options with a sum. The interface comes in thirteen languages.
+>
+> Color collects no data. No ads, no account, no purchases, no Internet: everything stays on the device.
+>
+> Color is free software, under the MIT licence, created by Alejandro San Martin Lamas.
+
+### Nouveautés de la 1.5.0 (en)
+
+> Color 1.5: the biggest update since the beginning.
+> • Every picture redrawn from real life: animals, planets, plants, monuments. 123 stamps instead of 24.
+> • “My stamps” and “To colour in”: your drawing becomes a stamp, or a page to colour.
+> • “Take the film with you”: the video of your drawing making itself again.
+> • “Scribble”, from the age of 2: the whole surface draws.
+> • Squared, lined, music, kraft or black paper; patterns in the paint pot; the rosette and the swirl.
+> • “My drawings”: a heart, a name, the months, and exporting everything at once.
+> • For every hand: click by resting, one or two switches. “Color speaks” reads the buttons with the device’s voice.
+> • HEIC photos open, and a drawing opens from the Finder or the Files app.
+> • Thirteen languages.
+> • The studio is ready sooner, and the eraser is faster on large drawings.
+
+### Texte promotionnel de la 1.5.0 (en)
+
+> Draw, colour and stamp in ten worlds, rub out just where you want, then watch your drawing make itself again. No ads, no account, no Internet.
+
+### Notes pour la vérification de la 1.5.0
+
+En anglais, pour le relecteur d'Apple ; sur la page du Mac, « nothing leaves the device » devient « nothing leaves the Mac ».
+
+> Color is a drawing app for children, in thirteen languages: it follows the language of the device, or the one chosen in the options. It has no account, no in-app purchase, no advertising, no analytics and no network access: nothing leaves the device.
+>
+> Version 1.5.0 adds: 123 redrawn stamps and “My stamps” (a drawing kept as a stamp), “To colour in”, new papers and fill patterns, “Scribble, from the age of 2” (in the options) for the youngest, where the whole screen draws until a finger is held on the padlock, “Take the film with you” (a video of the drawing, made on the device and handed to the system’s save panel), favourites, names and “Export all” in “My drawings”, thirteen languages, and for accessibility: click by resting, one or two switches, and “Color speaks”, which reads the buttons with the system’s voice, on the device. “On a picture” can also use the system’s photo picker: Color sees only the photo that is chosen, and asks for no permission. At the bottom of the options a grown-up can read, copy or erase a short list of unexpected errors; it stays on the device and is never sent. The eraser rubs out only where it passes, in three sizes (the size button beside the tools), and every tool has a recorded sound, heard while the hand moves (sounds can be turned off in the options). The tools and the colours are on a line at the bottom of the screen (on an iPhone, on two rails beside the sheet, the rest in a drawer). “My drawing”, the golden card at the top left, opens New, Open, My drawings, On a picture, Export, Print, Help, Options and About. “Worlds”, beside it, dresses the studio in one of ten worlds; on a computer, a scenery surrounds the sheet. On an iPhone or an iPad, a world is watched full screen with “Watch”, under each world in “Choose your world”; “← My drawing” brings the sheet back.
+>
+> To try it: choose a tool at the bottom (brush, shapes, stamps, text, eraser, paint pot), pick a colour and draw on the sheet. A long press on a colour opens its shades. A double click, or a long press, on a thing of the scenery shows a small card with its name and one or two lines; it has no link. “My drawing” → “New” offers colouring pages: choose one, then colour its zones with the paint pot (“Fill”). The film button at the top replays the drawing (“Watch your drawing again”). “Save” keeps it; “My drawings” lists saved drawings. “Print” opens the system’s print panel.
+>
+> The options (“My drawing” → “Options”) are for adults: interface level, world and movement of the scenery, sounds, printing, accessibility, and “Every colour, for older children” (the gradient, the eyedropper and the mixer). By default they open directly. When the option “Guard the options with a sum” is on, a multiplication of the tables from 6 to 9 is asked first: the answer is the product of the two numbers shown.
+>
+> Color has no link out of the app and no purchase. “Open”, “On a picture” and “Export” use the system’s file panels, which stay inside the app; saving keeps the drawing in the app’s own folder, and printing uses the system’s print panel. The time of the device is read only to light the desk scenery; it is neither kept nor sent.
+>
+> The privacy policy is also in the app: “My drawing” → “About” → “Privacy”. Interface names above are the English ones; in French: « Mon dessin », « Univers », « Regarder », « Nouveau », « Remplir », « Enregistrer », « Mes dessins », « Imprimer », « Options », « À propos » → « Confidentialité ».
+
+### Nouveautés de la 1.5.0 pour le Microsoft Store
+
+En `fr-FR` :
+
+> Color 1.5 : la plus grande mise à jour depuis le début.
+> • Tous les dessins refaits d’après la réalité : les animaux, les planètes, les plantes, les monuments. 123 tampons au lieu de 24.
+> • « Mes tampons » et « Mon coloriage » : ton dessin devient un tampon, ou une page à colorier.
+> • « Emporter le film » : ton dessin qui se refait tout seul, en image animée.
+> • « Gribouille », dès 2 ans : toute la surface dessine.
+> • Des papiers à carreaux, à lignes, de musique, kraft ou noir ; des motifs dans le pot ; la rosace et le tourbillon.
+> • « Mes dessins » : un cœur, un nom, les mois, et tout exporter en une fois.
+> • Pour toutes les mains : cliquer en s’arrêtant, un ou deux contacteurs. « Color parle » lit les boutons avec la voix de l’ordinateur.
+> • Un double-clic sur un dessin l’ouvre dans Color.
+> • Treize langues.
+> • L’atelier s’ouvre plus vite, et la gomme va plus vite sur les grands dessins.
+
+En `en-GB` :
+
+> Color 1.5: the biggest update since the beginning.
+> • Every picture redrawn from real life: animals, planets, plants, monuments. 123 stamps instead of 24.
+> • “My stamps” and “To colour in”: your drawing becomes a stamp, or a page to colour.
+> • “Take the film with you”: your drawing making itself again, as an animated picture.
+> • “Scribble”, from the age of 2: the whole surface draws.
+> • Squared, lined, music, kraft or black paper; patterns in the paint pot; the rosette and the swirl.
+> • “My drawings”: a heart, a name, the months, and exporting everything at once.
+> • For every hand: click by resting, one or two switches. “Color speaks” reads the buttons with the computer’s voice.
+> • A double click on a drawing opens it in Color.
+> • Thirteen languages.
+> • The studio opens sooner, and the eraser is faster on large drawings.
+
 ## Les captures d'écran
 
-**Celles de la 1.3** (9 décembre 2026 ; elles remplacent celles de la 1.2, du 16 novembre, avec les outils redessinés et la carte « Mon dessin »), faites par Color elle-même, avec son cœur et ses polices, aux tailles qu'App Store Connect exige (`prototypes/flutter-rust/test/store_pictures_test.dart`), puis converties **sans canal alpha**. En français dans `docs/publication/captures/`, en anglais dans `docs/publication/captures/en/` ; en ligne sous [alejandrosml.github.io/Color/captures/](https://alejandrosml.github.io/Color/captures/iphone-01-dessin.png).
+**Celles de la 1.5** (26 décembre 2026 ; elles remplacent celles de la 1.3, du 9 décembre, avec tous les dessins refaits d'après la réalité), faites par Color elle-même, avec son cœur et ses polices, aux tailles qu'App Store Connect exige (`prototypes/flutter-rust/test/store_pictures_test.dart`), puis converties **sans canal alpha**. En français dans `docs/publication/captures/`, en anglais dans `docs/publication/captures/en/` ; en ligne sous [alejandrosml.github.io/Color/captures/](https://alejandrosml.github.io/Color/captures/iphone-01-dessin.png).
 
 | Appareil | Taille | Captures |
 |---|---|---|

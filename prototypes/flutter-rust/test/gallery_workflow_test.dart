@@ -8,7 +8,7 @@ import 'dart:ui' as ui;
 
 import 'package:edupaint_flutter_study/gallery_storage.dart';
 import 'package:edupaint_flutter_study/rust_document.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -36,6 +36,40 @@ class _Files extends MemoryFiles {
   /// The image that « Sur une image » chooses.
   String? imagePath;
   final images = <String, Uint8List>{};
+
+  /// Where « Tout exporter » writes; on a real disk, that it reads back.
+  String? archivePath;
+  final delivered = <String>[];
+
+  @override
+  Future<String?> chooseArchive() async => archivePath;
+
+  @override
+  Future<String> draftFor(String path) async => '$path.brouillon';
+
+  // Not awaited where real time stands still: at once.
+  @override
+  Future<void> deliver(String draft, String path, String mimeType) async {
+    delivered.add(mimeType);
+    File(draft).copySync(path);
+  }
+
+  @override
+  Future<void> dropDraft(String draft) async => File(draft).deleteSync();
+
+  /// Where macOS finds the files again: what it gave for them, by path.
+  final regained = <String, String>{};
+
+  @override
+  Future<Uint8List?> keepAccess(String path) async =>
+      Uint8List.fromList(path.codeUnits);
+
+  @override
+  Future<String?> regainAccess(Uint8List access) async {
+    final found = regained[String.fromCharCodes(access)];
+    if (found != null) outOfReach.remove(found);
+    return found;
+  }
 
   @override
   Future<String?> chooseSave({String? currentPath}) {
@@ -149,7 +183,7 @@ void main() {
     studio.menu.onAbout!();
     await tester.pumpAndSettle();
     expect(find.textContaining('Les projets Color gardent'), findsOneWidget);
-    expect(find.textContaining('Mes dessins range'), findsNothing);
+    expect(find.textContaining('« Mes dessins » range'), findsNothing);
     await tester.tap(find.text('Revenir au dessin'));
     await tester.pumpAndSettle();
     await studio.tap('tool-stroke');
@@ -388,6 +422,64 @@ void main() {
   );
 
   testWidgets(
+    'after a restart the Mac gives the file back: it is saved in its place',
+    (tester) async {
+      final gallery = MemoryGallery();
+      final files = _Files();
+      final studio = StudioDriver(tester, files: files, gallery: gallery);
+      await studio.start();
+      await yellowRectangle(studio);
+      await saveWithCard(studio, gallery, 1);
+      await studio.newSheet('square');
+      files.outOfReach.add(_saved);
+      files.regained[_saved] = _saved;
+
+      await reopen(studio, _saved);
+      studio.expectCount(1);
+      expect(await studio.status(), isNot(contains(_fromGallery)));
+      expect(await drawingStatus(tester), contains('Mon dessin.edupaint'));
+      await blueTrait(studio);
+      await saveWithCard(studio, gallery, 2);
+      // No panel: the drawing went back to its own file.
+      expect(files.saveDialogCount, 1);
+      expect(countIn(files.projects[_saved]!), 2);
+      expect(gallery.entries.single.sourcePath, _saved);
+      await studio.finish();
+    },
+    skip: !available,
+  );
+
+  testWidgets(
+    'a drawing renamed in the Finder is found again, and its card follows it',
+    (tester) async {
+      const renamed = '/images/Le soleil.edupaint';
+      final gallery = MemoryGallery();
+      final files = _Files();
+      final studio = StudioDriver(tester, files: files, gallery: gallery);
+      await studio.start();
+      await yellowRectangle(studio);
+      await saveWithCard(studio, gallery, 1);
+      await studio.newSheet('square');
+      files.projects[renamed] = files.projects.remove(_saved)!;
+      files.regained[_saved] = renamed;
+
+      await reopen(studio, _saved);
+      studio.expectCount(1);
+      expect(await drawingStatus(tester), contains('Le soleil.edupaint'));
+      expect(gallery.entries.single.sourcePath, renamed);
+      expect(gallery.entries.single.name, 'Le soleil.edupaint');
+      await blueTrait(studio);
+      await saveWithCard(studio, gallery, 2);
+      expect(files.saveDialogCount, 1);
+      expect(files.projects.keys, [renamed]);
+      expect(countIn(files.projects[renamed]!), 2);
+      expect(gallery.entries.single.sourcePath, renamed);
+      await studio.finish();
+    },
+    skip: !available,
+  );
+
+  testWidgets(
     'the remembered place is forgotten with the drawing it belonged to',
     (tester) async {
       final gallery = MemoryGallery();
@@ -546,7 +638,7 @@ void main() {
       await saveWithCard(studio, gallery, 1);
       await blueTrait(studio);
       files.projects[_saved] = File(
-        'test/fixtures/project-open/unknown-version-8.edupaint',
+        'test/fixtures/project-open/unknown-version-9.edupaint',
       ).readAsBytesSync();
 
       await reopen(studio, _saved);
@@ -1155,6 +1247,120 @@ void main() {
         {'gallery/${GalleryStorage.idFor(_saved)}.card'},
       );
       expect(tester.takeException(), isNull);
+      await studio.finish();
+    },
+    skip: !available,
+  );
+
+  testWidgets(
+    '« Tout exporter » : every drawing that can be read, in one file',
+    (tester) async {
+      final root = Directory.systemTemp.createTempSync('color-export-');
+      addTearDown(() => root.deleteSync(recursive: true));
+      final gallery = MemoryGallery();
+      final files = _Files()..archivePath = '${root.path}/tout.zip';
+      final studio = StudioDriver(tester, files: files, gallery: gallery);
+      await studio.start();
+      await yellowRectangle(studio);
+      await saveWithCard(studio, gallery, 1);
+      files.savePath = '/drawings/Lune.edupaint';
+      await studio.newSheet('landscape');
+      await blueTrait(studio);
+      await saveWithCard(studio, gallery, 2);
+      // The first one is only in the album, under the name it was given; a
+      // third one is nowhere any more.
+      files.outOfReach.add(_saved);
+      await gallery.rename(gallery.entries.last, 'Le soleil');
+      await gallery.remember(
+        sourcePath: '/drawings/Perdu.edupaint',
+        name: 'Perdu.edupaint',
+        project: Uint8List(0),
+        thumbnailPng: Uint8List.fromList([9]),
+        width: 1200,
+        height: 800,
+        elementCount: 1,
+      );
+      final before = Map.of(files.projects);
+      await studio.tap('openGallery');
+      await tester.tap(find.byKey(const Key('galleryExportAll')));
+      for (
+        var turn = 0;
+        turn < 400 && find.byKey(const Key('galetNotice')).evaluate().isEmpty;
+        turn++
+      ) {
+        await tester.pump(const Duration(milliseconds: 20));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 5)),
+        );
+      }
+      expect(
+        find.textContaining('Dessins exportés : 2.'),
+        findsOneWidget,
+        reason: 'and one that cannot be read',
+      );
+      expect(files.delivered, ['application/zip']);
+      expect(File('${files.archivePath}.brouillon').existsSync(), isFalse);
+      final bytes = File(files.archivePath!).readAsBytesSync();
+      final text = String.fromCharCodes(bytes);
+      for (final name in const [
+        'Images/Le soleil.png',
+        'Images/Lune.png',
+        'Projets Color/Le soleil.edupaint',
+        'Projets Color/Lune.edupaint',
+      ]) {
+        // Once before the file, once in the list of the archive.
+        expect(name.allMatches(text), hasLength(2), reason: name);
+      }
+      expect(text, isNot(contains('Perdu')));
+      // Nothing changed: neither the files, nor the album, nor the sheet.
+      expect(files.projects.keys, before.keys);
+      expect(gallery.entries, hasLength(3));
+      studio.expectCount(1);
+      expect(studio.isDirty, isFalse);
+      expect(tester.takeException(), isNull);
+      await studio.finish();
+    },
+    skip: !available,
+  );
+
+  testWidgets(
+    'an archive that cannot be made leaves the one it was to replace',
+    (tester) async {
+      final root = Directory.systemTemp.createTempSync('color-export-');
+      addTearDown(() => root.deleteSync(recursive: true));
+      final before = File('${root.path}/tout.zip')..writeAsStringSync('avant');
+      final gallery = MemoryGallery();
+      final files = _Files()..archivePath = before.path;
+      final studio = StudioDriver(tester, files: files, gallery: gallery);
+      await studio.start();
+      await gallery.remember(
+        sourcePath: '/drawings/Perdu.edupaint',
+        name: 'Perdu.edupaint',
+        project: Uint8List(0),
+        thumbnailPng: Uint8List.fromList([9]),
+        width: 1200,
+        height: 800,
+        elementCount: 1,
+      );
+      await studio.tap('openGallery');
+      await tester.tap(find.byKey(const Key('galleryExportAll')));
+      for (
+        var turn = 0;
+        turn < 400 && find.byKey(const Key('galetNotice')).evaluate().isEmpty;
+        turn++
+      ) {
+        await tester.pump(const Duration(milliseconds: 20));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 5)),
+        );
+      }
+      expect(
+        find.text('Tes dessins n’ont pas pu être exportés.'),
+        findsOneWidget,
+      );
+      expect(files.delivered, isEmpty);
+      expect(before.readAsStringSync(), 'avant');
+      expect(root.listSync(), hasLength(1), reason: 'no draft stays');
       await studio.finish();
     },
     skip: !available,

@@ -20,7 +20,6 @@ import hashlib
 import json
 import os
 import shutil
-import stat
 import subprocess
 import sys
 import tempfile
@@ -28,7 +27,8 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 COLOR = HERE.parent.parent
 LAUNCHER = HERE / 'construire-color.py'
-PINNED_FLUTTER = '9584c6713b324636289d067944a46fd6b49df14b'
+FLUTTER_REFERENCE = json.loads((COLOR / 'scripts' / 'flutter-reference.json').read_text(encoding='utf-8'))
+PINNED_FLUTTER = FLUTTER_REFERENCE['flutter_revision']
 
 BASH = '#!/bin/bash\n'
 TOOLS = {
@@ -165,7 +165,7 @@ def make_local(folder, disk_missing=False, engine_stamp=True):
     cache = sdk / 'bin' / 'cache'
     cache.mkdir(parents=True)
     if engine_stamp:
-        (cache / 'engine.stamp').write_text('06a2e2a110089dff50fe635cffd2a61e1b24fbcd\n')
+        (cache / 'engine.stamp').write_text(FLUTTER_REFERENCE['flutter_engine_revision'] + '\n')
     if disk_missing:
         (cache / 'dart-sdk').symlink_to('/Volumes/Disque Absent/Color/build/flutter-toolchain/dart-sdk')
     else:
@@ -183,7 +183,8 @@ def make_sources(travail, version, pubspec_version=None, complete=True):
     ignore = shutil.ignore_patterns('build', '.dart_tool', 'target', 'ephemeral', '__pycache__',
                                     '.flutter-plugins', '.flutter-plugins-dependencies')
     (root / 'scripts').mkdir()
-    for name in ('build-flutter-study.py', 'check-vendored-sources.py', 'rust-reference.json'):
+    for name in ('build-flutter-study.py', 'check-vendored-sources.py', 'rust-reference.json',
+                 'flutter-reference.json'):
         shutil.copy2(str(COLOR / 'scripts' / name), str(root / 'scripts'))
     for part in ('prototypes/flutter-rust', 'prototypes/native-swift-rust/core'):
         shutil.copytree(str(COLOR / part), str(root / part), ignore=ignore)

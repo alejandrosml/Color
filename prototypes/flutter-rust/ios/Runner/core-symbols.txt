@@ -23,10 +23,12 @@ _ep_document_free
 _ep_document_from_background_png
 _ep_document_from_damaged_project
 _ep_document_from_page
+_ep_document_from_picture
 _ep_document_from_project
 _ep_document_height
 _ep_document_load_project
 _ep_document_new
+_ep_document_on_paper
 _ep_document_width
 _ep_duplicate_object
 _ep_erase
@@ -39,6 +41,12 @@ _ep_export_snapshot_project_size
 _ep_export_snapshot_write_project
 _ep_export_svg
 _ep_fill_zone
+_ep_film_add
+_ep_film_copy
+_ep_film_finish
+_ep_film_free
+_ep_film_learn
+_ep_film_new
 _ep_gradient_colours
 _ep_layer_count
 _ep_layer_info
@@ -89,6 +97,7 @@ _ep_sound_play
 _ep_sound_wav_size
 _ep_stamp_catalog
 _ep_stamp_count
+_ep_stamp_from_picture
 _ep_string_free
 _ep_stroke_count
 _ep_stroke_info
@@ -100,4 +109,7 @@ _ep_undo_count
 _ep_universe
 _ep_universe_count
 _ep_universe_heads
+_ep_voice_ready
+_ep_voice_say
+_ep_voice_stop
 _ep_write_project

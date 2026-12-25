@@ -57,7 +57,7 @@ jobs:
         run: |
           git config --global core.autocrlf false
           git config --global core.eol lf
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Rust de la référence
         shell: pwsh
         run: |
@@ -72,12 +72,13 @@ jobs:
           rustup toolchain install $version --profile minimal
           rustup target add --toolchain $version ${{ matrix.rust }}-pc-windows-msvc
           & (rustup which --toolchain $version rustc) --version --verbose
-      - name: Flutter épinglé
+      - name: Flutter de la référence
         shell: pwsh
         run: |
-          git clone --quiet --depth 1 --branch 3.47.4 https://github.com/flutter/flutter.git "$env:RUNNER_TEMP\flutter"
-          $commit = git -C "$env:RUNNER_TEMP\flutter" rev-parse HEAD
-          if ($commit -ne '9584c6713b324636289d067944a46fd6b49df14b') { throw "Flutter inattendu : $commit" }
+          $version = python scripts/flutter-reference.py --version
+          git clone --quiet --depth 1 --branch $version https://github.com/flutter/flutter.git "$env:RUNNER_TEMP\flutter"
+          python scripts/flutter-reference.py --verify "$env:RUNNER_TEMP\flutter"
+          if ($LASTEXITCODE -ne 0) { throw "Flutter inattendu" }
           & "$env:RUNNER_TEMP\flutter\bin\flutter.bat" --version
           & "$env:RUNNER_TEMP\flutter\bin\flutter.bat" precache --windows --no-android --no-ios --no-web --no-macos --no-linux --no-fuchsia
       - name: La recette
@@ -88,7 +89,7 @@ jobs:
           python scripts/windows-desktop/recette.py . "$env:RUNNER_TEMP\flutter" "$env:RUNNER_TEMP\rapport" @options
       - name: Garder le rapport
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rapport-${{ matrix.architecture }}
           path: |
@@ -99,7 +100,7 @@ jobs:
             !${{ runner.temp }}/rapport/packages/**
           if-no-files-found: warn
       - name: Garder les paquets
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: paquets-${{ matrix.architecture }}
           path: ${{ runner.temp }}/rapport/packages/*
@@ -115,8 +116,8 @@ jobs:
     outputs:
       etiquette: ${{ steps.publier.outputs.etiquette }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: paquets-*
           path: paquets
@@ -161,13 +162,13 @@ jobs:
     runs-on: ${{ matrix.machine }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: L'essai
         shell: pwsh
         run: python scripts/windows-desktop/essai-publie.py "$env:RUNNER_TEMP\essai" --architecture ${{ matrix.architecture }} --depot ${{ github.repository }} --etiquette ${{ needs.publier.outputs.etiquette }}
       - name: Garder l'essai
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: essai-${{ matrix.architecture }}
           path: ${{ runner.temp }}/essai/**

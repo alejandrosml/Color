@@ -7,6 +7,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:edupaint_flutter_study/rust_document.dart';
+import 'package:edupaint_flutter_study/studio_tool.dart';
+import 'package:edupaint_flutter_study/symmetry.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -115,6 +117,46 @@ void main() {
     await studio.tap('brushTip-felt');
     await trace(studio, wave(studio));
     studio.expectCount(2);
+    await studio.finish();
+  }, skip: !available);
+
+  test('a magic repeats a trait around the middle of the sheet', () {
+    expect(symmetryOf(Magic.rainbow, 1200, 800), isEmpty);
+    expect(symmetryOf(Magic.rosette, 1200, 800), hasLength(11));
+    expect(symmetryOf(Magic.swirl, 1200, 800), hasLength(7));
+    for (final magic in [Magic.rosette, Magic.swirl]) {
+      final places = {(700, 400)};
+      for (final copy in symmetryOf(magic, 1200, 800)) {
+        // The middle stays, and a copy is as far from it as the trait.
+        expect(copy.x(600, 400), closeTo(600, 1e-9));
+        expect(copy.y(600, 400), closeTo(400, 1e-9));
+        final x = copy.x(700, 430) - 600, y = copy.y(700, 430) - 400;
+        expect(math.sqrt(x * x + y * y), closeTo(math.sqrt(10900), 1e-9));
+        places.add((copy.x(700, 430).round(), copy.y(700, 430).round()));
+      }
+      expect(places.length, symmetryOf(magic, 1200, 800).length + 1);
+    }
+  });
+
+  testWidgets('the rosette draws twelve traits as one gesture', (tester) async {
+    final studio = StudioDriver(tester);
+    await studio.start();
+    await studio.tap('tool-magic');
+    await studio.tap('magic-rosette');
+    await trace(studio, wave(studio));
+    studio.expectCount(12);
+    await studio.tap('magic-swirl');
+    await trace(studio, wave(studio));
+    studio.expectCount(20);
+    await studio.tap('undo');
+    studio.expectCount(12);
+    await studio.tap('undo');
+    studio.expectCount(0);
+    await studio.tap('redo');
+    // Saved and read again, traits that leave the sheet included.
+    final document = await studio.saved();
+    expect(document.strokes, hasLength(12));
+    document.dispose();
     await studio.finish();
   }, skip: !available);
 
