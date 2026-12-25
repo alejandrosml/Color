@@ -605,13 +605,13 @@ En `en-GB` :
 > • If the recovery copy of a drawing is damaged, Color offers what can still be read, then protects the next drawings again.
 > • A drawing whose file was cut short still opens: Color gives back the layers it still holds.
 
-## La version 1.5.0 (prête à coller)
+## La version 1.5 (prête à coller)
 
 Version **1.5.0**, build **47**, pour le Mac et pour l'iPhone et l'iPad (iOS et iPadOS 16 au moins) ; publication automatique dès l'accord d'Apple, comme les précédentes ; copyright « 2026 Alejandro San Martin Lamas ». Les pages `fr-FR`, `en-US` et `en-GB`. `app_store_connect.py preparer --fiche` lit chaque bloc par son titre : ne pas changer les titres.
 
 Ce que la 1.5.0 change dans la fiche : **la description, les nouveautés, les notes pour la vérification et les captures**. Le texte promotionnel reste celui de la 1.4.
 
-### Description de la 1.5.0 (fr-FR)
+### Description de la 1.5 (fr-FR)
 
 > Color est un petit atelier de dessin pour les enfants. Tout y est grand, simple et bien rangé, pour dessiner sans avoir besoin de lire.
 >
@@ -635,7 +635,7 @@ Ce que la 1.5.0 change dans la fiche : **la description, les nouveautés, les no
 >
 > Color est un logiciel libre, sous licence MIT, créé par Alejandro San Martin Lamas.
 
-### Nouveautés de la 1.5.0 (fr-FR)
+### Nouveautés de la 1.5 (fr-FR)
 
 > Color 1.5 : la plus grande mise à jour depuis le début.
 > • Tous les dessins refaits d’après la réalité : les animaux, les planètes, les plantes, les monuments. 123 tampons au lieu de 24.
@@ -649,11 +649,11 @@ Ce que la 1.5.0 change dans la fiche : **la description, les nouveautés, les no
 > • Treize langues.
 > • L’atelier est prêt plus vite, et la gomme va plus vite sur les grands dessins.
 
-### Texte promotionnel de la 1.5.0 (fr-FR)
+### Texte promotionnel de la 1.5 (fr-FR)
 
 > Dessine, colorie et tamponne dans dix univers, gomme juste où tu veux, puis regarde ton dessin se refaire tout seul. Sans publicité, sans compte, sans Internet.
 
-### Description de la 1.5.0 (en)
+### Description de la 1.5 (en)
 
 > Color is a little drawing studio for children. Everything in it is big, simple and tidy, so they can draw without needing to read.
 >
@@ -677,7 +677,7 @@ Ce que la 1.5.0 change dans la fiche : **la description, les nouveautés, les no
 >
 > Color is free software, under the MIT licence, created by Alejandro San Martin Lamas.
 
-### Nouveautés de la 1.5.0 (en)
+### Nouveautés de la 1.5 (en)
 
 > Color 1.5: the biggest update since the beginning.
 > • Every picture redrawn from real life: animals, planets, plants, monuments. 123 stamps instead of 24.
@@ -691,11 +691,11 @@ Ce que la 1.5.0 change dans la fiche : **la description, les nouveautés, les no
 > • Thirteen languages.
 > • The studio is ready sooner, and the eraser is faster on large drawings.
 
-### Texte promotionnel de la 1.5.0 (en)
+### Texte promotionnel de la 1.5 (en)
 
 > Draw, colour and stamp in ten worlds, rub out just where you want, then watch your drawing make itself again. No ads, no account, no Internet.
 
-### Notes pour la vérification de la 1.5.0
+### Notes pour la vérification de la 1.5
 
 En anglais, pour le relecteur d'Apple ; sur la page du Mac, « nothing leaves the device » devient « nothing leaves the Mac ».
 
@@ -711,7 +711,7 @@ En anglais, pour le relecteur d'Apple ; sur la page du Mac, « nothing leaves th
 >
 > The privacy policy is also in the app: “My drawing” → “About” → “Privacy”. Interface names above are the English ones; in French: « Mon dessin », « Univers », « Regarder », « Nouveau », « Remplir », « Enregistrer », « Mes dessins », « Imprimer », « Options », « À propos » → « Confidentialité ».
 
-### Nouveautés de la 1.5.0 pour le Microsoft Store
+### Nouveautés de la 1.5 pour le Microsoft Store
 
 En `fr-FR` :
 
