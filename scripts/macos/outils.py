@@ -27,6 +27,7 @@ import time
 
 SETTINGS = Path(__file__).resolve().parent / 'outils.json'
 HDIUTIL = '/usr/bin/hdiutil'
+OPEN = '/usr/bin/open'
 
 
 def _said(command, timeout=300):
@@ -91,6 +92,15 @@ def local_build(settings=SETTINGS):
                  ' Branche-le, puis relance.' % disk if disk else
                  'L’image des outils de Color est introuvable : %s' % image)
     code, text = _said([HDIUTIL, 'attach', str(image), '-nobrowse', '-owners', 'on'])
+    if code != 0 or not folder.is_dir():
+        # macOS 27.2 refused that command for an image which the Finder opens
+        # well (26 December 2026): opened as by a double click, then.
+        _said([OPEN, '-g', str(image)])
+        for _ in range(30):
+            if folder.is_dir():
+                code = 0
+                break
+            time.sleep(1)
     if code != 0 or not folder.is_dir():
         sys.exit('L’image des outils de Color ne s’ouvre pas : %s\n%s' % (image, text[-600:]))
     volume = Path(*folder.parts[:3])
